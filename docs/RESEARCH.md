@@ -14,8 +14,8 @@
 
 | 对象 | 版本或位置 | 当前证据 | 可研究的问题与限制 |
 | --- | --- | --- | --- |
-| QGIS | `4.3.0 / Master`，提交 `35968c35f7e47eb1718465a21624bcf821e7348e` | 已定向阅读 WMS 元数据/请求与 ArcGIS 两类 provider；P04复核AMS动态f=image及ImageServer分波段数据路径，未运行 | 借鉴轴序、矩阵限制与提供者职责；静态直接图像路径不证明通用配准，开发树、Qt/GIS类型和依赖不能直接搬入无Qt核心 |
-| GDAL | 开发树固定提交，详见[专题来源表](superpowers/specs/2026-10-20-service-compatibility-design.md) | 已定向阅读WMS/WMTS、TMS/AGS mini-driver、GTiff文档；P04核对AGS的f=image/Identify输入网格 | 比较矩阵、范围及渲染/数值边界；不继承默认SRS/DPI/数值精度/旁车优先级，不等于选择GDAL或验证C++14接入 |
+| QGIS | `4.3.0 / Master`，提交 `35968c35f7e47eb1718465a21624bcf821e7348e` | 已定向阅读WMS/ArcGIS提供者；P05新增network access manager与auth manager请求适配、TLS交互和代理片段，未运行 | 借鉴分层，不继承全局Cookie、缓存、Qt类型、忽略证书或诊断日志；未读取实际账号/存储，静态代码不是认证成功证明 |
+| GDAL | 开发树固定提交，详见[专题来源表](superpowers/specs/2026-10-20-service-compatibility-design.md) | 已定向阅读WMS/WMTS、TMS/AGS、GTiff；P05新增port/cpl_http.cpp和网络虚拟文件文档中的认证/代理/重定向/TLS路径 | 比较配置层次及重定向凭据边界；不继承环境变量、ANY、unsafe SSL、verbose、默认次数或旁车优先级，不等于选择GDAL/验证C++14 |
 | OpenLayers | `v10.11.0` 标签对应的固定提交，详见专题来源表 | 已定向阅读XYZ/WMTS、结果reader、WMS请求辅助；P04新增ImageArcGISRest/arcgisRest/TileArcGISRest三份文件 | 比较范围/尺寸/像素比与loader；尺寸变化处理不证明消费了实际范围，客户端动态分片不是服务端缓存tile；浏览器/JavaScript耦合不作为产品架构，未运行 |
 | GeoServer | 开发树固定提交，详见专题来源表 | 已定向阅读WMS格式/时间/厂商参数/设置、WMTS多维扩展、JSON模板及GetMap/GetFeatureInfo | 比较格式名/实际编码、DPI、可配置维度错误及域发现扩展；未部署服务端，不复制Java/GeoTools实现 |
 | ArcGISRestService Demo | `prototypes/ArcGISRestService` | 已做结构与关键文件静态摸底；历史 Git 资料与根解决方案缺失已被所有者接受 | 可研究现存服务、坐标、图层、缓存与界面代码；不依赖旧 Git 历史，不认为 Demo 可构建或运行 |
@@ -42,6 +42,13 @@ QGIS 的文件位置以下均相对于**参考 QGIS 源码根**，不是本仓�
 | [Esri Export Map](https://developers.arcgis.com/rest/services-reference/enterprise/export-map/)、[Export Image](https://developers.arcgis.com/rest/services-reference/enterprise/export-image/) | 重新核对实际范围、尺寸、imageSR、JSON及直接图像差异；本项目另经所有者选择统一JSON后取当次图像，方向与来源事实分开 | 可以一律按请求范围贴图，或选择JSON已解决URL信任、正文匹配、坐标精度和生命周期 |
 | [Esri Directory](https://developers.arcgis.com/rest/enterprise-administration/server/directory/)、[Enterprise 12.0服务器目录](https://enterprise.arcgis.com/en/server/12.0/administer/linux/about-server-directories.htm)、[Map Service图像资源](https://developers.arcgis.com/rest/services-reference/enterprise/image-map-service/) | 临时输出可被清理/保护；图层符号图像与动态导出引用不是同一资源契约 | 文档默认清理年龄是客户端TTL、输出URL必然可匿名获取，或客户端应访问管理端点/拼接图像路径 |
 | [RFC 3986](https://www.rfc-editor.org/rfc/rfc3986.html) | URI组件与相对引用解析可用于后续输入/目标校验设计 | URL可解析就可信，或相对/跨源/重定向与凭据策略已批准 |
+| [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html)、[Basic](https://www.rfc-editor.org/rfc/rfc7617.html)、[Digest](https://www.rfc-editor.org/rfc/rfc7616.html)、[Bearer](https://www.rfc-editor.org/rfc/rfc6750.html) | 认证机制、保护空间、代理、重定向与凭据保密是不同层次 | 同源等于整站共享秘密，头部等于加密，或显式明文兼容符合标准安全要求 |
+| [Native OAuth](https://www.rfc-editor.org/rfc/rfc8252.html)、[OAuth安全最佳实践](https://www.rfc-editor.org/rfc/rfc9700.html)、[PKCE](https://www.rfc-editor.org/rfc/rfc7636.html) | public client、外部user-agent、S256/state与公开测试向量可作设计依据 | 本机HTTP回调自动授权远端HTTP发行、PKCE代替传输保密，或公开向量可作为真实事务随机值 |
+| [Esri HTTP授权头](https://developers.arcgis.com/documentation/security-and-authentication/reference/http-authorization-headers/)、[Server Info](https://developers.arcgis.com/rest/services-reference/enterprise/server-info/)、[Server Generate Token](https://developers.arcgis.com/rest/services-reference/enterprise/generate-token/)、[Portal Generate Token](https://developers.arcgis.com/rest/users-groups-and-items/generate-token/) | 头位置、发行入口、绑定/时间单位及联邦交换；Portal仅HTTPS及ssl/allSSL条件须区分 | 客户端HTTP兼容改变真实服务限制，所有Token互换或header对TLS终止代理不可见；未执行实际获取 |
+| [Esri用户认证](https://developers.arcgis.com/documentation/security-and-authentication/user-authentication/)、[Authentication](https://developers.arcgis.com/rest/users-groups-and-items/authentication/)、[API Key](https://developers.arcgis.com/documentation/security-and-authentication/api-key-authentication/)、[REST认证操作](https://developers.arcgis.com/documentation/security-and-authentication/reference/rest-authentication-operations/)、[Authorize](https://developers.arcgis.com/rest/users-groups-and-items/authorize/)、[Token](https://developers.arcgis.com/rest/users-groups-and-items/token/) | 机制/版本/权限、授权码、续期与错误可按具体操作研究 | API Key适用任何Enterprise服务、client_secret可嵌入桌面、所有版本及HTTP端点已验证 |
+| [curl重定向](https://curl.se/libcurl/c/CURLOPT_FOLLOWLOCATION.html)、[跨主机认证](https://curl.se/libcurl/c/CURLOPT_UNRESTRICTED_AUTH.html) | 方法重放及已知认证头/其他自定义头存在不同处理边界 | 依赖默认剥离Authorization就已保护X-Esri/密钥头/query/body，或本项目已选择curl |
+| [Windows Credentials Management](https://learn.microsoft.com/en-us/windows/win32/secauthn/credentials-management)、[Secret Service](https://specifications.freedesktop.org/secret-service/latest/) | 可见概述提供候选后端入口；后者访问时标0.2 DRAFT | 已选择存储API、每个Linux环境均有后端或已进行系统凭据访问/保护验证 |
+| [GeoServer认证链](https://docs.geoserver.org/stable/en/user/security/auth/chain/)、[OWASP请求伪造防护](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html) | 服务认证分层、URL与重定向/载体校验可借鉴 | 将服务端公网限制当成native GIS要求，或覆盖所有者选定的全部匿名网络范围 |
 | [Esri Image Service](https://developers.arcgis.com/rest/services-reference/enterprise/image-service/)、[MapServer Identify](https://developers.arcgis.com/rest/services-reference/enterprise/identify-map-service/)、[ImageServer Identify](https://developers.arcgis.com/rest/services-reference/enterprise/identify-image-service/) | 影像服务包含不同数据和渲染路径；两类识别参数/结果应分别核对 | 相同 tile 或 identify 路径足以说明图像、LERC、波段和属性结果可统一解释 |
 | [RFC 7946](https://www.rfc-editor.org/rfc/rfc7946.html)、[RFC 8259](https://www.rfc-editor.org/rfc/rfc8259.html)、[GeoServer 结果格式](https://docs.geoserver.org/stable/en/user/services/wms/reference/#getfeatureinfo)与[JSON 模板](https://docs.geoserver.org/stable/en/user/tutorials/GetFeatureInfo/geojson/) | 媒体类型、JSON 语法和具体结果结构是不同层次；GeoJSON 有规定结构，模板可改变服务输出 | 收到 application/json 就可认定完整属性解析、所有数字均能无损转 double，或任意 GML 都在已支持范围 |
 | [XML Namespaces 1.0](https://www.w3.org/TR/2009/REC-xml-names-20091208/)、[OWASP XML 外部实体防护](https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html) | 名称解释与外部资源访问是不同问题；XML 的实体、Schema、包含和样式资源需分别限制 | 命名空间 URI 是下载指令，或仅选一个解析器默认开关就已完成安全验收 |
@@ -61,7 +68,8 @@ QGIS 的文件位置以下均相对于**参考 QGIS 源码根**，不是本仓�
 
 | 专题 | 要回答的问题 | 预期产物 |
 | --- | --- | --- |
-| 服务兼容 | 四类接入的版本、请求形式、矩阵、子类型、基础识别和认证组合 | [P2-01 支持矩阵与验收设计](superpowers/specs/2026-10-20-service-compatibility-design.md)；P02两节及P03的4.6已审阅，P04三项方向已选，具体链路/验收候选见4.7；不是运行兼容或产品支持声明 |
+| 服务兼容 | 四类接入的版本、请求形式、矩阵、子类型、基础识别和认证组合 | [P2-01 支持矩阵与验收设计](superpowers/specs/2026-10-20-service-compatibility-design.md)；P02两节、P03的4.6及P04的4.7已审阅；各节保留的其他专题门槛仍有效，不是运行兼容或产品支持声明 |
+| 网络与私密数据 | 四类服务的认证范围、匿名请求图、凭据目标、传输兼容和秘密保存 | 同一服务专题4.8集中维护P05六项选择与候选验收；与Q05/Q07/Q08的接口、平台、代理/存储及生命周期门槛分开，不表示Q06全部完成 |
 | 坐标与影像 | 如何满足标准与自定义 CRS、重投影、精度和错误诊断要求 | 变换与显示边界、资源策略、验证方法 |
 | 核心接口与异步 | 如何在 C++14、无 Qt 的约束下提供稳定且易接入的能力 | 接口草案、生命周期和并发语义、接入验证 |
 | 显示与官方 GUI | 非 GUI 核心、渲染和界面如何分层，怎样满足首版浏览流程 | 两至三个可比较方案与交互验收范围 |
