@@ -71,6 +71,8 @@ QGIS 的文件位置以下均相对于**参考 QGIS 源码根**，不是本仓�
 | [RFC9111缓存](https://www.rfc-editor.org/rfc/rfc9111.html)、[RFC9110验证器](https://www.rfc-editor.org/rfc/rfc9110.html#section-8.8)、[RFC5861](https://www.rfc-editor.org/rfc/rfc5861.html)、[Qt6.10磁盘缓存](https://doc.qt.io/qt-6.10/qnetworkdiskcache.html)、[Esri Enterprise12.0缓存消费](https://enterprise.arcgis.com/en/server/12.0/publish-services/windows/setup-caches-for-client-consumption.htm) | P08-B定向研究HTTP选择/年龄/验证、应用缓存和持久化边界；三份RFC原文另有本地清单，具体版本/固定位置见P08第10节；RFC5861是Informational，相关扩展未启用 | 标准所有可选优化已支持，框架默认满足完整身份/秘密契约，或厂商默认有效期是本产品TTL |
 | [SQLite原子提交](https://www.sqlite.org/atomiccommit.html)、[WAL](https://www.sqlite.org/wal.html)、[文件格式](https://www.sqlite.org/fileformat2.html)、[临时文件](https://www.sqlite.org/tempfiles.html)、[不可信库防护](https://www.sqlite.org/security.html)、[同步设置](https://www.sqlite.org/pragma.html#pragma_synchronous) | P08-C定向比较事务、附属状态、输入/限额和恢复；固定3.53.1与滚动文档/已查3.54.1分开，具体位置及未选范围见专题 | 选SQLite容器等于选完版本/运行参数，事务可见等于断电不丢，或普通SHA-256等于加密防伪 |
 
+P08-D另定向查阅Boost.Asio1.88.0的post/io_context/thread_pool、Qt6.10.3的QObject、curl线程/移除/清理及WG21 N3679历史讨论，具体来源/固定提交见专题；Context7 latest与固定版本分开，不将讨论当正式C++14规范或选择依赖。
+
 外部网页可能更新；形成实现决策时应重新核对适用版本。这里记录的是来源支持的事实与边界，不是产品通过的证据。
 
 ## 4. 研究专题与产物入口
@@ -83,7 +85,8 @@ QGIS 的文件位置以下均相对于**参考 QGIS 源码根**，不是本仓�
 | 像素契约与显示边界 | 核心如何提供独立离屏结果，精度/颜色/方向/有效性/持有期与GUI如何衔接 | [P07像素与显示边界](superpowers/specs/2026-10-20-pixel-display-contract-design.md)具体矩阵/双输出/失败细则与关联验收已书面审阅；第10节格式/颜色/预览及其他门槛保留，不冻结API、GUI、色彩/解码库 |
 | 生命周期与刷新 | 任务身份、取消/静止、过期/修订、共享消费者、旧视图、普通刷新及最新点选如何保持归属 | [P08生命周期与刷新](superpowers/specs/2026-10-20-lifecycle-refresh-design.md)的P08-A具体状态细则、十六行矩阵、十二个事件夹具及二十四个用例已书面审阅；第9节门槛保留。该部分新增六份固定文件、复查既有GDAL片段，仅静态/有限模型，不冻结缓存/线程接口 |
 | 缓存与验证 | 哪些响应/派生结果可持久化、如何形成新意图验证证明、共享/撤销/恢复如何不越界 | 同一[P08专题](superpowers/specs/2026-10-20-lifecycle-refresh-design.md)第10节P08-B具体书面细则、十八行矩阵、十四个夹具与二十八个用例已审阅通过；新增六份固定文件，复查旧manager/TileLayer，仅静态与有限设计推演，10.10门槛继续有效，P08-C另行细化磁盘/身份恢复，不冻结HTTP后端或公开类型 |
-| 磁盘持久化与恢复 | 明文业务缓存怎样排除秘密、完整入场、版本重建、跨启动验证与单拥有者恢复 | [P08-C持久化与恢复](superpowers/specs/2026-10-20-persistence-protection-design.md)五项方向及提纲已确认，十八行PST/十二夹具/二十六用例与具体细则待书面审阅；新增SQLite两份固定源码及一份身份文件，十三份官方页面另有哈希清单，不运行SQLite或访问系统秘密 |
+| 磁盘持久化与恢复 | 明文业务缓存怎样排除秘密、完整入场、版本重建、跨启动验证与单拥有者恢复 | [P08-C持久化与恢复](superpowers/specs/2026-10-20-persistence-protection-design.md)具体细则、十八行PST/十二夹具/二十六用例已书面审阅通过，第10节门槛继续有效；新增SQLite两份固定源码及一份身份文件，十三份官方页面另有哈希清单，不运行SQLite或访问系统秘密 |
+| 执行上下文与关闭释放 | 投递接受/丢弃、非内联/串行、上下文失活、重入/异常、析构和释放范围如何可观察 | [P08-D执行上下文与关闭释放](superpowers/specs/2026-10-20-execution-close-release-design.md)六项方向及提纲已确认，十四行EXE/十夹具/二十用例及具体细则待书面审阅；新增三份固定Asio文件、九份一手页面快照，复查QGIS，不运行线程或后端 |
 | 核心接口与异步 | 如何在 C++14、无 Qt 的约束下提供稳定且易接入的能力 | 接口草案、生命周期和并发语义、接入验证 |
 | 显示与官方 GUI | 非 GUI 核心、渲染和界面如何分层，怎样满足首版浏览流程 | 两至三个可比较方案与交互验收范围 |
 | 平台、构建与依赖 | 双平台最低基线、可复现依赖、部署和许可如何组合 | 工具链与依赖矩阵、闭源集成可行性检查 |
