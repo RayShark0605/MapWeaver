@@ -1,0 +1,12 @@
+/prototypes/
+/.local/
+/build/
+/out/
+**/.vs/
+**/CMakeUserPresets.json
+**/CMakeCache.txt
+**/CMakeFiles/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
