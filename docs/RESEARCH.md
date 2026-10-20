@@ -14,7 +14,10 @@
 
 | 对象 | 版本或位置 | 当前证据 | 可研究的问题与限制 |
 | --- | --- | --- | --- |
-| QGIS | `4.3.0 / Master`，提交 `35968c35f7e47eb1718465a21624bcf821e7348e` | 已核对版本标记、提交与 provider 文件位置；尚未系统跟踪实现 | 研究服务元数据、提供者职责、坐标和显示相关流程；开发树快照不是稳定版，不能把 QGIS 的完整依赖或架构直接搬入本项目 |
+| QGIS | `4.3.0 / Master`，提交 `35968c35f7e47eb1718465a21624bcf821e7348e` | 已定向阅读 WMS 元数据/请求与 ArcGIS 两类 provider；范围见专题来源表，未运行 | 借鉴轴序、矩阵限制与提供者职责；开发树不是稳定版，Qt/GIS 类型和依赖不能直接搬入无 Qt 核心 |
+| GDAL | 开发树固定提交，详见[专题来源表](superpowers/specs/2026-10-20-service-compatibility-design.md) | 已定向阅读 WMS/WMTS 文档、WMTS driver 与 TMS mini-driver | 比较矩阵、范围与行号配置；不等于选择 GDAL 或验证 C++14 接入 |
+| OpenLayers | `v10.11.0` 标签对应的固定提交，详见专题来源表 | 已定向阅读 XYZ/WMTS source 与 WMTS tile grid | 比较模板与网格分离、像素比及矩阵标识；浏览器/JavaScript 运行方式不是产品架构 |
+| GeoServer | 开发树固定提交，详见专题来源表 | 已定向阅读 WMS 文档及 `wms-core` 中 GetMap/GetFeatureInfo | 从服务端理解信息请求、图层识别与结果；未部署服务端，不复制 Java/GeoTools 实现 |
 | ArcGISRestService Demo | `prototypes/ArcGISRestService` | 已做结构与关键文件静态摸底；历史 Git 资料与根解决方案缺失已被所有者接受 | 可研究现存服务、坐标、图层、缓存与界面代码；不依赖旧 Git 历史，不认为 Demo 可构建或运行 |
 | MapDownloader 及内部 MapWeaver、GlobalBase | `prototypes/MapDownloader` | 已定位 C++ 核心与 Qt 界面；完整工作树及既有变更在本地核验 | 可研究接口、重投影、地图数据处理及分层经验；旧 README、标准和依赖选择都不能直接变成新项目的实现结论 |
 
@@ -26,7 +29,7 @@ QGIS 的文件位置以下均相对于**参考 QGIS 源码根**，不是本仓�
 - `src/providers/arcgisrest/qgsafsprovider.cpp`、`qgsafsprovider.h`。
 - `src/providers/arcgisrest/qgsimageserverprovider.cpp`、`qgsimageserverprovider.h`。
 
-这里只说明已定位入口，不代表已完成其行为、协议兼容性、性能或许可证组合的研究。参考源码实际路径用本地变量或忽略的本地配置指定；不把真实机器路径写入仓库。
+上述 QGIS 路径既包括已定向阅读入口，也包括可供后续专题使用的定位入口；不代表全部文件或模块均已系统审计。实际阅读范围、固定提交、可借鉴点和限制以专题来源表为准，不能推导运行、性能或许可证组合已经通过。参考源码实际路径用本地变量或忽略的本地配置指定；不把真实机器路径写入仓库。
 
 ## 3. 已核对的官方资料
 
@@ -35,6 +38,9 @@ QGIS 的文件位置以下均相对于**参考 QGIS 源码根**，不是本仓�
 | [OGC WMS](https://www.ogc.org/standards/wms/) | WMS 提供地理配准的地图图像请求接口 | MapWeaver 已经支持全部 WMS 版本、操作和服务实现 |
 | [OGC WMTS](https://www.ogc.org/standards/wmts/) | WMTS 通过预定义瓦片矩阵提供地图瓦片，并有标准化元数据 | 所有 WMTS 都能按固定 Web Mercator XYZ 规则处理 |
 | [Esri Map Service](https://developers.arcgis.com/rest/services-reference/enterprise/map-service/) | 地图服务可包含地图导出、瓦片、查询等不同能力 | “ArcGIS REST”是单一接口，或首版已包含全部服务子类型 |
+| [Esri Export Map](https://developers.arcgis.com/rest/services-reference/enterprise/export-map/)、[Export Image](https://developers.arcgis.com/rest/services-reference/enterprise/export-image/) | 动态图像有实际返回范围；图像字节与 JSON 元数据提供的信息不同 | 可以一律按请求范围贴图，或已选定 JSON 后取图/直接图像的产品链路 |
+| [Esri Image Service](https://developers.arcgis.com/rest/services-reference/enterprise/image-service/)、[MapServer Identify](https://developers.arcgis.com/rest/services-reference/enterprise/identify-map-service/)、[ImageServer Identify](https://developers.arcgis.com/rest/services-reference/enterprise/identify-image-service/) | 影像服务包含不同数据和渲染路径；两类识别参数/结果应分别核对 | 相同 tile 或 identify 路径足以说明图像、LERC、波段和属性结果可统一解释 |
+| [NASA GIBS](https://nasa-gibs.github.io/gibs-api-docs/access-basics/)、[OSM 使用约定](https://operations.osmfoundation.org/policies/tiles/) | 可定位公开样例和访问条件；实际观察与重放边界见专题 | 可以批量抓取、设为默认数据源，或用公网可用性代替受控回归 |
 | [Esri Vector Tile Service](https://developers.arcgis.com/rest/services-reference/enterprise/vector-tile-service/) | 矢量瓦片服务涉及瓦片、样式、字体等资源 | 栅格接入完成即意味着客户端矢量瓦片显示也完成 |
 | [QGIS License](https://www.qgis.org/license/) | QGIS 使用 GPL v2 或后续版本；商用许可与分发义务不能混为一谈 | 可以不审查具体复用方式，就把 QGIS 代码并入符合闭源目标的产品 |
 | [PROJ FAQ](https://proj.org/en/stable/faq.html)、[坐标操作计算](https://proj.org/en/stable/operations/operations_computation.html)、[资源文件](https://proj.org/en/stable/resource_files.html) | 坐标系定义、候选坐标操作、适用条件与转换资源均需考虑 | 所有自定义定义都存在合法变换，或已选定 PROJ 并完成精度验证 |
@@ -42,11 +48,11 @@ QGIS 的文件位置以下均相对于**参考 QGIS 源码根**，不是本仓�
 
 外部网页可能更新；形成实现决策时应重新核对适用版本。这里记录的是来源支持的事实与边界，不是产品通过的证据。
 
-## 4. 待开展的专题
+## 4. 研究专题与产物入口
 
 | 专题 | 要回答的问题 | 预期产物 |
 | --- | --- | --- |
-| 服务兼容 | 四类接入分别支持哪些版本、请求形式、矩阵、子类型和认证组合 | 支持矩阵、真实差异、可控验收样例 |
+| 服务兼容 | 四类接入的版本、请求形式、矩阵、子类型、基础识别和认证组合 | [P2-01 候选支持矩阵与验收设计](superpowers/specs/2026-10-20-service-compatibility-design.md)，不是已批准的产品支持声明 |
 | 坐标与影像 | 如何满足标准与自定义 CRS、重投影、精度和错误诊断要求 | 变换与显示边界、资源策略、验证方法 |
 | 核心接口与异步 | 如何在 C++14、无 Qt 的约束下提供稳定且易接入的能力 | 接口草案、生命周期和并发语义、接入验证 |
 | 显示与官方 GUI | 非 GUI 核心、渲染和界面如何分层，怎样满足首版浏览流程 | 两至三个可比较方案与交互验收范围 |
@@ -54,7 +60,7 @@ QGIS 的文件位置以下均相对于**参考 QGIS 源码根**，不是本仓�
 | 类似 GIS 产品 | 服务管理、图层操作、刷新、错误反馈等哪些行为值得借鉴 | 基于官方资料或明确观察的功能比较，不复制外观或代码作为默认方案 |
 | 故障与质量 | 如何证明显示正确，如何发现过期响应、缓存、资源和跨平台问题 | 证据分层的测试及验收设计 |
 
-还需筛选其他开源参考对象，不能因为 QGIS 已有本地副本就只参考 QGIS。具体对象与研究顺序在后续专题安排中确认，不在本文件预先锁定产品依赖。
+服务专题采用 QGIS、GDAL、OpenLayers、GeoServer 的固定快照对照；来源、研究时的版本和证据层级见专题文档。后续仍按问题筛选参考对象，不能仅因为有本地副本就只参考一个项目，也不把研究对象预先锁定为产品依赖。
 
 ## 5. 来源与资料处理规则
 
