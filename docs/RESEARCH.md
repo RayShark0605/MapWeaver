@@ -15,9 +15,9 @@
 | 对象 | 版本或位置 | 当前证据 | 可研究的问题与限制 |
 | --- | --- | --- | --- |
 | QGIS | `4.3.0 / Master`，提交 `35968c35f7e47eb1718465a21624bcf821e7348e` | 已定向阅读 WMS 元数据/请求与 ArcGIS 两类 provider；范围见专题来源表，未运行 | 借鉴轴序、矩阵限制与提供者职责；开发树不是稳定版，Qt/GIS 类型和依赖不能直接搬入无 Qt 核心 |
-| GDAL | 开发树固定提交，详见[专题来源表](superpowers/specs/2026-10-20-service-compatibility-design.md) | 已定向阅读 WMS/WMTS 文档、WMTS driver 与 TMS mini-driver | 比较矩阵、范围与行号配置；不等于选择 GDAL 或验证 C++14 接入 |
-| OpenLayers | `v10.11.0` 标签对应的固定提交，详见专题来源表 | 已定向阅读 XYZ/WMTS source、WMTS tile grid，以及 WMSGetFeatureInfo/GML2/GML3 的结果解释入口 | 比较模板与网格分离、像素比、矩阵标识及专用结果包裹；浏览器/JavaScript、几何和投影耦合不是产品架构，也未运行这些 reader |
-| GeoServer | 开发树固定提交，详见专题来源表 | 已定向阅读 WMS 文档、JSON 输出模板说明及 `wms-core` 中 GetMap/GetFeatureInfo | 从服务端理解信息请求、图层识别和结果可定制性；未部署服务端，不复制 Java/GeoTools 实现 |
+| GDAL | 开发树固定提交，详见[专题来源表](superpowers/specs/2026-10-20-service-compatibility-design.md) | 已定向阅读 WMS/WMTS 文档、WMTS driver、TMS mini-driver及GTiff类型/地理参考文档 | 比较矩阵、范围、行号及渲染/数值栅格边界；不继承旁车优先级，不等于选择GDAL或验证C++14接入 |
+| OpenLayers | `v10.11.0` 标签对应的固定提交，详见专题来源表 | 已定向阅读XYZ/WMTS、tile grid、结果reader，以及TileWMS/WMS请求辅助的像素比和厂商DPI路径 | 比较模板、网格、维度与请求配置分离；取首Value等容错不自动继承，浏览器/JavaScript、几何和投影耦合不是产品架构；未运行 |
+| GeoServer | 开发树固定提交，详见专题来源表 | 已定向阅读WMS格式/时间/厂商参数/设置、WMTS多维扩展、JSON模板及GetMap/GetFeatureInfo | 比较格式名/实际编码、DPI、可配置维度错误及域发现扩展；未部署服务端，不复制Java/GeoTools实现 |
 | ArcGISRestService Demo | `prototypes/ArcGISRestService` | 已做结构与关键文件静态摸底；历史 Git 资料与根解决方案缺失已被所有者接受 | 可研究现存服务、坐标、图层、缓存与界面代码；不依赖旧 Git 历史，不认为 Demo 可构建或运行 |
 | MapDownloader 及内部 MapWeaver、GlobalBase | `prototypes/MapDownloader` | 已定位 C++ 核心与 Qt 界面；完整工作树及既有变更在本地核验 | 可研究接口、重投影、地图数据处理及分层经验；旧 README、标准和依赖选择都不能直接变成新项目的实现结论 |
 
@@ -37,11 +37,15 @@ QGIS 的文件位置以下均相对于**参考 QGIS 源码根**，不是本仓�
 | --- | --- | --- |
 | [OGC WMS](https://www.ogc.org/standards/wms/) | WMS 提供地理配准的地图图像请求接口 | MapWeaver 已经支持全部 WMS 版本、操作和服务实现 |
 | [OGC WMTS](https://www.ogc.org/standards/wmts/) | WMTS 通过预定义瓦片矩阵提供地图瓦片，并有标准化元数据 | 所有 WMTS 都能按固定 Web Mercator XYZ 规则处理 |
+| [WMTS 1.0规范](https://docs.ogc.org/is/07-057r7/07-057r7.pdf)与[OGC公开Schema](https://schemas.opengis.net/wmts/1.0/wmtsGetCapabilities_response.xsd) | 表9列Default为必填，公开XSD对应定义为minOccurs="0"；须保留这一材料差异，客户端已选显式选值策略见专题DIM-02 | 仅缺Default就等于整个服务或XML必然非法，或某一处Schema定义/实现容错已证明完整规范符合性 |
 | [Esri Map Service](https://developers.arcgis.com/rest/services-reference/enterprise/map-service/) | 地图服务可包含地图导出、瓦片、查询等不同能力 | “ArcGIS REST”是单一接口，或首版已包含全部服务子类型 |
 | [Esri Export Map](https://developers.arcgis.com/rest/services-reference/enterprise/export-map/)、[Export Image](https://developers.arcgis.com/rest/services-reference/enterprise/export-image/) | 动态图像有实际返回范围；图像字节与 JSON 元数据提供的信息不同 | 可以一律按请求范围贴图，或已选定 JSON 后取图/直接图像的产品链路 |
 | [Esri Image Service](https://developers.arcgis.com/rest/services-reference/enterprise/image-service/)、[MapServer Identify](https://developers.arcgis.com/rest/services-reference/enterprise/identify-map-service/)、[ImageServer Identify](https://developers.arcgis.com/rest/services-reference/enterprise/identify-image-service/) | 影像服务包含不同数据和渲染路径；两类识别参数/结果应分别核对 | 相同 tile 或 identify 路径足以说明图像、LERC、波段和属性结果可统一解释 |
 | [RFC 7946](https://www.rfc-editor.org/rfc/rfc7946.html)、[RFC 8259](https://www.rfc-editor.org/rfc/rfc8259.html)、[GeoServer 结果格式](https://docs.geoserver.org/stable/en/user/services/wms/reference/#getfeatureinfo)与[JSON 模板](https://docs.geoserver.org/stable/en/user/tutorials/GetFeatureInfo/geojson/) | 媒体类型、JSON 语法和具体结果结构是不同层次；GeoJSON 有规定结构，模板可改变服务输出 | 收到 application/json 就可认定完整属性解析、所有数字均能无损转 double，或任意 GML 都在已支持范围 |
 | [XML Namespaces 1.0](https://www.w3.org/TR/2009/REC-xml-names-20091208/)、[OWASP XML 外部实体防护](https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html) | 名称解释与外部资源访问是不同问题；XML 的实体、Schema、包含和样式资源需分别限制 | 命名空间 URI 是下载指令，或仅选一个解析器默认开关就已完成安全验收 |
+| [PNG第三版](https://www.w3.org/TR/png-3/)、[WebP容器](https://developers.google.com/speed/webp/docs/riff_container)、[GIF89a](https://www.w3.org/Graphics/GIF/spec-gif89a.txt)、[BMP存储](https://learn.microsoft.com/en-us/windows/win32/gdi/bitmap-storage) | 图像颜色、位深、行存储、alpha/透明索引及静态/多帧有不同语义 | 同一后缀包含全部可显示变体，或某个平台插件存在就满足无Qt核心和双平台门槛 |
+| [GeoTIFF 1.1](https://docs.ogc.org/is/19-008r4/19-008r4.html)、[GDAL GTiff](https://gdal.org/en/stable/drivers/raster/gtiff.html)、[LibTIFF显示转换](https://libtiff.gitlab.io/libtiff/functions/TIFFReadRGBAImage.html) | 地理元数据、数值栅格与已渲染图像要分别解释；显示辅助函数也有适用条件 | TIFF输出总是8位颜色、应强制截断浮点数据，或GeoTIFF嵌入信息可无条件覆盖服务实际范围 |
+| [GeoServer图像格式](https://docs.geoserver.org/stable/en/user/services/wms/outputformats/)、[厂商参数](https://docs.geoserver.org/stable/en/user/services/wms/vendor/)、[维度设置](https://docs.geoserver.org/stable/en/user/services/wms/webadmin/#dimensions-settings)、[WMTS多维扩展](https://docs.geoserver.org/stable/en/user/extensions/wmts-multidimensional/usage/) | 混合格式、DPI、时间错误和域发现存在厂商/版本/配置边界 | 所有WMS共用90或96 DPI、WMTS支持意味着域发现全支持，或额外参数能发送就等于结果一致 |
 | [NASA GIBS](https://nasa-gibs.github.io/gibs-api-docs/access-basics/)、[OSM 使用约定](https://operations.osmfoundation.org/policies/tiles/) | 可定位公开样例和访问条件；实际观察与重放边界见专题 | 可以批量抓取、设为默认数据源，或用公网可用性代替受控回归 |
 | [Esri Vector Tile Service](https://developers.arcgis.com/rest/services-reference/enterprise/vector-tile-service/) | 矢量瓦片服务涉及瓦片、样式、字体等资源 | 栅格接入完成即意味着客户端矢量瓦片显示也完成 |
 | [QGIS License](https://www.qgis.org/license/) | QGIS 使用 GPL v2 或后续版本；商用许可与分发义务不能混为一谈 | 可以不审查具体复用方式，就把 QGIS 代码并入符合闭源目标的产品 |
@@ -54,7 +58,7 @@ QGIS 的文件位置以下均相对于**参考 QGIS 源码根**，不是本仓�
 
 | 专题 | 要回答的问题 | 预期产物 |
 | --- | --- | --- |
-| 服务兼容 | 四类接入的版本、请求形式、矩阵、子类型、基础识别和认证组合 | [P2-01 支持矩阵与验收设计](superpowers/specs/2026-10-20-service-compatibility-design.md)；包含已选结果解释方向和仍待审阅的具体格式配置档，不是运行兼容或产品支持声明 |
+| 服务兼容 | 四类接入的版本、请求形式、矩阵、子类型、基础识别和认证组合 | [P2-01 支持矩阵与验收设计](superpowers/specs/2026-10-20-service-compatibility-design.md)；P02配置档/解释边界已审阅，P03四项方向已选，具体图像/维度/扩展细则见4.6候选设计；不是运行兼容或产品支持声明 |
 | 坐标与影像 | 如何满足标准与自定义 CRS、重投影、精度和错误诊断要求 | 变换与显示边界、资源策略、验证方法 |
 | 核心接口与异步 | 如何在 C++14、无 Qt 的约束下提供稳定且易接入的能力 | 接口草案、生命周期和并发语义、接入验证 |
 | 显示与官方 GUI | 非 GUI 核心、渲染和界面如何分层，怎样满足首版浏览流程 | 两至三个可比较方案与交互验收范围 |
