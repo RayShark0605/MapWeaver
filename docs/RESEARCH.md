@@ -15,7 +15,7 @@
 | 对象 | 版本或位置 | 当前证据 | 可研究的问题与限制 |
 | --- | --- | --- | --- |
 | QGIS | `4.3.0 / Master`，提交 `35968c35f7e47eb1718465a21624bcf821e7348e` | 已定向阅读服务、网络/认证及CRS/操作；P06-B新增raster projector的对称采样反例、resample filter边缘缓冲/裁剪片段，未运行 | 借鉴分层与诊断；不继承Qt/QImage、全局状态、NaN高度补0、fallback或oversampling默认，静态代码不证明正确 |
-| GDAL | 开发树固定提交，详见[专题来源表](superpowers/specs/2026-10-20-service-compatibility-design.md) | 已定向阅读服务、格式、网络与坐标；P06-B新增warp kernel/operation及两份warp文档，核对采样/有效性/窗口和近似边界 | 不把任意average或同引擎输出当独立真值，不继承默认阈值、环境/旁车、nodata/alpha及单波段垂直值修正，不等于依赖/C++14验证 |
+| GDAL | 开发树固定提交，详见[专题来源表](superpowers/specs/2026-10-20-service-compatibility-design.md) | 已定向阅读服务、格式、网络与坐标；P06-B有warp片段，P07另增gdalrasterband/rasterio的步长、类型复制与alpha mask别名入口 | 不把任意average或同引擎输出当独立真值，不继承默认阈值、环境/旁车、nodata/alpha及单波段垂直值修正，不等于依赖/C++14验证 |
 | OpenLayers | `v10.11.0`标签对应固定提交，详见专题来源表 | 已定向阅读服务/结果/请求；P06-A有Triangulation/reproj，P06-B新增reproj Tile/Image的跨界源选择与图像衔接片段 | 不继承canvas、几何近似阈值、世界重复、EMPTY/ERROR状态或调度；没有运行，客户端动态分片不是服务端缓存tile |
 | GeoServer | 开发树固定提交，详见专题来源表 | 已定向阅读WMS格式/时间/厂商参数/设置、WMTS多维扩展、JSON模板及GetMap/GetFeatureInfo | 比较格式名/实际编码、DPI、可配置维度错误及域发现扩展；未部署服务端，不复制Java/GeoTools实现 |
 | PROJ | 9.9.0标签解引用提交`1df2be61c0e4732aa1326126113776b291ae7657` | 新增三份固定文档源码；GDAL另增ogrct与栅格转换定位，OpenLayers另增Triangulation/reproj对照；详见[坐标专题](superpowers/specs/2026-10-20-coordinate-reprojection-design.md) | 定向比较操作/轴/历元/资源与视觉近似，不代表依赖已选、引擎源码已全面审计或任何实现已运行；滚动文档的9.9.1条目不归入该标签能力 |
@@ -64,6 +64,8 @@ QGIS 的文件位置以下均相对于**参考 QGIS 源码根**，不是本仓�
 | [OGC Topic 2，18-005r8](https://docs.ogc.org/as/18-005r8/18-005r8.pdf)、[WKT，18-010r11](https://docs.ogc.org/is/18-010r11/18-010r11.pdf)、[PROJJSON](https://proj.org/en/stable/specifications/projjson.html)、[时变操作](https://proj.org/en/stable/operations/time_dependent_transformations.html) | 定向核对坐标元数据、轴/单位、CRS/操作及历元，两个目标PDF页另经渲染查看；来源版本/条款与抽取限制详见坐标专题 | 所有语法/方法/动态组合已实现、TIME等于坐标历元，或解析/往返成功可证明大地精度 |
 | [GDAL Warp](https://gdal.org/en/stable/programs/gdalwarp.html)、[OpenLayers重投影](https://openlayers.org/doc/tutorials/raster-reprojection.html)、[CSS Color 4](https://www.w3.org/TR/css-color-4/#color-conversion-code)、[Compositing 2024 CR Draft](https://www.w3.org/TR/2024/CRD-compositing-1-20240321/) | 对照逆映射、不同采样/近似/有效性和sRGB/预乘关系，具体来源/版本及选择见坐标专题第9节 | 几何精确等于积分/颜色/大地误差为0、草案是正式标准，或参考默认值/截图可以代替分层验收 |
 | [Qt 6.10 构建说明](https://doc.qt.io/qt-6.10/cmake-get-started.html) | Qt 6 应用代码要求 C++17 或更高标准 | 官方 GUI 已选定 Qt 6、某个 Qt 版本或 CMake |
+| [ICC规格入口](https://www.color.org/icc_specs2/)、[ICC介绍](https://www.color.org/getting-started/)、[嵌入技术说明](https://www.color.org/technotes/ICC-Technote-ProfileEmbedding.pdf) | 定向研究嵌入配置、PCS、相对色度与色域；末端裁切是所有者选择，不冒充ICC统一要求 | 任意ICC/SDR组合已可执行、真实色彩误差或设备管理已验证；该技术说明PDF仅在线定向读取，未纳入既有六份缓存PDF |
+| [GDAL Band Masks](https://gdal.org/en/stable/development/rfc/rfc15_nodatabitmask.html)、[Qt 6.10 QImage](https://doc.qt.io/qt-6.10/qimage.html)/[QImageReader](https://doc.qt.io/qt-6.10/qimagereader.html)、[LibTIFF RGBA](https://libtiff.gitlab.io/libtiff/functions/TIFFRGBAImage.html) | 比较alpha/mask别名、字节/整数布局、步长/借用及方向/降位/颜色转换边界；具体位置与限制见P07 | 参考类型/默认可直接成为核心契约，或仅返回RGBA便证明颜色、位深、方向和生命周期正确 |
 
 外部网页可能更新；形成实现决策时应重新核对适用版本。这里记录的是来源支持的事实与边界，不是产品通过的证据。
 
@@ -73,7 +75,8 @@ QGIS 的文件位置以下均相对于**参考 QGIS 源码根**，不是本仓�
 | --- | --- | --- |
 | 服务兼容 | 四类接入的版本、请求形式、矩阵、子类型、基础识别和认证组合 | [P2-01 支持矩阵与验收设计](superpowers/specs/2026-10-20-service-compatibility-design.md)；P02两节及P03/P04/P05的4.6/4.7/4.8与关联验收已审阅；各节保留的其他专题门槛仍有效，不是运行兼容或产品支持声明 |
 | 网络与私密数据 | 四类服务的认证范围、匿名请求图、凭据目标、传输兼容和秘密保存 | 同一服务专题4.8细则及关联验收已审阅；与Q05/Q07/Q08的接口、平台、代理/存储及生命周期门槛分开，不表示Q06全部完成 |
-| 坐标与影像 | 如何满足标准与自定义CRS、重投影、精度和错误诊断要求 | [P06坐标、影像与重投影](superpowers/specs/2026-10-20-coordinate-reprojection-design.md)集中维护：P06-A第1—8节已审阅，P06-B第9节七项方向已选，十二行影像矩阵/十个夹具/十八个用例待书面审阅；复杂算法/真实精度及其余门槛不由方向选择冻结 |
+| 坐标与影像 | 如何满足标准与自定义CRS、重投影、精度和错误诊断要求 | [P06坐标、影像与重投影](superpowers/specs/2026-10-20-coordinate-reprojection-design.md)集中维护：P06-A第1—8节及P06-B第9节/关联矩阵与验收已书面审阅；第7节/9.9保留的复杂算法、真实精度及其余门槛继续有效 |
+| 像素契约与显示边界 | 核心如何提供独立离屏结果，精度/颜色/方向/有效性/持有期与GUI如何衔接 | [P07像素与显示边界](superpowers/specs/2026-10-20-pixel-display-contract-design.md)；七项方向及提纲已确认，十五行矩阵、双输出细则、十个夹具及二十二个用例待书面审阅。新增六份固定源码定向对照，未运行；不冻结API、GUI、色彩/解码库 |
 | 核心接口与异步 | 如何在 C++14、无 Qt 的约束下提供稳定且易接入的能力 | 接口草案、生命周期和并发语义、接入验证 |
 | 显示与官方 GUI | 非 GUI 核心、渲染和界面如何分层，怎样满足首版浏览流程 | 两至三个可比较方案与交互验收范围 |
 | 平台、构建与依赖 | 双平台最低基线、可复现依赖、部署和许可如何组合 | 工具链与依赖矩阵、闭源集成可行性检查 |
