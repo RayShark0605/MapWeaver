@@ -14,10 +14,11 @@
 
 | 对象 | 版本或位置 | 当前证据 | 可研究的问题与限制 |
 | --- | --- | --- | --- |
-| QGIS | `4.3.0 / Master`，提交 `35968c35f7e47eb1718465a21624bcf821e7348e` | 已定向阅读WMS/ArcGIS提供者；P05新增network access manager与auth manager请求适配、TLS交互和代理片段，未运行 | 借鉴分层，不继承全局Cookie、缓存、Qt类型、忽略证书或诊断日志；未读取实际账号/存储，静态代码不是认证成功证明 |
+| QGIS | `4.3.0 / Master`，提交 `35968c35f7e47eb1718465a21624bcf821e7348e` | 已定向阅读WMS/ArcGIS、网络/认证；P06-A新增CRS入口、coordinate transform与datum transform详情片段，未运行 | 借鉴分层与诊断；不继承Qt/全局状态、NaN高度补0、fallback默认或本机资源；静态代码不证明认证/坐标正确 |
 | GDAL | 开发树固定提交，详见[专题来源表](superpowers/specs/2026-10-20-service-compatibility-design.md) | 已定向阅读WMS/WMTS、TMS/AGS、GTiff；P05新增port/cpl_http.cpp和网络虚拟文件文档中的认证/代理/重定向/TLS路径 | 比较配置层次及重定向凭据边界；不继承环境变量、ANY、unsafe SSL、verbose、默认次数或旁车优先级，不等于选择GDAL/验证C++14 |
 | OpenLayers | `v10.11.0` 标签对应的固定提交，详见专题来源表 | 已定向阅读XYZ/WMTS、结果reader、WMS请求辅助；P04新增ImageArcGISRest/arcgisRest/TileArcGISRest三份文件 | 比较范围/尺寸/像素比与loader；尺寸变化处理不证明消费了实际范围，客户端动态分片不是服务端缓存tile；浏览器/JavaScript耦合不作为产品架构，未运行 |
 | GeoServer | 开发树固定提交，详见专题来源表 | 已定向阅读WMS格式/时间/厂商参数/设置、WMTS多维扩展、JSON模板及GetMap/GetFeatureInfo | 比较格式名/实际编码、DPI、可配置维度错误及域发现扩展；未部署服务端，不复制Java/GeoTools实现 |
+| PROJ | 9.9.0标签解引用提交`1df2be61c0e4732aa1326126113776b291ae7657` | 新增三份固定文档源码；GDAL另增ogrct与栅格转换定位，OpenLayers另增Triangulation/reproj对照；详见[坐标专题](superpowers/specs/2026-10-20-coordinate-reprojection-design.md) | 定向比较操作/轴/历元/资源与视觉近似，不代表依赖已选、引擎源码已全面审计或任何实现已运行；滚动文档的9.9.1条目不归入该标签能力 |
 | ArcGISRestService Demo | `prototypes/ArcGISRestService` | 已做结构与关键文件静态摸底；历史 Git 资料与根解决方案缺失已被所有者接受 | 可研究现存服务、坐标、图层、缓存与界面代码；不依赖旧 Git 历史，不认为 Demo 可构建或运行 |
 | MapDownloader 及内部 MapWeaver、GlobalBase | `prototypes/MapDownloader` | 已定位 C++ 核心与 Qt 界面；完整工作树及既有变更在本地核验 | 可研究接口、重投影、地图数据处理及分层经验；旧 README、标准和依赖选择都不能直接变成新项目的实现结论 |
 
@@ -60,6 +61,7 @@ QGIS 的文件位置以下均相对于**参考 QGIS 源码根**，不是本仓�
 | [Esri Vector Tile Service](https://developers.arcgis.com/rest/services-reference/enterprise/vector-tile-service/) | 矢量瓦片服务涉及瓦片、样式、字体等资源 | 栅格接入完成即意味着客户端矢量瓦片显示也完成 |
 | [QGIS License](https://www.qgis.org/license/) | QGIS 使用 GPL v2 或后续版本；商用许可与分发义务不能混为一谈 | 可以不审查具体复用方式，就把 QGIS 代码并入符合闭源目标的产品 |
 | [PROJ FAQ](https://proj.org/en/stable/faq.html)、[坐标操作计算](https://proj.org/en/stable/operations/operations_computation.html)、[资源文件](https://proj.org/en/stable/resource_files.html) | 坐标系定义、候选坐标操作、适用条件与转换资源均需考虑 | 所有自定义定义都存在合法变换，或已选定 PROJ 并完成精度验证 |
+| [OGC Topic 2，18-005r8](https://docs.ogc.org/as/18-005r8/18-005r8.pdf)、[WKT，18-010r11](https://docs.ogc.org/is/18-010r11/18-010r11.pdf)、[PROJJSON](https://proj.org/en/stable/specifications/projjson.html)、[时变操作](https://proj.org/en/stable/operations/time_dependent_transformations.html) | 定向核对坐标元数据、轴/单位、CRS/操作及历元，两个目标PDF页另经渲染查看；来源版本/条款与抽取限制详见坐标专题 | 所有语法/方法/动态组合已实现、TIME等于坐标历元，或解析/往返成功可证明大地精度 |
 | [Qt 6.10 构建说明](https://doc.qt.io/qt-6.10/cmake-get-started.html) | Qt 6 应用代码要求 C++17 或更高标准 | 官方 GUI 已选定 Qt 6、某个 Qt 版本或 CMake |
 
 外部网页可能更新；形成实现决策时应重新核对适用版本。这里记录的是来源支持的事实与边界，不是产品通过的证据。
@@ -68,9 +70,9 @@ QGIS 的文件位置以下均相对于**参考 QGIS 源码根**，不是本仓�
 
 | 专题 | 要回答的问题 | 预期产物 |
 | --- | --- | --- |
-| 服务兼容 | 四类接入的版本、请求形式、矩阵、子类型、基础识别和认证组合 | [P2-01 支持矩阵与验收设计](superpowers/specs/2026-10-20-service-compatibility-design.md)；P02两节、P03的4.6及P04的4.7已审阅；各节保留的其他专题门槛仍有效，不是运行兼容或产品支持声明 |
-| 网络与私密数据 | 四类服务的认证范围、匿名请求图、凭据目标、传输兼容和秘密保存 | 同一服务专题4.8集中维护P05六项选择与候选验收；与Q05/Q07/Q08的接口、平台、代理/存储及生命周期门槛分开，不表示Q06全部完成 |
-| 坐标与影像 | 如何满足标准与自定义 CRS、重投影、精度和错误诊断要求 | 变换与显示边界、资源策略、验证方法 |
+| 服务兼容 | 四类接入的版本、请求形式、矩阵、子类型、基础识别和认证组合 | [P2-01 支持矩阵与验收设计](superpowers/specs/2026-10-20-service-compatibility-design.md)；P02两节及P03/P04/P05的4.6/4.7/4.8与关联验收已审阅；各节保留的其他专题门槛仍有效，不是运行兼容或产品支持声明 |
+| 网络与私密数据 | 四类服务的认证范围、匿名请求图、凭据目标、传输兼容和秘密保存 | 同一服务专题4.8细则及关联验收已审阅；与Q05/Q07/Q08的接口、平台、代理/存储及生命周期门槛分开，不表示Q06全部完成 |
+| 坐标与影像 | 如何满足标准与自定义CRS、重投影、精度和错误诊断要求 | [P06-A坐标定义与操作策略](superpowers/specs/2026-10-20-coordinate-reprojection-design.md)集中维护五项实际选择、来源/固定实现、九行矩阵、十个合成夹具与十六个待审用例；影像算法/精度与其余门槛不由本部分冻结 |
 | 核心接口与异步 | 如何在 C++14、无 Qt 的约束下提供稳定且易接入的能力 | 接口草案、生命周期和并发语义、接入验证 |
 | 显示与官方 GUI | 非 GUI 核心、渲染和界面如何分层，怎样满足首版浏览流程 | 两至三个可比较方案与交互验收范围 |
 | 平台、构建与依赖 | 双平台最低基线、可复现依赖、部署和许可如何组合 | 工具链与依赖矩阵、闭源集成可行性检查 |
