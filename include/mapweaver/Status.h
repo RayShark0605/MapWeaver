@@ -8,14 +8,34 @@ namespace mapweaver
 enum class StatusCode
 {
     Ok,
-    InvalidArgument
+    InvalidArgument,
+    NotReady,
+    Closed,
+    NoScene,
+    QueueFull,
+    ResourceExhausted,
+    IdentityExhausted,
+    UnsupportedInput,
+    Canceled,
+    DeadlineExceeded,
+    WrongResultKind,
+    NotificationRejected,
+    NotificationContextInactive,
+    NotificationDiscarded,
+    NotificationInlineExecution,
+    NotificationHandlerException,
+    InternalError
 };
 
 /** @brief 状态发生的操作阶段；None表示没有错误阶段。 */
 enum class OperationStage
 {
     None,
-    Validation
+    Validation,
+    Admission,
+    Processing,
+    Notification,
+    Shutdown
 };
 
 /**
@@ -55,4 +75,4 @@ private:
     OperationStage operationStage;
     std::string diagnostic;
 };
-}
+} // namespace mapweaver

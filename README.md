@@ -6,7 +6,7 @@ MapWeaver 是一个面向 GIS 地图服务接入、加载、刷新与显示的�
 
 ## 成熟度与能力边界
 
-本仓库已开始首个产品批次，当前核心仅提供基础`Status`/`Result<T>`及其安装接入，**尚未提供可运行地图程序或完整地图业务SDK**。下列内容是已确认目标，不是已有功能：
+本仓库已开始首个产品批次，当前核心提供`Status`/`Result<T>`、基础运行时/会话、类型化任务结果、可撤销通知及异步关闭，并有安装后C++14接入验证，**尚未提供可运行地图程序或完整地图业务SDK**。下列内容是已确认目标，不是已有功能：
 
 - 首版在线地图浏览，覆盖服务接入、地图加载与显示、平移缩放、图层管理和刷新。
 - WMS、WMTS、XYZ、ArcGIS REST 四类服务均达到约定范围。
@@ -36,7 +36,7 @@ MapWeaver 是一个面向 GIS 地图服务接入、加载、刷新与显示的�
 
 ## 基础核心构建入口
 
-以下入口只构建已存在的基础值类型，不是地图程序启动方式。需要CMake 3.28及以上、Ninja及约定C++工具链；Windows在已加载MSVC 2022 x64开发环境的终端运行。关闭GUI/测试/示例后不需要Qt、Catch2或Python，也不下载依赖：
+以下入口构建基础核心与运行时，不是地图程序启动方式。需要CMake 3.28及以上、Ninja及约定C++工具链；Windows在已加载MSVC 2022 x64开发环境的终端运行。关闭GUI/测试/示例后不需要Qt、Catch2或Python，也不下载依赖：
 
 ```text
 cmake -S . -B build/core -G Ninja -DCMAKE_BUILD_TYPE=Release -DMAPWEAVER_BUILD_GUI=OFF -DMAPWEAVER_BUILD_TESTS=OFF -DMAPWEAVER_BUILD_EXAMPLES=OFF
@@ -44,7 +44,7 @@ cmake --build build/core
 cmake --install build/core --prefix out/sdk --component CoreSdk
 ```
 
-安装后的调用者以`find_package(MapWeaver CONFIG REQUIRED)`和`MapWeaver::Core`接入，显式配置安装前缀；目前只有基础值API，不宣称网络、地图或异步运行时可用。测试入口与隔离依赖准备见上述实施计划；测试明确选Python3.12及以上，不依赖系统默认解释器版本。
+安装后的调用者以`find_package(MapWeaver CONFIG REQUIRED)`和`MapWeaver::Core`接入，显式配置安装前缀；标准线程链接依赖随CMake包导出。基础[Runtime](include/mapweaver/Runtime.h)可创建空[MapSession](include/mapweaver/MapSession.h)并异步关闭；没有场景时`Refresh()`明确返回`NoScene`，不伪造成功任务。通知接入及寿命前置条件见公开头文件；核心不拥有宿主事件循环，不宣称地图、HTTP或GUI已经可用。测试入口与隔离依赖准备见上述实施计划；测试明确选Python3.12及以上，不依赖系统默认解释器版本。
 
 ## 参考资料、许可与 Git
 

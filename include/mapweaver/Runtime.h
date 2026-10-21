@@ -1,0 +1,35 @@
+#pragma once
+
+#include <mapweaver/RuntimeOptions.h>
+#include <mapweaver/MapSession.h>
+
+namespace mapweaver
+{
+namespace detail
+{
+class RuntimeState;
+}
+
+/**
+ * @brief 非GUI C++14运行时，拥有控制执行域、受限CPU槽和独立异步收尾责任。
+ * @details 创建不联网/下载/搜索资源；静态核心不提供热卸载。多个Runtime各有预算。
+ * 最后门面析构先关闭子范围，由进程内独立收尾拥有者join，不在调用线程join或detach。
+ * 进程退出会等待尚未收束的核心线程；无法合作停止的工作不得伪报静止。
+ * 宿主不得依赖强引用环触发最后门面析构；handler强持所属门面时须显式Close解除绑定。
+ */
+class Runtime
+{
+public:
+    Runtime(const Runtime&) = delete;
+    Runtime& operator=(const Runtime&) = delete;
+    /** @return 合法配置的句柄或失败；普通同步标准库分配失败仍可能抛出bad_alloc。 */
+    static Result<std::shared_ptr<Runtime>> Create(const RuntimeOptions& options);
+    ~Runtime();
+    Result<std::shared_ptr<MapSession>> CreateMapSession(); ///< 创建无场景空会话，不绑定单一连接。
+    std::shared_ptr<CloseHandle> Close(); ///< 幂等关闭，不等待宿主队列，不同步join。
+
+private:
+    explicit Runtime(std::shared_ptr<detail::RuntimeState> state);
+    std::shared_ptr<detail::RuntimeState> state;
+};
+} // namespace mapweaver
