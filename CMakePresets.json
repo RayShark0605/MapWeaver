@@ -1,0 +1,36 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 28, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "core-base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/.local/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": true,
+        "MAPWEAVER_BUILD_GUI": false,
+        "MAPWEAVER_BUILD_TESTS": true,
+        "MAPWEAVER_BUILD_EXAMPLES": false,
+        "MAPWEAVER_TEST_DEPENDENCY_PREFIX": "${sourceDir}/.local/deps/tests/Release"
+      }
+    },
+    { "name": "win-core", "inherits": "core-base", "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" } },
+    { "name": "linux-core", "inherits": "core-base", "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" } },
+    { "name": "win-gui", "inherits": "win-core", "cacheVariables": { "MAPWEAVER_BUILD_GUI": true } },
+    { "name": "linux-gui", "inherits": "linux-core", "cacheVariables": { "MAPWEAVER_BUILD_GUI": true } }
+  ],
+  "buildPresets": [
+    { "name": "win-core", "configurePreset": "win-core" },
+    { "name": "linux-core", "configurePreset": "linux-core" },
+    { "name": "win-gui", "configurePreset": "win-gui" },
+    { "name": "linux-gui", "configurePreset": "linux-gui" }
+  ],
+  "testPresets": [
+    { "name": "win-core", "configurePreset": "win-core", "output": { "outputOnFailure": true }, "execution": { "noTestsAction": "error" } },
+    { "name": "linux-core", "configurePreset": "linux-core", "output": { "outputOnFailure": true }, "execution": { "noTestsAction": "error" } },
+    { "name": "win-gui", "configurePreset": "win-gui", "output": { "outputOnFailure": true }, "execution": { "noTestsAction": "error" } },
+    { "name": "linux-gui", "configurePreset": "linux-gui", "output": { "outputOnFailure": true }, "execution": { "noTestsAction": "error" } }
+  ]
+}

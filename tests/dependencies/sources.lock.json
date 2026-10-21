@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "name": "Catch2",
+  "version": "3.16.1",
+  "upstreamCommit": "08092139210881f01a34e60c5f2fd6afa0ea4024",
+  "verificationSource": "https://api.github.com/repos/catchorg/Catch2/releases/tags/v3.16.1",
+  "verificationMethod": "Release asset sizes and SHA-256 digests published before retrieval",
+  "license": "BSL-1.0",
+  "licenseFile": "LICENSES/BSL-1.0.txt",
+  "artifacts": [
+    {
+      "name": "catch_amalgamated.cpp",
+      "url": "https://github.com/catchorg/Catch2/releases/download/v3.16.1/catch_amalgamated.cpp",
+      "bytes": 464013,
+      "sha256": "51cbc6feeb16cdc8f37d757161526983409b4a82f96463f886e65528a2eff39b"
+    },
+    {
+      "name": "catch_amalgamated.hpp",
+      "url": "https://github.com/catchorg/Catch2/releases/download/v3.16.1/catch_amalgamated.hpp",
+      "bytes": 561320,
+      "sha256": "f354576b9fe94f110dc4cc2210e6288c8d4915132f9ff97a57e61798eb9ad541"
+    }
+  ]
+}

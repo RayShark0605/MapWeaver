@@ -1,0 +1,58 @@
+#pragma once
+
+#include <string>
+
+namespace mapweaver
+{
+/** @brief 业务状态码；成功与无效参数不是空值或布尔值的别名。 */
+enum class StatusCode
+{
+    Ok,
+    InvalidArgument
+};
+
+/** @brief 状态发生的操作阶段；None表示没有错误阶段。 */
+enum class OperationStage
+{
+    None,
+    Validation
+};
+
+/**
+ * @brief 可独立复制、移动的状态值，不借用调用者字符串。
+ * @details 多个线程可以并发只读；同一对象的修改和销毁由调用者同步。
+ * 诊断文本必须由产生方预先限长并脱敏，不能传入秘密或原始网络正文；
+ * 本类型不猜测任意文本是否含有秘密，也不发起网络、回调或后台工作。
+ */
+class Status
+{
+public:
+    /** @brief 创建无错误状态；阶段为None，诊断为空。 */
+    static Status Ok() noexcept;
+
+    /**
+     * @brief 创建失败状态，拥有传入诊断的副本或移动后的内容。
+     * @param statusCode 失败码；误传Ok会形成InvalidArgument，不产生伪成功。
+     * @param operationStage 产生错误的实际阶段。
+     * @param diagnostic 已限长、已脱敏的UTF-8诊断；可为空。
+     * @return 不成功的状态值；标准字符串分配失败可以抛出std::bad_alloc。
+     */
+    static Status Error(StatusCode statusCode, OperationStage operationStage, std::string diagnostic);
+
+    /** @return 只有状态码为Ok时为true，不代表异步工作或呈现已完成。 */
+    bool IsSuccess() const noexcept;
+    /** @return 本状态的业务码。 */
+    StatusCode GetCode() const noexcept;
+    /** @return 本状态记录的操作阶段。 */
+    OperationStage GetStage() const noexcept;
+    /** @return 借用本状态拥有的诊断；引用有效期不超过本对象。 */
+    const std::string& GetDiagnostic() const noexcept;
+
+private:
+    Status(StatusCode statusCode, OperationStage operationStage, std::string diagnostic) noexcept;
+
+    StatusCode statusCode;
+    OperationStage operationStage;
+    std::string diagnostic;
+};
+}
