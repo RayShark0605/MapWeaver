@@ -95,7 +95,25 @@ P08-E定向比较curl连接/流/排队超时、RFC9110重放/Retry-After与RFC65
 | [libcurl概述](https://curl.se/libcurl/)、[PROJ C API quick start](https://proj.org/en/stable/development/quickstart.html)，后者页面标9.9.0 | 两者提供C接口，可研究在内部隔离后接入核心；PROJ默认轴序/单位及线程上下文仍须显式控制 | 不以C接口存在证明所有传递依赖、C++14、分配/停止、部署或许可通过；不照搬quick start中的通用轴归一化/补分量示例 |
 | [Qt Test](https://doc.qt.io/qt-6.8/qtest-overview.html)、[CTest 3.31手册](https://cmake.org/cmake/help/v3.31/manual/ctest.1.html)，页面分别标6.8.9/3.31.12 | 框架内部键鼠事件与独立测试运行入口可组成分层候选；QtTest的非GUI测试仍需QtCore | 不把QtTest作为无Qt核心独立接入的唯一测试，不把内部事件当原生窗口或最终像素证明，不选择框架/工具版本 |
 
-Context7另以Qt6.8索引交叉核对QImage外部缓冲持有、显式步长和控件键鼠事件。查询摘录不是已批准的适配签名，最终仍须检查对应版本原文与真实接入。上述十三份HTML/固定源码响应另存于忽略的本地证据目录，独立记录字节/长度/SHA-256；WMS PDF本次仅在线定向核对，不新增PDF原件。来源留存不等于代码复用、依赖安装、产品测试或新的地图样例；全部具体选型仍须所有者确认。
+Context7另以Qt6.8索引交叉核对QImage外部缓冲持有、显式步长和控件键鼠事件。查询摘录不是已批准的适配签名，最终仍须检查对应版本原文与真实接入。上述十三份HTML/固定源码响应另存于忽略的本地证据目录，独立记录字节/长度/SHA-256；WMS PDF本次仅在线定向核对，不新增PDF原件。来源留存不等于代码复用、依赖安装、产品测试或新的地图样例；已经明确确认的方向见[里程碑方案第2.1—2.2节](superpowers/specs/2026-10-21-first-product-milestone-outline.md)，来源不替所有者批准剩余选择。
+
+### 3.2 已选方向的版本、构建与TLS核对
+
+同日继续定向查阅下表一手资料，服务于有限M01设计，不扩展为产品支持或许可合规结论。下表的在线查阅与前述十三份已归档响应分开；尚未下载或构建产品依赖。所有者已另行批准的固定版本见里程碑方案第2.3节；这是明确选择，不是滚动页面替项目选版本。
+
+| 一手资料 | 直接支持的事实 | 本项目需要落实或保留的边界 |
+| --- | --- | --- |
+| [Qt公开6.12目录](https://download.qt.io/official_releases/qt/6.12/)、[6.12.0源码入口](https://download.qt.io/official_releases/qt/6.12/6.12.0/)、[版本说明](https://doc.qt.io/qt-6/qt-releases.html) | 公开源码目录提供6.12.0；公开基础版本与商业LTS补丁获取不是同一件事 | 所有者已选公开源码6.12.0，不默认取得商业补丁；准备前仍须固定源码/哈希并核对适用模块补丁 |
+| [Qt支持平台](https://doc.qt.io/qt-6/supported-platforms.html)、[配置选项](https://doc.qt.io/qt-6.12/configure-options.html) | 资料列出Windows/MSVC 2022及Ubuntu24.04/GCC13组合，说明分离源码/构建/安装和可裁剪配置 | 产品首批基线已另行确认，依赖支持表不等于本产品构建或运行通过；不自动加入其余平台 |
+| [Qt许可](https://doc.qt.io/qt-6/licensing.html)、[LGPLv3正文](https://doc.qt.io/qt-6/lgpl.html)、[Core及第三方内容](https://doc.qt.io/qt-6/qtcore-index.html)、[MIT](https://opensource.org/license/mit) | Qt模块和附带第三方内容需分别检查，LGPL组合分发有声明及替换/重链接等条件；MIT用于自有代码是独立选择 | 动态链接不自动证明合规；只引入所需qtbase模块，保留真实第三方许可，不把自有MIT扩大到依赖 |
+| [vcpkg qtbase配方](https://github.com/microsoft/vcpkg/blob/master/ports/qtbase/vcpkg.json) | 查阅时配方版本为6.11.2，默认feature还包含本切片未必需要的模块 | 不把现成配方视为6.12.0，不因本机已装包管理器而改变已选版本、引入默认全组件或升级全局配置 |
+| [curl发布](https://curl.se/download.html)、[Expat API](https://libexpat.github.io/doc/api/latest/)、[libpng](https://www.libpng.org/pub/png/libpng.html)、[zlib](https://zlib.net/) | 查阅时分别标示8.23.0、2.9.0、1.6.59、1.3.2；API及发布资料可用于锁源、配置和修复核对 | 版本已另行确认，实际配置/接入仍待实施；页面声明的包哈希不等于已下载比对，C接口存在不证明预算、停止或C++14调用者接入 |
+| [PROJ构建要求](https://proj.org/en/stable/install.html)、[C API](https://proj.org/en/stable/development/quickstart.html) | 查阅时9.9.0内部要求C++17/C99、CMake3.22.1及SQLite；可选依赖与测试配置会影响构建范围 | 不将内部C++17传递给核心调用者；M01不需要的网络/格网获取、TIFF和依赖测试须显式裁剪，数据库及构建工具仍须锁定并列许可 |
+| [CMake Presets 3.31](https://cmake.org/cmake/help/v3.31/manual/cmake-presets.7.html)、[Catch2维护者FAQ](https://catch2-temp.readthedocs.io/en/latest/faq.html) | 共享与用户私有preset应区分，preset格式有最低CMake版本；测试框架不承诺稳定ABI | 已确认CMake3.28+/Ninja及Catch2/CTest方向与版本，具体preset仍须落实；测试依赖/工程留独立测试树，不成为核心调用者前提 |
+| [curl证书验证](https://curl.se/docs/sslcerts.html)、[TLS后端比较](https://curl.se/docs/ssl-compared.html)、[SSL选项](https://curl.se/libcurl/c/CURLOPT_SSL_OPTIONS.html)、[TLS版本](https://curl.se/libcurl/c/CURLOPT_SSLVERSION.html) | Schannel默认使用Windows信任库且有吊销检查；OpenSSL等后端的信任来源与吊销行为不相同，自动客户端证书是独立选项，TLS版本范围可设置 | 所有者已另行选择统一OpenSSL/CA路线；不得自动带客户端身份、禁用验证或宣称全部行为一致。curl命令行的CA文件搜索不自动等于libcurl嵌入行为；实际配置、超时、隐藏开销和关闭仍须验证 |
+| [OpenSSL发布](https://openssl-library.org/source/)、[发布策略](https://openssl-library.org/policies/releasestrat/)、[curl的Mozilla CA转换](https://curl.se/docs/caextract.html)、[SQLite下载](https://www.sqlite.org/download.html)、[Catch2发布](https://github.com/catchorg/Catch2/releases/tag/v3.16.1)及其[编译特性](https://github.com/catchorg/Catch2/blob/v3.16.1/src/CMakeLists.txt) | 查阅时OpenSSL 3.5 LTS最新补丁为3.5.9，CA历史入口列2026-10-20版本，SQLite为3.54.1，Catch2 3.16.1声明C++14编译特性；CA转换资源采用MPL2.0 | 固定版本已另行确认，未下载/比对发布包；PEM转换不保留Firefox全部额外信任约束，不等于浏览器策略。M01不自动联网吊销/补链已明确获准，不能把它写成在线吊销通过；Catch2仅为测试依赖 |
+
+Context7采用维护者Everything curl索引交叉核对TLS后端/信任来源，不采用检索出的第三方fork作为权威实现。以上研究不触碰系统CA、全局包管理器、个人身份存储或旧参考工程，不运行地图请求或测试服务器。
 
 外部网页可能更新；形成实现决策时应重新核对适用版本。这里记录的是来源支持的事实与边界，不是产品通过的证据。
 
@@ -112,7 +130,7 @@ Context7另以Qt6.8索引交叉核对QImage外部缓冲持有、显式步长和�
 | 磁盘持久化与恢复 | 明文业务缓存怎样排除秘密、完整入场、版本重建、跨启动验证与单拥有者恢复 | [P08-C持久化与恢复](superpowers/specs/2026-10-20-persistence-protection-design.md)具体细则、十八行PST/十二夹具/二十六用例已书面审阅通过，第10节门槛继续有效；新增SQLite两份固定源码及一份身份文件，十三份官方页面另有哈希清单，不运行SQLite或访问系统秘密 |
 | 执行上下文与关闭释放 | 投递接受/丢弃、非内联/串行、上下文失活、重入/异常、析构和释放范围如何可观察 | [P08-D执行上下文与关闭释放](superpowers/specs/2026-10-20-execution-close-release-design.md)具体细则、十四行EXE/十夹具/二十用例已书面审阅通过，第9节门槛继续有效；新增三份固定Asio文件、九份一手页面快照，复查QGIS，不运行线程或后端 |
 | 调度、背压与资源预算 | 如何有界接收/调度、计量存活快照和阶段峰值，如何处理到期/一次安全重试与耗尽 | [P08-E调度与资源预算](superpowers/specs/2026-10-20-scheduling-resource-budget-design.md)七项方向、提纲、十八行SCH/十二夹具/二十六用例、BDG-BASE及具体细则均已完整书面审阅通过，第9节门槛保留；新增四份固定文件、八份页面，只有有限设计推演，不是实际分配/网络/性能证明 |
-| 首个产品实现里程碑与自测 | 如何从已批准专题收敛真实闭环，而不把GUI产品日常自测全部依赖人工点击 | [大致方案与关键选择比较](superpowers/specs/2026-10-21-first-product-milestone-outline.md)；“核心加正式GUI闭环”目标已选择，服务、输入、GUI/依赖、最小接口与自测逐项确认；候选比较不是详细实施计划、开工批准或产品测试 |
+| 首个产品实现里程碑与自测 | 如何从已批准专题收敛真实闭环，而不把GUI产品日常自测全部依赖人工点击 | [已确认选择](superpowers/specs/2026-10-21-first-product-milestone-outline.md)及[完整M01技术设计](superpowers/specs/2026-10-21-first-product-milestone-design.md)；关键方向已确认，具体书面细则交审，不是详细实施计划、开工批准或产品测试 |
 | 核心接口与异步 | 如何在 C++14、无 Qt 的约束下提供稳定且易接入的能力 | 接口草案、生命周期和并发语义、接入验证 |
 | 显示与官方 GUI | 非 GUI 核心、渲染和界面如何分层，怎样满足首版浏览流程 | 两至三个可比较方案与交互验收范围 |
 | 平台、构建与依赖 | 双平台最低基线、可复现依赖、部署和许可如何组合 | 工具链与依赖矩阵、闭源集成可行性检查 |
