@@ -197,15 +197,24 @@ Context7采用OSGeo GDAL索引补充核对，master文档/源码与3.13.3标签�
 
 ### 3.8 网络后端的准备工具与生命周期核对
 
-访问日2026-10-21。重新核对[curl发布页](https://curl.se/download.html)、[OpenSSL发布页](https://openssl-library.org/source/)及[CA提取页](https://curl.se/docs/caextract.html)：已批准的curl8.23.0、OpenSSL3.5.9和2026-10-20 CA版本与发布资料一致。发布页存在不等于源包已取得/哈希已核验；各包仍需下载前固定长度、维护者摘要及声明，再经正式准备器校验。CA PEM继承MPL-2.0，且不携带浏览器的全部名称约束，不能把固定CA验证宣称为浏览器安全策略。
+访问日2026-10-21。核对[curl发布页](https://curl.se/download.html)、[OpenSSL发布页](https://openssl-library.org/source/)、[zlib官方页](https://zlib.net/)及[CA提取页](https://curl.se/docs/caextract.html)：固定curl8.23.0、OpenSSL3.5.9、zlib1.3.2和2026-10-20 CA的长度/维护者SHA-256已进入[正式来源锁](../dependencies/sources.lock.json)，实际缓存重新核验、解包、构建及符号审计有本地证据。[显式网络准备器](../dependencies/network/Network.cmake)不在普通配置/构建时触发下载。CA PEM继承MPL-2.0，不携带浏览器的全部名称约束，不能把固定CA验证宣称为浏览器安全策略。
 
-| 一手资料 | 实施前要验证的具体边界 |
+| 一手资料 | 实现与实际核对的具体边界 |
 | --- | --- |
 | OpenSSL3.5.9固定版[Windows构建说明](https://github.com/openssl/openssl/blob/openssl-3.5.9/NOTES-WINDOWS.md)及[Perl说明](https://github.com/openssl/openssl/blob/openssl-3.5.9/NOTES-PERL.md) | VC构建要求对应工具链，Perl至少5.10，官方建议使用匹配构建环境的原生Perl；MSYS Perl不能未经验证当成VC准备工具。工具未确认时不自动安装、不换MinGW或复用未知来源的预编译TLS库，也不把缺工具算作产品RED |
 | [curl内存初始化接口](https://curl.se/libcurl/c/curl_global_init_mem.html)与[线程安全说明](https://curl.se/libcurl/c/threadsafe.html) | 内存回调是全局初始化设置，不能直接当作每Runtime局部allocator；单句柄不得同时跨线程使用。全局接口自7.84.0起在具有THREADSAFE特性的构建上可线程安全，不能套用旧资料的一概不安全说法。静态OpenSSL在线程退出时的清理、DNS线程、最后拥有者与计量归属须在固定构建及真实测试中证明 |
-| 同一curl线程说明及Context7的维护者书籍索引 | 异步解析后端、NOSIGNAL与DNS到期之间存在构建相关条件；不能为了到期测试表面通过而遗忘解析线程。检索片段只用于定位，版本性结论以适用官方说明、固定源码及实际行为为准；尚不能据此签发隐藏分配、重发次数或静止通过结论 |
+| 同一curl线程说明及Context7的维护者书籍索引；固定`lib/vdns/asyn-thrdd.c`、`thrdpool.c`和`thrdqueue.c` | NOSIGNAL不消灭解析线程；线程池启动失败可以留排队项，不能将其等待到期误报普通DNS超时。私有适配显式继承分配域、固定栈及真实join，并让每个解析项保留所属请求计数/租约至实际结果销毁；不能用全局idle门控阻塞无关已完成请求 |
+| [MS COFF结构说明](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format)、GNU nm/objcopy及固定MSVC静态对象 | 通用objcopy对实际COFF弱别名辅助记录的重写导致链接失败。私有名称适配保留符号顺序/数量、辅助记录和重定位索引及全部代码/段，只改外部名称/尾部字符串表并重新索引归档；拒绝未知布局或需要额外适配的拥有符号指令，不盲目覆盖。生成的普通COFF/bigobj及损坏结构回归与真实链接分别验证 |
+| [OpenSSL固定初始化/清理说明](https://github.com/openssl/openssl/blob/openssl-3.5.9/doc/man3/OPENSSL_init_crypto.pod)、[TLS初始化](https://docs.openssl.org/3.5/man3/OPENSSL_init_ssl/)及固定`crypto/init.c`/RCU路径 | 实际候选曾在断言全部通过后退出崩溃；CDB指向更早登记的OpenSSL atexit在无分配归属时清理，独立无hook/no-config探针正常退出，不能误判上游no-config本身有缺陷。使用受支持NO_ATEXIT/NO_LOAD_CONFIG及先于运行时收尾拥有者登记的私有进程拥有者，在原域内正常清理；C断言通过和真实进程退出码分别核对 |
+| [CA缓存期限](https://curl.se/libcurl/c/CURLOPT_CA_CACHE_TIMEOUT.html)、[multi快速退出开关](https://curl.se/libcurl/c/CURLMOPT_QUICK_EXIT.html)及固定源码 | CA缓存显式为零，信任字节是已校验的不可变拥有数据；不用系统搜索、动态补链、配置文件或环境密钥日志。multi显式QUICK_EXIT=0并真实join，不能套用网页默认值或用快速退出掩盖后台工作。业务正文限额不能兼作证书链长度，TLS仍执行严格验证及原生分配计量 |
 
-这部分只形成准备与验证依据，不构成真实HTTP/TLS测试证据；实际阻断、完成步骤和恢复入口见[项目状态](STATUS.md)。
+所有者明确选择保留宿主既有HTTPS的共存目标。直接对未隔离OpenSSL/curl设置全局allocator的候选使两个初始化顺序测试失败；同版本静态依赖采用`MapWeaverPrivate_`命名空间后，宿主先/后初始化及未做产品适配的宿主参考curl的真实HTTPS均有测试证据。未增加DLL或接管宿主allocator；这不是任意版本/ABI/平台的兼容保证。GNU/ELF路径维护但未执行，具体执行组合与次数仍以项目状态为准。
+
+计量包括已兑现原生堆块、保守元数据、正文扩容旧/新峰值、解析线程栈及仍被外部保留的不可变正文；共享原生初始化元数据继续留在其分配拥有者账本至真实释放或正常进程退出，不假报Runtime关闭时全部归零。重分配先计入新物理块的合法活动域，旧块到复制并真实释放后才退原账，不能把另一个Runtime的新分配强扣旧账本。原生域拒绝分配时，已完成响应与外部保留正文不被回收；仍在该域推进的工作明确以`ResourceExhausted`收束，不任其伪装为DNS到期。这不是任意C++/OS内部缓冲或进程RSS的逐字节硬上限。真实慢DNS屏障、挂起TLS握手、并发Runtime与关闭后保留正文分别验证，不用中间HTTP成功代替服务发现/地图闭环。
+
+官方[Strawberry发布元数据](https://strawberryperl.com/releases.json)与[5.42.3.1便携资产](https://github.com/StrawberryPerl/Perl-Dist-Strawberry/releases/download/SP_54231_64bit/strawberry-perl-5.42.3.1-64bit-portable.zip)共同确认工具包身份：304765269字节，SHA-256为`6a081a811781c30aca51dbc036afd93092af91e3297901f02c17043795a10690`，实际原生Perl报告5.42.3/MSWin32。同一已校验便携包提供nm/NASM；只在所有者明确允许的项目忽略目录准备，不执行安装器或改变持久PATH。工具只用于准备/测试，不随SDK交付；具体本机位置和原始诊断只留忽略回执。官网另一个条目的portable URL后缀不一致时没有猜测改URL或换用未校验二进制。
+
+一手资料用于解释实现，不能代替测试；实际执行组合、完成步骤和恢复入口见[项目状态](STATUS.md)。
 
 外部网页可能更新；形成实现决策时应重新核对适用版本。这里记录的是来源支持的事实与边界，不是产品通过的证据。
 

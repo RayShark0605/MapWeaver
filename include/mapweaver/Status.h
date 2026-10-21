@@ -31,7 +31,11 @@ enum class StatusCode
     MissingCoordinateComponent, ///< 缺少必需维度/历元，不自动补值或降维。
     UnprovenCrsRelation, ///< 不能证明参考/轴映射关系，不冒充已知需要warp。
     RequiresClientWarp, ///< 已知参考或目标网格不能走无重采样直通路径。
-    OutsideDomain ///< 坐标超出当前能够明确验证的数学域。
+    OutsideDomain, ///< 坐标超出当前能够明确验证的数学域。
+    TransportError, ///< 有界HTTP传输失败，不包含原始URL/正文或私密路径。
+    TlsValidationFailed, ///< 严格TLS连接或链/主机名验证失败，不自动降级或重试。
+    HttpError, ///< HTTP非成功结果；不以协议正文假装网络成功。
+    RedirectRejected ///< 重定向不满足逐跳规则、循环或超过五跳。
 };
 
 /** @brief 状态发生的操作阶段；None表示没有错误阶段。 */

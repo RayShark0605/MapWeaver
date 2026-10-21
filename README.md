@@ -36,24 +36,40 @@ MapWeaver 是一个面向 GIS 地图服务接入、加载、刷新与显示的�
 
 ## 基础核心构建入口
 
-以下入口构建核心与CRS后端，不是地图程序启动方式。需要CMake 3.28及以上、Ninja及约定C++工具链；Windows在已加载MSVC 2022 x64开发环境的终端运行。首次显式准备锁定PROJ/SQLite；源包、原始/派生源码、构建和安装留在忽略目录。普通配置/构建不下载依赖，关闭GUI/测试/示例后不需要Qt、Catch2或Python：
+以下入口构建核心、CRS与私有HTTP/TLS后端，不是地图程序启动方式。需要CMake 3.28及以上、Ninja及约定C++工具链；Windows在已加载MSVC 2022 x64开发环境的终端运行。首次显式准备锁定PROJ/SQLite和网络闭包；源包、原始/派生源码、构建和安装留在忽略目录。网络准备额外要求显式提供原生Perl、GNU nm及NASM的绝对工具路径，不自动安装工具、不改系统PATH。下例尖括号是须由调用者填写的工具位置，不是隐含默认值：
 
 ```text
 cmake -DMAPWEAVER_DEPENDENCY_GROUP=crs -DMAPWEAVER_CONFIGURATION=Release -P dependencies/Prepare.cmake
+cmake -DMAPWEAVER_DEPENDENCY_GROUP=network -DMAPWEAVER_CONFIGURATION=Release "-DMAPWEAVER_PERL_EXECUTABLE=<native-perl-absolute-path>" "-DMAPWEAVER_NM_EXECUTABLE=<gnu-nm-absolute-path>" "-DMAPWEAVER_NASM_EXECUTABLE=<nasm-absolute-path>" -P dependencies/Prepare.cmake
 cmake -S . -B build/core -G Ninja -DCMAKE_BUILD_TYPE=Release -DMAPWEAVER_DEPENDENCY_PREFIX="$PWD/.local/deps/product/Release" -DMAPWEAVER_BUILD_GUI=OFF -DMAPWEAVER_BUILD_TESTS=OFF -DMAPWEAVER_BUILD_EXAMPLES=OFF
 cmake --build build/core
 cmake --install build/core --prefix out/sdk --component CoreSdk
 ```
 
-安装后的调用者以`find_package(MapWeaver CONFIG REQUIRED)`和`MapWeaver::Core`接入，显式配置安装前缀；线程、PROJ/SQLite静态链接闭包随包导出。向`RuntimeOptions`提供`share/mapweaver/`的显式绝对UTF-8资源目录后，可在[MapSession](include/mapweaver/MapSession.h)调用`ResolveCrs()`，通过类型化结果取得可保留的[CrsSnapshot](include/mapweaver/CrsSnapshot.h)；不搜索其他GIS、用户目录或环境资源，不自动补高度/历元。未知局部参考不凭名称自动关联，不能证明直通与确定需要warp分别失败；当前没有客户端warp。
+普通配置/构建不下载依赖；关闭GUI/测试/示例后不需要Qt、Catch2、Python或Perl。Linux网络准备改为显式提供`MAPWEAVER_OPENSSL_TARGET`和`MAPWEAVER_OBJCOPY_EXECUTABLE`，不用Windows NASM参数；该入口保留但尚未实际验收，不据此声称Linux已可构建。
 
-空会话仍可异步关闭；没有场景时`Refresh()`明确返回`NoScene`，不伪造成功任务。通知接入及寿命前置条件见公开头文件；核心不拥有宿主事件循环，不宣称地图、HTTP或GUI已经可用。测试入口与隔离依赖准备见上述实施计划；测试明确选Python3.12及以上，不依赖系统默认解释器版本。本文命令中的`$PWD`由当前shell展开，不是提交的本机路径；Linux组合维护入口但未据此宣称已验。
+安装后的调用者以`find_package(MapWeaver CONFIG REQUIRED)`和`MapWeaver::Core`接入，显式配置安装前缀；线程、PROJ/SQLite及私有curl/OpenSSL/zlib静态链接闭包随包导出。向`RuntimeOptions`提供`share/mapweaver/`的显式绝对UTF-8资源目录后，可在[MapSession](include/mapweaver/MapSession.h)调用`ResolveCrs()`，通过类型化结果取得可保留的[CrsSnapshot](include/mapweaver/CrsSnapshot.h)；不搜索其他GIS、用户目录或环境资源，不自动补高度/历元。未知局部参考不凭名称自动关联，不能证明直通与确定需要warp分别失败；当前没有客户端warp。
+
+空会话仍可异步关闭；没有场景时`Refresh()`明确返回`NoScene`，不伪造成功任务。通知接入及寿命前置条件见公开头文件；核心不拥有宿主事件循环。私有HTTP测试不是公共联网/服务发现API或地图、GUI可用的证明。
+
+测试仍独立准备Catch2；网络测试还需显式选择正式网络准备留下的bootstrap，准备**未做产品适配的宿主参考库**与固定OpenSSL证书生成工具，它们不安装到CoreSdk。PowerShell示例：
+
+```text
+cmake -DMAPWEAVER_CONFIGURATION=Release -P tests/dependencies/Prepare.cmake
+$bootstrap = (Get-Content .local/deps/network-Release-bootstrap.txt -Raw).Trim()
+cmake -DMAPWEAVER_TEST_DEPENDENCY_GROUP=network -DMAPWEAVER_CONFIGURATION=Release "-DMAPWEAVER_NETWORK_BOOTSTRAP=$bootstrap" -P tests/dependencies/Prepare.cmake
+cmake --preset win-core "-DPython3_EXECUTABLE=<python-3.12-or-later-absolute-path>" "-DMAPWEAVER_TEST_PERL=<native-perl-absolute-path>"
+cmake --build --preset win-core
+ctest --preset win-core
+```
+
+测试临时生成独立信任根/密钥和动态本地端口，经同一正式资源接口验证，不安装系统CA。固定便携工具的实际来源及校验方式见[参考研究](docs/RESEARCH.md)，不要求把某个本机安装位置写入预设。本文`$PWD`/`$bootstrap`由当前shell展开，不是提交的本机路径。
 
 实际接入证据仅覆盖当前固定依赖/工具链/配置组合，不代表可以与宿主任意其他版本依赖混用或已经具备稳定ABI。
 
 ## 参考资料、许可与 Git
 
-`prototypes` 是可选的本地历史参考，`.local` 保存本地核验资料，两者均不纳入本仓库，也不作为构建前提。ArcGISRestService 的旧 Git 与根解决方案不完整，已明确接受该限制；具体边界见参考研究，不把它描述为可运行样例。
+`prototypes` 是可选的本地历史参考，`.local` 保存本地核验与显式依赖准备输出，两者均不纳入本仓库。研究资料不是产品的隐含依赖，正式构建只使用调用者明确选择的已准备前缀。ArcGISRestService 的旧 Git 与根解决方案不完整，已明确接受该限制；具体边界见参考研究，不把它描述为可运行样例。
 
 项目保留闭源和商业集成空间，**自有代码采用[MIT](LICENSE)**；第三方与资源按[实际依赖声明](THIRD_PARTY_NOTICES.md)分别处理，不默认采用旧Demo许可证。参考开源项目和类似产品时，研究经验与代码复用分别审查。
 

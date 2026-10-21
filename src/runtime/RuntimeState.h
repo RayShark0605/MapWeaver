@@ -17,6 +17,7 @@ namespace mapweaver
 namespace detail
 {
 class RuntimeReaper;
+class HttpTransport;
 
 struct CloseRecord
 {
@@ -83,11 +84,13 @@ struct WorkResult
 // 后续CRS/HTTP/场景实现提交同一受控工作入口；不是公开任意代码执行或测试成功开关。
 struct WorkRequest
 {
+    using NetworkStart = std::function<Status(HttpTransport&, const WorkContext&, std::function<void(WorkResult)>)>;
     TaskOutcomeKind kind = TaskOutcomeKind::None;
     WorkPriority priority = WorkPriority::CurrentView;
     WorkDomain domain = WorkDomain::Cpu;
     bool replacesMapIntent = false;
     std::function<WorkResult(const WorkContext&)> execute;
+    NetworkStart startNetwork; // 仅控制域启动；完成先排入本域，捕获/原生清理后才退还节点。
 };
 
 struct EventRecord
@@ -127,6 +130,10 @@ struct TaskRecord
     std::chrono::steady_clock::time_point stageDeadline;
     bool terminal = false;
     bool running = false;
+    bool networkActive = false;
+    bool networkStartReturned = false;
+    bool networkResultReady = false;
+    WorkResult networkResult;
 };
 
 struct HandlerBundle
@@ -177,6 +184,7 @@ public:
     Result<std::shared_ptr<MapSession>> CreateMapSession();
     Result<std::shared_ptr<TaskHandle>> Submit(std::uint64_t sessionId, WorkRequest request);
     Result<std::shared_ptr<TaskHandle>> ResolveCrs(std::uint64_t sessionId, const CrsDefinition& definition);
+    BudgetLedger GetBudgetLedger() const;
     Result<std::shared_ptr<NotificationBinding>> Bind(const std::shared_ptr<SessionRecord>& session, std::shared_ptr<INotificationContext> context, NotificationHandler handler);
     std::shared_ptr<CloseHandle> Close();
     std::shared_ptr<CloseHandle> CloseSession(const std::shared_ptr<SessionRecord>& session);
@@ -208,6 +216,9 @@ private:
     std::chrono::steady_clock::time_point NextDeadlineLocked() const;
     std::shared_ptr<TaskRecord> TakeWorkLocked(WorkDomain domain);
     void RunWork(std::shared_ptr<TaskRecord> task) noexcept;
+    void RunNetworkWork(std::shared_ptr<TaskRecord> task) noexcept;
+    void QueueNetworkResult(const std::shared_ptr<TaskRecord>& task, WorkResult result);
+    bool CompleteNetworkOne();
     void FinishCleanupLocked(const std::shared_ptr<TaskRecord>& task);
     bool PostOne();
     bool CleanupOne();
@@ -229,6 +240,7 @@ private:
     std::vector<std::shared_ptr<BindingRecord>> bindings;
     std::vector<std::shared_ptr<TaskRecord>> tasks;
     std::vector<std::thread> threads;
+    std::shared_ptr<HttpTransport> httpTransport;
     std::shared_ptr<CloseRecord> closeRecord;
     std::shared_ptr<CloseHandle> close;
     std::uint64_t lastSessionId = 0;

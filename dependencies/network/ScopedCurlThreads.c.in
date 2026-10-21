@@ -1,0 +1,98 @@
+#ifdef USE_THREADS
+
+extern void *MapWeaverCaptureNativeThreadScope(void);
+extern void MapWeaverEnterNativeThreadScope(void *scope);
+extern void MapWeaverLeaveNativeThreadScope(void);
+extern void MapWeaverReleaseNativeThreadScope(void *scope);
+
+struct MapWeaverCurlThread
+{
+#ifdef _WIN32
+    HANDLE handle;
+#else
+    pthread_t handle;
+#endif
+    CURL_THREAD_RETURN_T(CURL_STDCALL *function)(void *);
+    void *argument;
+    void *scope;
+};
+
+#ifdef _WIN32
+static DWORD WINAPI MapWeaverRunCurlThread(void *argument)
+#else
+static void *MapWeaverRunCurlThread(void *argument)
+#endif
+{
+    struct MapWeaverCurlThread *thread = argument;
+    MapWeaverEnterNativeThreadScope(thread->scope);
+    thread->function(thread->argument);
+    MapWeaverLeaveNativeThreadScope();
+#ifdef _WIN32
+    return 0;
+#else
+    return NULL;
+#endif
+}
+
+curl_thread_t Curl_thread_create(CURL_THREAD_RETURN_T(CURL_STDCALL *function)(void *), void *argument)
+{
+    struct MapWeaverCurlThread *thread = curlx_calloc(1, sizeof(*thread));
+    if(!thread)
+        return curl_thread_t_null;
+    thread->scope = MapWeaverCaptureNativeThreadScope();
+    if(!thread->scope)
+    {
+        curlx_free(thread);
+        return curl_thread_t_null;
+    }
+    thread->function = function;
+    thread->argument = argument;
+#ifdef _WIN32
+    thread->handle = CreateThread(NULL, 1024 * 1024, MapWeaverRunCurlThread, thread, STACK_SIZE_PARAM_IS_A_RESERVATION, NULL);
+    if(!thread->handle)
+#else
+    pthread_attr_t attributes;
+    int result = pthread_attr_init(&attributes);
+    if(!result)
+    {
+        result = pthread_attr_setstacksize(&attributes, 1024 * 1024);
+        if(!result)
+            result = pthread_create(&thread->handle, &attributes, MapWeaverRunCurlThread, thread);
+        pthread_attr_destroy(&attributes);
+    }
+    if(result)
+#endif
+    {
+        MapWeaverReleaseNativeThreadScope(thread->scope);
+        curlx_free(thread);
+        return curl_thread_t_null;
+    }
+    return thread;
+}
+
+int Curl_thread_join(curl_thread_t *handle)
+{
+    struct MapWeaverCurlThread *thread = *handle;
+    if(!thread)
+        return 1;
+#ifdef _WIN32
+    if(WaitForSingleObjectEx(thread->handle, INFINITE, FALSE) != WAIT_OBJECT_0)
+        return 0;
+    CloseHandle(thread->handle);
+#else
+    if(pthread_join(thread->handle, NULL) != 0)
+        return 0;
+#endif
+    MapWeaverReleaseNativeThreadScope(thread->scope);
+    curlx_free(thread);
+    *handle = curl_thread_t_null;
+    return 1;
+}
+
+void Curl_thread_destroy(curl_thread_t *handle)
+{
+    /* 保留真实join及原账本，不通过detach或遗忘句柄伪报资源归还。 */
+    (void)Curl_thread_join(handle);
+}
+
+#endif /* USE_THREADS */

@@ -1,5 +1,7 @@
 #include "RuntimeState.h"
 #include "../crs/CrsResolver.h"
+#include "../http/NativeMemory.h"
+#include "../http/HttpTransport.h"
 
 #include <algorithm>
 #include <limits>
@@ -160,6 +162,7 @@ RuntimeState::RuntimeState(const RuntimeOptions& options, BudgetLedger ledger, A
 
 Result<std::shared_ptr<RuntimeState>> RuntimeState::Create(const RuntimeOptions& options)
 {
+    EnsureNativeLifetimeOwner(); // 必须先于RuntimeReaper登记，正常退出先收束运行时再清理原生公共状态。
     const auto valid = ValidateBudgetLimits(options.budgetLimits);
     if (!valid.IsSuccess())
     {
@@ -276,7 +279,7 @@ Result<std::shared_ptr<MapSession>> RuntimeState::CreateMapSession()
 
 Result<std::shared_ptr<TaskHandle>> RuntimeState::Submit(const std::uint64_t sessionId, WorkRequest request)
 {
-    if (!request.execute || request.kind == TaskOutcomeKind::None)
+    if ((!request.execute && !request.startNetwork) || (request.execute && request.startNetwork) || (request.startNetwork && request.domain != WorkDomain::Control) || request.kind == TaskOutcomeKind::None)
     {
         return Result<std::shared_ptr<TaskHandle>>::Failure(Failure(StatusCode::InvalidArgument));
     }
@@ -390,6 +393,10 @@ Result<std::shared_ptr<TaskHandle>> RuntimeState::ResolveCrs(const std::uint64_t
         return result;
     };
     return Submit(sessionId, std::move(request));
+}
+BudgetLedger RuntimeState::GetBudgetLedger() const
+{
+    return ledger;
 }
 
 Result<std::shared_ptr<NotificationBinding>> RuntimeState::Bind(const std::shared_ptr<SessionRecord>& session, std::shared_ptr<INotificationContext> context, NotificationHandler handler)
@@ -747,7 +754,7 @@ std::shared_ptr<TaskRecord> RuntimeState::TakeWorkLocked(const WorkDomain domain
                                         return value->taskId == workId;
                                     });
     task->running = true;
-    task->stageDeadline = std::min(task->deadline, std::chrono::steady_clock::now() + options.budgetLimits.cpuTimeout);
+    task->stageDeadline = task->request.startNetwork ? task->deadline : std::min(task->deadline, std::chrono::steady_clock::now() + options.budgetLimits.cpuTimeout);
     if (!task->terminal)
     {
         task->state = TaskState::Running;
@@ -759,6 +766,11 @@ std::shared_ptr<TaskRecord> RuntimeState::TakeWorkLocked(const WorkDomain domain
 
 void RuntimeState::RunWork(std::shared_ptr<TaskRecord> task) noexcept
 {
+    if (task->request.startNetwork)
+    {
+        RunNetworkWork(std::move(task));
+        return;
+    }
     auto execute = std::move(task->request.execute);
     WorkResult result;
     try
@@ -781,6 +793,85 @@ void RuntimeState::RunWork(std::shared_ptr<TaskRecord> task) noexcept
     FinishCleanupLocked(task);
     NotifyLocked();
 }
+void RuntimeState::QueueNetworkResult(const std::shared_ptr<TaskRecord>& task, WorkResult result)
+{
+    const std::lock_guard<std::mutex> lock(mutex);
+    if (!task->networkResultReady)
+    {
+        task->networkResult = std::move(result);
+        task->networkResultReady = true;
+        NotifyLocked();
+    }
+}
+void RuntimeState::RunNetworkWork(std::shared_ptr<TaskRecord> task) noexcept
+{
+    auto start = std::move(task->request.startNetwork);
+    {
+        const std::lock_guard<std::mutex> lock(mutex);
+        task->networkActive = true;
+    }
+    try
+    {
+        const WorkContext context{task->stop, task->stageDeadline};
+        Status status = context.GetStopStatus();
+        if (status.IsSuccess() && !httpTransport)
+        {
+            const auto created = HttpTransport::Create(ledger, options.budgetLimits);
+            if (!created.IsSuccess())
+            {
+                status = created.GetStatus();
+            }
+            else
+            {
+                httpTransport = *created.GetValue();
+            }
+        }
+        if (status.IsSuccess())
+        {
+            status = start(*httpTransport, context, [this, task](WorkResult result)
+                           {
+                               QueueNetworkResult(task, std::move(result));
+                           });
+        }
+        if (!status.IsSuccess())
+        {
+            QueueNetworkResult(task, WorkResult::Failure(task->request.kind, std::move(status)));
+        }
+    }
+    catch (const std::bad_alloc&)
+    {
+        QueueNetworkResult(task, WorkResult::Failure(task->request.kind, Failure(StatusCode::ResourceExhausted, OperationStage::Processing)));
+    }
+    catch (...)
+    {
+        QueueNetworkResult(task, WorkResult::Failure(task->request.kind, Failure(StatusCode::InternalError, OperationStage::Processing)));
+    }
+    start = {}; // 仍在控制域且不持状态锁；先销毁启动捕获，才允许节点退额。
+    const std::lock_guard<std::mutex> lock(mutex);
+    task->networkStartReturned = true;
+    NotifyLocked();
+}
+bool RuntimeState::CompleteNetworkOne()
+{
+    const std::lock_guard<std::mutex> lock(mutex);
+    const bool nativeIdle = !httpTransport || httpTransport->IsIdle();
+    const auto found = std::find_if(tasks.begin(), tasks.end(), [this, nativeIdle](const std::shared_ptr<TaskRecord>& task)
+                                    {
+                                        return task->networkActive && task->networkStartReturned && (task->networkResultReady || (closing && nativeIdle));
+                                    });
+    if (found == tasks.end())
+    {
+        return false;
+    }
+    const auto task = *found;
+    task->networkActive = false;
+    // 内部完成若抛出，控制域先关闭；只在所有真实传输/解析均已退休后收束遗留节点。
+    auto result = task->networkResultReady ? std::move(task->networkResult) : WorkResult::Failure(task->request.kind, Failure(StatusCode::Canceled, OperationStage::Processing));
+    FinishLocked(task, std::move(result));
+    FinishCleanupLocked(task);
+    NotifyLocked();
+    return true;
+}
 void RuntimeState::FinishCleanupLocked(const std::shared_ptr<TaskRecord>& task)
 {
     scheduler.Complete(task->taskId);
@@ -795,6 +886,7 @@ bool RuntimeState::CleanupOne()
     std::shared_ptr<HandlerBundle> bundle;
     std::shared_ptr<TaskRecord> task;
     std::function<WorkResult(const WorkContext&)> execute;
+    WorkRequest::NetworkStart startNetwork;
     {
         const std::lock_guard<std::mutex> lock(mutex);
         for (const auto& candidate : bindings)
@@ -819,6 +911,7 @@ bool RuntimeState::CleanupOne()
                 task->running = true; // 清理占据原节点；CPU不能再次取得它。
                 scheduler.BeginCleanup(task->taskId);
                 execute = std::move(task->request.execute);
+                startNetwork = std::move(task->request.startNetwork);
             }
         }
         if (!binding && !task)
@@ -829,6 +922,7 @@ bool RuntimeState::CleanupOne()
     }
     bundle.reset();
     execute = {};
+    startNetwork = {};
     {
         const std::lock_guard<std::mutex> lock(mutex);
         if (binding)
@@ -948,7 +1042,11 @@ void RuntimeState::ControlLoop() noexcept
                 PruneClosedLocked();
                 observedVersion = changeVersion;
             }
-            if (CleanupOne() || PostOne())
+            if (httpTransport)
+            {
+                httpTransport->Poll();
+            }
+            if (CompleteNetworkOne() || CleanupOne() || PostOne())
             {
                 continue;
             }
@@ -969,7 +1067,8 @@ void RuntimeState::ControlLoop() noexcept
             {
                 break;
             }
-            changed.wait_until(lock, NextDeadlineLocked(), [this, observedVersion]
+            const auto nextWake = httpTransport && !httpTransport->IsIdle() ? std::min(NextDeadlineLocked(), std::chrono::steady_clock::now() + std::chrono::milliseconds(5)) : NextDeadlineLocked();
+            changed.wait_until(lock, nextWake, [this, observedVersion]
                                {
                                    return changeVersion != observedVersion;
                                });
@@ -978,6 +1077,10 @@ void RuntimeState::ControlLoop() noexcept
         {
             Close();
         }
+    }
+    if (httpTransport)
+    {
+        httpTransport->EndControlThread();
     }
     ThreadExited();
 }
@@ -1029,6 +1132,7 @@ void RuntimeState::JoinOwnedThreads()
             thread.join();
         }
     }
+    httpTransport.reset(); // 独立收尾拥有者完成multi/DNS销毁与join后，才报告ownedThreadsStopped。
     const std::lock_guard<std::mutex> lock(mutex);
     threadsJoined = true;
     UpdateCloseStatesLocked();

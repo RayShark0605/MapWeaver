@@ -1,0 +1,68 @@
+"""Bounded fixture lifetime; secrets and generated private keys remain disposable."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+sys.dont_write_bytecode = True
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--openssl", type=Path, required=True)
+    parser.add_argument("--program", type=Path, required=True)
+    parser.add_argument("--work-root", type=Path, required=True)
+    parser.add_argument("--case", required=True)
+    arguments = parser.parse_args()
+    fixture_source = Path(__file__).resolve().parent.parent / "fixtures"
+    sys.path.insert(0, str(fixture_source))
+    from generate_tls import generate_tls
+    from server import FixtureServers
+
+    root = arguments.work_root.resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    directory = Path(tempfile.mkdtemp(prefix="HTTP 空间-", dir=root)).resolve()
+    if not directory.is_relative_to(root):
+        raise RuntimeError("Fixture escaped its explicit workspace")
+    tls_directory = directory / "tls"
+    resources = generate_tls(tls_directory, arguments.openssl.resolve())
+    servers = FixtureServers(directory, tls_directory)
+    try:
+        metadata = directory / "fixture.json"
+        metadata.write_text(json.dumps({"urls": servers.urls, "resources": resources, "requestLog": str(directory / "requests.jsonl")}), encoding="utf-8")
+        environment = os.environ.copy()
+        environment["MAPWEAVER_HTTP_FIXTURE"] = str(metadata)
+        environment["HTTP_PROXY"] = servers.urls["http"]
+        environment["HTTPS_PROXY"] = environment["HTTP_PROXY"]
+        environment["ALL_PROXY"] = environment["HTTP_PROXY"]
+        for variable in ("http_proxy", "https_proxy", "all_proxy"):
+            environment[variable] = environment["HTTP_PROXY"]
+        environment["NO_PROXY"] = ""
+        environment["no_proxy"] = ""
+        environment["SSLKEYLOGFILE"] = str(directory / "forbidden-keylog")
+        environment["SSL_CERT_FILE"] = str(tls_directory / "trusted/ca.pem")
+        environment["SSL_CERT_DIR"] = str(directory / "forbidden-ca-search")
+        result = subprocess.run([str(arguments.program.resolve()), arguments.case], env=environment, timeout=35)
+        (directory / "program-result.json").write_text(json.dumps({"exitCode": result.returncode, "case": arguments.case}), encoding="utf-8")
+        if result.returncode:
+            print(f"Native fixture program exit: {result.returncode}", flush=True)
+        if (directory / "forbidden-keylog").exists():
+            raise RuntimeError("Backend wrote environment-driven TLS secrets")
+        if servers.counts.get("/forbidden-proxy", 0):
+            raise RuntimeError("Backend used environment-driven proxy")
+    finally:
+        servers.close()
+    if result.returncode == 0:
+        if not directory.resolve().is_relative_to(root):
+            raise RuntimeError("Fixture cleanup escaped its workspace")
+        shutil.rmtree(directory)
+    return result.returncode
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

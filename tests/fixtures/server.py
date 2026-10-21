@@ -1,0 +1,181 @@
+"""Controlled loopback HTTP(S) endpoints, never a product backend."""
+
+import gzip
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+import ssl
+from socketserver import BaseRequestHandler, ThreadingTCPServer
+import threading
+from urllib.parse import urlsplit
+
+
+class FixtureServers:
+    def __init__(self, directory: Path, tls_directory: Path):
+        self.directory = directory
+        self.lock = threading.Lock()
+        self.stop_event = threading.Event()
+        self.counts = {}
+        self.servers = []
+        self.threads = []
+        owner = self
+
+        class Handler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def log_message(self, *_):
+                pass
+
+            def handle(self):
+                try:
+                    super().handle()
+                except (BrokenPipeError, ConnectionError, ssl.SSLError):
+                    pass
+
+            def do_GET(self):
+                if self.path.startswith(("http://", "https://")):
+                    owner.record("/forbidden-proxy")
+                    self.respond(502, b"")
+                    return
+                route = urlsplit(self.path).path
+                with owner.lock:
+                    owner.counts[route] = owner.counts.get(route, 0) + 1
+                    count = owner.counts[route]
+                    with (directory / "requests.jsonl").open("a", encoding="utf-8") as output:
+                        output.write(json.dumps({"route": route, "ordinal": count}) + "\n")
+                try:
+                    self.handle_route(route, count)
+                except (BrokenPipeError, ConnectionError, ssl.SSLError):
+                    pass
+
+            def do_CONNECT(self):
+                owner.record("/forbidden-proxy")
+                self.respond(502, b"")
+                self.close_connection = True
+
+            def handle_route(self, route, count):
+                if route == "/drop":
+                    self.close_connection = True
+                    return
+                if route == "/replace-ca":
+                    (tls_directory / "trusted/ca.pem").write_bytes(b"changed-fixture-resource")
+                    self.respond(200, b"fixture-response")
+                    return
+                if route == "/interim-headers":
+                    self.send_response_only(103)
+                    self.send_header("Content-Encoding", "gzip")
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    self.respond(200, b"fixture-response")
+                    return
+                if route.startswith("/redirect/"):
+                    remaining = int(route.rsplit("/", 1)[1])
+                    self.respond(302, b"", {"Location": f"/redirect/{remaining - 1}" if remaining else "/ok"})
+                    return
+                if route == "/loop":
+                    self.respond(302, b"", {"Location": "/loop"})
+                    return
+                if route == "/downgrade":
+                    self.respond(302, b"", {"Location": owner.urls["http"] + "/ok"})
+                    return
+                if route == "/redirect-secret":
+                    self.respond(302, b"", {"Location": "/ok?token=fixture-secret-sentinel"})
+                    return
+                if route in ("/retry-once", "/retry-always", "/retry-after", "/retry-too-late") and (route != "/retry-once" or count == 1):
+                    headers = {"Retry-After": "1"} if route == "/retry-after" else {"Retry-After": "120"} if route == "/retry-too-late" else {}
+                    self.respond(503, b"temporary", headers)
+                    return
+                if route == "/slow":
+                    self.send_response(200)
+                    self.send_header("Content-Length", "5")
+                    self.end_headers()
+                    self.wfile.write(b"x")
+                    self.wfile.flush()
+                    owner.stop_event.wait(3)
+                    self.wfile.write(b"xxxx")
+                    return
+                if route == "/truncated":
+                    self.send_response(200)
+                    self.send_header("Content-Length", "50")
+                    self.end_headers()
+                    self.wfile.write(b"short")
+                    self.close_connection = True
+                    return
+                if route == "/encoded-large":
+                    self.respond(200, bytes(range(256)) * 20)
+                    return
+                if route == "/gzip-large":
+                    self.respond(200, gzip.compress(b"x" * 100000, mtime=0), {"Content-Encoding": "gzip"})
+                    return
+                if route == "/gzip":
+                    self.respond(200, gzip.compress(b"fixture-response", mtime=0), {"Content-Encoding": "gzip"})
+                    return
+                if route in ("/unknown-length", "/unknown-length-large"):
+                    self.send_response(200)
+                    self.send_header("Connection", "close")
+                    self.end_headers()
+                    self.wfile.write(b"fixture-response" if route == "/unknown-length" else b"x" * 5120)
+                    self.close_connection = True
+                    return
+                self.respond(200, b"fixture-response")
+
+            def respond(self, status, content, headers=None):
+                self.send_response(status)
+                self.send_header("Content-Length", str(len(content)))
+                self.send_header("Content-Type", "application/octet-stream")
+                for key, value in (headers or {}).items():
+                    self.send_header(key, value)
+                self.end_headers()
+                self.wfile.write(content)
+
+        self.urls = {}
+        class StalledTlsHandler(BaseRequestHandler):
+            def handle(self):
+                self.request.settimeout(5)
+                observed = False
+                try:
+                    while self.request.recv(16384):
+                        if not observed:
+                            observed = True
+                            owner.record("/tls-handshake")
+                    owner.record("/tls-peer-closed")
+                except ConnectionError:
+                    owner.record("/tls-peer-closed")
+                except TimeoutError:
+                    pass
+
+        stalled = ThreadingTCPServer(("localhost", 0), StalledTlsHandler)
+        stalled.daemon_threads = False
+        self.servers.append(stalled)
+        self.urls["stalled-tls"] = f"https://localhost:{stalled.server_address[1]}"
+        for name in ("http", "valid", "expired", "wrong-host", "missing-chain"):
+            server = ThreadingHTTPServer(("localhost", 0), Handler)
+            server.daemon_threads = False
+            if name != "http":
+                context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+                certificate_name = "valid" if name == "missing-chain" else name
+                certificate = tls_directory / (f"{certificate_name}.pem" if name == "missing-chain" else f"{certificate_name}-chain.pem")
+                context.load_cert_chain(certificate, tls_directory / f"{certificate_name}.key")
+                server.socket = context.wrap_socket(server.socket, server_side=True)
+            self.urls[name] = f"{'http' if name == 'http' else 'https'}://localhost:{server.server_port}"
+            self.servers.append(server)
+        for server in self.servers:
+            thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05})
+            thread.start()
+            self.threads.append(thread)
+
+    def record(self, route):
+        with self.lock:
+            self.counts[route] = self.counts.get(route, 0) + 1
+            with (self.directory / "requests.jsonl").open("a", encoding="utf-8") as output:
+                output.write(json.dumps({"route": route, "ordinal": self.counts[route]}) + "\n")
+
+    def close(self):
+        self.stop_event.set()
+        for server in self.servers:
+            server.shutdown()
+            server.server_close()
+        for thread in self.threads:
+            thread.join(timeout=10)
+            if thread.is_alive():
+                raise RuntimeError("Fixture server thread did not stop")
