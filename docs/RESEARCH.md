@@ -115,6 +115,46 @@ Context7另以Qt6.8索引交叉核对QImage外部缓冲持有、显式步长和�
 
 Context7采用维护者Everything curl索引交叉核对TLS后端/信任来源，不采用检索出的第三方fork作为权威实现。以上研究不触碰系统CA、全局包管理器、个人身份存储或旧参考工程，不运行地图请求或测试服务器。
 
+### 3.3 WMS绑定与服务浏览交互核对
+
+按所有者对首份书面设计的反馈于同日定向核对。QGIS latest入口本次重定向到3.44文档，以下引用固定该文档版本，不据此声称3.44是软件当前最新版，也没有运行QGIS。
+
+| 一手资料 | 支持的结论与边界 |
+| --- | --- |
+| [WMS1.3.0，6.3.1、6.3.3、6.3.4](https://docs.ogc.org/is/06-042/06-042.pdf) | 标准要求GET、允许可选POST，GET定义Query参数，POST请求消息为XML。M01的KVP GET是首批实现切片，不是WMS唯一传输方式；不能将KVP与广义REST风格机械对立，也不能凭URL路径猜一种额外标准绑定 |
+| [QGIS3.44 WMS/WMTS客户端](https://docs.qgis.org/3.44/en/docs/user_manual/working_with_ogc/ogc_client_support.html) | 文档广义称WMS为REST服务，同时明确区分WMTS的KVP与RESTful接入。WMS/WMTS共用管理入口不证明元数据、请求、网格或调度相同；其缓存/认证建议不继承为本项目策略 |
+| [QGIS3.44 Browser](https://docs.qgis.org/3.44/en/docs/user_manual/introduction/browser.html) | 展示可展开层次、WMS/WMTS联合类别、XYZ与ArcGIS REST等类别，以及连接管理和向地图添加资源的动作。可作为交互参考，不要求复制QGIS全部类别、文件浏览、数据库或源码 |
+| [QGIS3.44 Layers面板](https://docs.qgis.org/3.44/en/docs/user_manual/introduction/general_tools.html#layers-panel)、[二维地图导航](https://docs.qgis.org/3.44/en/docs/user_manual/map_views/map_view.html#interacting-with-the-map-canvas) | 已加载图层的勾选/拖动顺序，与浏览资源不同；地图有平移、滚轮/键盘及范围导航。适合提炼M01操作用例，尚未批准全部交互、快捷键或预览方案，不能当真实产品验收 |
+
+所有者已另行选择三类根、WMS/WMTS仅展示合根、同地图多连接多图层、应用层JSON连接目录及通用二维/GDAL路线，并进一步要求图层下直接展示加载参数树；具体交互仍需审阅，不因引用QGIS绕过提问。上述手册/PDF只做在线定向读取，不冒充前述十三份字节归档；WMTS PDF在线入口可读取，但本次工具的术语定位未得到有效片段，不据此增加新的条款结论。
+
+### 3.4 通用二维warp路线的定向比较
+
+所有者已进一步选择M01通用二维CRS，并在比较后明确选择内部裁剪GDAL 3.13.3 Warp底座，未下载或编译。以下事实用于形成适配与验证门槛，不把选择库名等同于满足P06第9.3—9.5节或证明产品支持。
+
+| 一手资料 | 已核对内容与保留边界 |
+| --- | --- |
+| [PROJ9.9函数参考](https://proj.org/en/stable/development/reference/functions.html) | C接口支持CRS定义和坐标操作，原轴/单位、上下文与资源仍须控制；点坐标变换不等于影像请求窗口、重采样或完整显示已经实现 |
+| [GDAL3.13.3发布](https://github.com/OSGeo/gdal/releases/tag/v3.13.3)、[该标签warper头文件](https://github.com/OSGeo/gdal/blob/v3.13.3/alg/gdalwarper.h) | 存在C形式的WarpOperation句柄及创建/分块调用；同时有只属C++的声明和标为unused的字段。不能凭C函数存在证明实际C++14头文件、链接及回调适配通过，不能把unused钩子当可用功能 |
+| [GDAL构建](https://gdal.org/en/stable/development/building_from_source.html)、[Warp教程](https://gdal.org/en/stable/tutorials/warp_tut.html) | 内部需C++17，可关闭可选驱动并定向启用；warp工作内存限制不包含低层块缓存。不自动升核心标准、引入所有驱动或把一个选项当整个预算 |
+| [GDAL Warp选项](https://gdal.org/en/stable/api/gdalwarp_cpp.html) | 默认源窗口采样可能漏掉强非线性内部，提供内部采样/ALL等选项；average文档描述排除NODATA的贡献语义。与本项目目标像元面积、无效贡献/完整分母、线性预乘及无几何近似器契约须分别比较，不能直接宣布默认行为等价 |
+
+Context7采用OSGeo GDAL索引补充核对，master文档/源码与3.13.3标签分开。比较只支持候选路线与风险定位，不是C++14、颜色/几何精度、预算、线程或运行兼容证据；未复制参考代码。
+
+### 3.5 QGIS参数树、数据项与实际加入链路
+
+优先只读核对所有者提供的本地QGIS仓库：HEAD为`35968c35f7e47eb1718465a21624bcf821e7348e`，CMake声明4.3.0/Master，检查时工作树干净，不称正式发布版或已安装程序版本。另以4.2.0固定提交`ec9a7f91d0f39a9b8393af4e37db86bb7e800140`及3.44.0固定提交`5d9ba037df19afd6ff0822d5e4aeef2db5ea2045`对照WMS数据项；没有修改、构建或运行QGIS。4.2手册入口本次重定向testing，不能作为固定4.2手册证据。
+
+| 已定位的一手源码 | 核对结果与本项目边界 |
+| --- | --- |
+| 本地同提交的[WMS/WMTS数据项](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/providers/wms/qgswmsdataitems.cpp)，`QgsWMSConnectionItem::createChildren()`、`QgsWMTSLayerItem::createUri()` | WMTS在适用维度/值之后按Style→TileMatrixSetLink→Format构造分支/最终图层数据项；单值层级可能折叠，最终URI固定layers/styles/format/tileMatrixSet及矩阵集CRS。CRS不是矩阵集之外任意再选一项。组合树参考不等于批准其维度策略、预先展开规模、非法链接处理或全部默认行为 |
+| 同文件，`QgsWMSItemBase::createUri()`、`QgsWMSLayerItem`、`QgsWMSLayerCollectionItem` | 普通WMS Browser保留真实图层层级，可请求的命名父层与纯分组不同；并非所有加载参数逐级树选。该路径取首个样式/空缺省，CRS倾向项目CRS否则首个，格式按连接设置/能力候选；3.44的格式选择位置和策略不同，不能笼统称各版完全相同。主人明确要求的WMS参数树是MapWeaver适配要求，不照搬自动策略 |
+| [WMS Source Select](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/providers/wms/qgswmssourceselect.cpp)，`populateLayerList()`、`addButtonClicked()` | 独立数据源选择界面将命名Style作为图层子项，Format由按钮组、CRS由专用选择控件提供；WMTS组合还可列成表。它与Browser是不同交互入口，不能拿该界面证明Browser全参数都在树内 |
+| [通用Browser窗口](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/gui/qgsbrowserwidget.cpp)、[双击处理](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/app/browser/qgsinbuiltdataitemproviders.cpp)、[拖放模型](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/browser/qgsbrowsermodel.cpp) | `itemDoubleClicked()`先交GUI provider；图层provider取`mimeUris()`并交`handleDropUriList()`，无对应处理时才展开/折叠。加入按钮和拖放也传递数据项的完整来源描述，不是把显示标题当来源；本项目应让完整组合的加入动作共用验证入口，不导入QGIS URI/类型 |
+| 本地`qgisapp.cpp`，`handleDropUriList()`及`crsAndFormatAdjustedLayerUri()` | 已继续追至栅格加入：通用入口还可能按地图目标CRS调整传入来源。MapWeaver必须保留主人在参数树明确选定的源请求CRS，不继承该改写。源码调用链只是静态证据，不等于实际运行截图、发包或产品结果验证 |
+
+针对本地与4.2.0七份对应文件逐行对照，数据项树/URI、Source Select参数读取、Browser MIME等本次关注逻辑一致；所见差异是能力下载安全阈值参数，不据此扩大成全仓行为一致。四份固定版本数据项文件和六份4.2补充源码另有忽略的字节/长度/哈希清单，本地文件有独立只读状态/关键哈希快照。研究不复制其GPL实现进入本项目自有MIT源码。
+
 外部网页可能更新；形成实现决策时应重新核对适用版本。这里记录的是来源支持的事实与边界，不是产品通过的证据。
 
 ## 4. 研究专题与产物入口
