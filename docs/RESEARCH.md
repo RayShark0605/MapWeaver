@@ -195,6 +195,18 @@ Context7采用OSGeo GDAL索引补充核对，master文档/源码与3.13.3标签�
 
 实际产品测试覆盖所选方言、额外标准及工程定义、错误权威重定义/版本/UTF-8、局部参考歧义、轴/单位/直通网格、未知映射/域外/warp拒绝、资源损坏与Unicode/空格路径、保留/预算/并发/期限，以及安装后真实C++14解析。WKT反斜杠不能套用JSON转义，BBOX轴序不能冒充图像转置；纯90度无损重排和真正斜切分别处理。公开快照在关闭后可读且持续计量，失败CRS任务不替换已接收的地图意图。这里只覆盖实际执行Windows组合，准确次数和当前任务见[项目状态](STATUS.md)，不签发真实大地精度、完整CRS/重投影/地图或双平台兼容结论。
 
+### 3.8 网络后端的准备工具与生命周期核对
+
+访问日2026-10-21。重新核对[curl发布页](https://curl.se/download.html)、[OpenSSL发布页](https://openssl-library.org/source/)及[CA提取页](https://curl.se/docs/caextract.html)：已批准的curl8.23.0、OpenSSL3.5.9和2026-10-20 CA版本与发布资料一致。发布页存在不等于源包已取得/哈希已核验；各包仍需下载前固定长度、维护者摘要及声明，再经正式准备器校验。CA PEM继承MPL-2.0，且不携带浏览器的全部名称约束，不能把固定CA验证宣称为浏览器安全策略。
+
+| 一手资料 | 实施前要验证的具体边界 |
+| --- | --- |
+| OpenSSL3.5.9固定版[Windows构建说明](https://github.com/openssl/openssl/blob/openssl-3.5.9/NOTES-WINDOWS.md)及[Perl说明](https://github.com/openssl/openssl/blob/openssl-3.5.9/NOTES-PERL.md) | VC构建要求对应工具链，Perl至少5.10，官方建议使用匹配构建环境的原生Perl；MSYS Perl不能未经验证当成VC准备工具。工具未确认时不自动安装、不换MinGW或复用未知来源的预编译TLS库，也不把缺工具算作产品RED |
+| [curl内存初始化接口](https://curl.se/libcurl/c/curl_global_init_mem.html)与[线程安全说明](https://curl.se/libcurl/c/threadsafe.html) | 内存回调是全局初始化设置，不能直接当作每Runtime局部allocator；单句柄不得同时跨线程使用。全局接口自7.84.0起在具有THREADSAFE特性的构建上可线程安全，不能套用旧资料的一概不安全说法。静态OpenSSL在线程退出时的清理、DNS线程、最后拥有者与计量归属须在固定构建及真实测试中证明 |
+| 同一curl线程说明及Context7的维护者书籍索引 | 异步解析后端、NOSIGNAL与DNS到期之间存在构建相关条件；不能为了到期测试表面通过而遗忘解析线程。检索片段只用于定位，版本性结论以适用官方说明、固定源码及实际行为为准；尚不能据此签发隐藏分配、重发次数或静止通过结论 |
+
+这部分只形成准备与验证依据，不构成真实HTTP/TLS测试证据；实际阻断、完成步骤和恢复入口见[项目状态](STATUS.md)。
+
 外部网页可能更新；形成实现决策时应重新核对适用版本。这里记录的是来源支持的事实与边界，不是产品通过的证据。
 
 ## 4. 研究专题与产物入口
