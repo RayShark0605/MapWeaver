@@ -79,6 +79,24 @@ P08-E定向比较curl连接/流/排队超时、RFC9110重放/Retry-After与RFC65
 
 首个产品里程碑大致方案定向复核上述四份Qt6.8/CTest3.31页面，访问日2026-10-21，另有响应字节、长度及SHA-256清单；Context7使用Qt6.8索引交叉核对键鼠事件。滚动latest探查不作为产品选型依据，不新增固定源码文件或地图样例，不复制示例代码，也不把资料阅读当GUI或核心测试。
 
+### 3.1 首个闭环关键选型的定向复核
+
+访问日2026-10-21。问题限于M01开工所需的服务路径、GUI/呈现、核心接入及自测候选，不重做已经批准的协议、像素、生命周期或预算设计，也不要求先研究完全部远期专题。以下是来源支持的事实；推荐WMS起步是结合本项目目标的工程判断，不是来源替所有者作决定。
+
+| 一手资料与版本边界 | 本次查阅支持什么 | 不据此批准什么 |
+| --- | --- | --- |
+| [OGC WMS 1.3.0，06-042](https://docs.ogc.org/is/06-042/06-042.pdf)，6.7.3、7.2—7.4 | 能力、图层/样式/CRS、范围/尺寸与图像请求形成可核对链路，协议轴序须与视图映射分开 | 不增加完整规范符合性声明，不把首条服务选为WMS，不重新批准既有支持矩阵 |
+| [OpenLayers单图WMS](https://openlayers.org/en/latest/examples/wms-image.html)、[XYZ API](https://openlayers.org/en/latest/apidoc/module-ol_source_XYZ-XYZ.html)，页面标识10.11.0 | 单图与瓦片是不同来源模型；XYZ模板、网格和服务像素比是显式配置维度，不能只凭URL猜业务语义 | 不照搬默认3857、世界重复、近似器、动画、缓存及浏览器行为；示例不是正式GUI或运行验证 |
+| OpenLayers既有固定提交`88fc44564552176b761dbb9531f9977386d041c0`的[ImageWMS](https://github.com/openlayers/openlayers/blob/88fc44564552176b761dbb9531f9977386d041c0/src/ol/source/ImageWMS.js)与[XYZ](https://github.com/openlayers/openlayers/blob/88fc44564552176b761dbb9531f9977386d041c0/src/ol/source/XYZ.js) | 静态比较单图loader衔接与瓦片网格构造，保留不同来源职责 | 不称完整loader/能力解析/最终呈现已审计，不复制代码，不把两文件当新依赖或运行结果 |
+| [Esri Export Map](https://developers.arcgis.com/rest/services-reference/enterprise/export-map/)，滚动操作文档 | JSON返回图像引用、实际范围/尺寸；直接图像响应不含同等元数据，实际范围可受宽高比调整 | 不推翻已批准的JSON后取图，不增加服务探针或复用历史临时href；第一条动态路径的阶段代价是工程比较 |
+| [Qt Widgets](https://doc.qt.io/qt-6.8/qtwidgets-index.html)、[Qt Quick Scene Graph](https://doc.qt.io/qt-6.8/qtquick-visualcanvas-scenegraph.html)，6.8系列，页面标识6.8.9 | 传统桌面控件与场景图是两条不同GUI路线，场景图有独立渲染/线程与适配边界 | 不将场景图引入无Qt核心，不据资料版本选择产品Qt版本、GPU后端或性能结论 |
+| [wxWidgets概述](https://wxwidgets.org/about/)，滚动说明 | 原生控件路线可作为跨平台桌面候选 | 概述含历史平台信息，不能作为现代最低平台矩阵、版本或部署可用性依据；不选择依赖 |
+| [Qt Licensing](https://doc.qt.io/qt-6.8/licensing.html)，6.8系列 | 不同模块/第三方内容有各自许可范围，GUI选型与闭源集成方式须一起核对 | 不把采用Qt等同于任意模块可直接闭源分发，不选择商业或开源许可，不创建项目LICENSE |
+| [libcurl概述](https://curl.se/libcurl/)、[PROJ C API quick start](https://proj.org/en/stable/development/quickstart.html)，后者页面标9.9.0 | 两者提供C接口，可研究在内部隔离后接入核心；PROJ默认轴序/单位及线程上下文仍须显式控制 | 不以C接口存在证明所有传递依赖、C++14、分配/停止、部署或许可通过；不照搬quick start中的通用轴归一化/补分量示例 |
+| [Qt Test](https://doc.qt.io/qt-6.8/qtest-overview.html)、[CTest 3.31手册](https://cmake.org/cmake/help/v3.31/manual/ctest.1.html)，页面分别标6.8.9/3.31.12 | 框架内部键鼠事件与独立测试运行入口可组成分层候选；QtTest的非GUI测试仍需QtCore | 不把QtTest作为无Qt核心独立接入的唯一测试，不把内部事件当原生窗口或最终像素证明，不选择框架/工具版本 |
+
+Context7另以Qt6.8索引交叉核对QImage外部缓冲持有、显式步长和控件键鼠事件。查询摘录不是已批准的适配签名，最终仍须检查对应版本原文与真实接入。上述十三份HTML/固定源码响应另存于忽略的本地证据目录，独立记录字节/长度/SHA-256；WMS PDF本次仅在线定向核对，不新增PDF原件。来源留存不等于代码复用、依赖安装、产品测试或新的地图样例；全部具体选型仍须所有者确认。
+
 外部网页可能更新；形成实现决策时应重新核对适用版本。这里记录的是来源支持的事实与边界，不是产品通过的证据。
 
 ## 4. 研究专题与产物入口
@@ -94,7 +112,7 @@ P08-E定向比较curl连接/流/排队超时、RFC9110重放/Retry-After与RFC65
 | 磁盘持久化与恢复 | 明文业务缓存怎样排除秘密、完整入场、版本重建、跨启动验证与单拥有者恢复 | [P08-C持久化与恢复](superpowers/specs/2026-10-20-persistence-protection-design.md)具体细则、十八行PST/十二夹具/二十六用例已书面审阅通过，第10节门槛继续有效；新增SQLite两份固定源码及一份身份文件，十三份官方页面另有哈希清单，不运行SQLite或访问系统秘密 |
 | 执行上下文与关闭释放 | 投递接受/丢弃、非内联/串行、上下文失活、重入/异常、析构和释放范围如何可观察 | [P08-D执行上下文与关闭释放](superpowers/specs/2026-10-20-execution-close-release-design.md)具体细则、十四行EXE/十夹具/二十用例已书面审阅通过，第9节门槛继续有效；新增三份固定Asio文件、九份一手页面快照，复查QGIS，不运行线程或后端 |
 | 调度、背压与资源预算 | 如何有界接收/调度、计量存活快照和阶段峰值，如何处理到期/一次安全重试与耗尽 | [P08-E调度与资源预算](superpowers/specs/2026-10-20-scheduling-resource-budget-design.md)七项方向、提纲、十八行SCH/十二夹具/二十六用例、BDG-BASE及具体细则均已完整书面审阅通过，第9节门槛保留；新增四份固定文件、八份页面，只有有限设计推演，不是实际分配/网络/性能证明 |
-| 首个产品实现里程碑与自测 | 如何从已批准专题收敛真实闭环，而不把GUI产品日常自测全部依赖人工点击 | [大致方案与自测方向](superpowers/specs/2026-10-21-first-product-milestone-outline.md)；“核心加正式GUI闭环”目标已选择，分层测试、首条服务与技术栈等仍是候选；只形成方案，不是详细实施计划或产品测试 |
+| 首个产品实现里程碑与自测 | 如何从已批准专题收敛真实闭环，而不把GUI产品日常自测全部依赖人工点击 | [大致方案与关键选择比较](superpowers/specs/2026-10-21-first-product-milestone-outline.md)；“核心加正式GUI闭环”目标已选择，服务、输入、GUI/依赖、最小接口与自测逐项确认；候选比较不是详细实施计划、开工批准或产品测试 |
 | 核心接口与异步 | 如何在 C++14、无 Qt 的约束下提供稳定且易接入的能力 | 接口草案、生命周期和并发语义、接入验证 |
 | 显示与官方 GUI | 非 GUI 核心、渲染和界面如何分层，怎样满足首版浏览流程 | 两至三个可比较方案与交互验收范围 |
 | 平台、构建与依赖 | 双平台最低基线、可复现依赖、部署和许可如何组合 | 工具链与依赖矩阵、闭源集成可行性检查 |
