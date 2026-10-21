@@ -153,7 +153,7 @@ Context7采用OSGeo GDAL索引补充核对，master文档/源码与3.13.3标签�
 | [通用Browser窗口](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/gui/qgsbrowserwidget.cpp)、[双击处理](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/app/browser/qgsinbuiltdataitemproviders.cpp)、[拖放模型](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/browser/qgsbrowsermodel.cpp) | `itemDoubleClicked()`先交GUI provider；图层provider取`mimeUris()`并交`handleDropUriList()`，无对应处理时才展开/折叠。加入按钮和拖放也传递数据项的完整来源描述，不是把显示标题当来源；本项目应让完整组合的加入动作共用验证入口，不导入QGIS URI/类型 |
 | 本地`qgisapp.cpp`，`handleDropUriList()`及`crsAndFormatAdjustedLayerUri()` | 已继续追至栅格加入：通用入口还可能按地图目标CRS调整传入来源。MapWeaver必须保留主人在参数树明确选定的源请求CRS，不继承该改写。源码调用链只是静态证据，不等于实际运行截图、发包或产品结果验证 |
 
-针对本地与4.2.0七份对应文件逐行对照，数据项树/URI、Source Select参数读取、Browser MIME等本次关注逻辑一致；所见差异是能力下载安全阈值参数，不据此扩大成全仓行为一致。四份固定版本数据项文件和六份4.2补充源码另有忽略的字节/长度/哈希清单，本地文件有独立只读状态/关键哈希快照。研究不复制其GPL实现进入本项目自有MIT源码。
+本项目按所有者明确选择省略单值参数层级，借鉴WMTS Browser压缩无歧义分支的交互；省略层级不等于遗漏实际加载参数，完整来源摘要仍须包含这些唯一值，不以M01仅支持某格式为由隐藏其他真实候选。针对本地与4.2.0七份对应文件逐行对照，数据项树/URI、Source Select参数读取、Browser MIME等本次关注逻辑一致；所见差异是能力下载安全阈值参数，不据此扩大成全仓行为一致。四份固定版本数据项文件和六份4.2补充源码另有忽略的字节/长度/哈希清单，本地文件有独立只读状态/关键哈希快照。研究不复制其GPL实现进入本项目自有MIT源码。
 
 外部网页可能更新；形成实现决策时应重新核对适用版本。这里记录的是来源支持的事实与边界，不是产品通过的证据。
 
