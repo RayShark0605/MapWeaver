@@ -70,10 +70,14 @@ QGIS 的文件位置以下均相对于**参考 QGIS 源码根**，不是本仓�
 | [Cornell《Defining Liveness》条目](https://ecommons.cornell.edu/entities/publication/2ed32f4f-cc5c-413b-ba16-5498641f1939) | 一手摘要辅助区分安全性/最终进展；关联论文PDF文本抽取乱码，不据其公式/证明作结论，未新增缓存PDF | 已通读论文、完成形式化证明，或有限事件序列等于真实内存次序/程序活性已验证 |
 | [RFC9111缓存](https://www.rfc-editor.org/rfc/rfc9111.html)、[RFC9110验证器](https://www.rfc-editor.org/rfc/rfc9110.html#section-8.8)、[RFC5861](https://www.rfc-editor.org/rfc/rfc5861.html)、[Qt6.10磁盘缓存](https://doc.qt.io/qt-6.10/qnetworkdiskcache.html)、[Esri Enterprise12.0缓存消费](https://enterprise.arcgis.com/en/server/12.0/publish-services/windows/setup-caches-for-client-consumption.htm) | P08-B定向研究HTTP选择/年龄/验证、应用缓存和持久化边界；三份RFC原文另有本地清单，具体版本/固定位置见P08第10节；RFC5861是Informational，相关扩展未启用 | 标准所有可选优化已支持，框架默认满足完整身份/秘密契约，或厂商默认有效期是本产品TTL |
 | [SQLite原子提交](https://www.sqlite.org/atomiccommit.html)、[WAL](https://www.sqlite.org/wal.html)、[文件格式](https://www.sqlite.org/fileformat2.html)、[临时文件](https://www.sqlite.org/tempfiles.html)、[不可信库防护](https://www.sqlite.org/security.html)、[同步设置](https://www.sqlite.org/pragma.html#pragma_synchronous) | P08-C定向比较事务、附属状态、输入/限额和恢复；固定3.53.1与滚动文档/已查3.54.1分开，具体位置及未选范围见专题 | 选SQLite容器等于选完版本/运行参数，事务可见等于断电不丢，或普通SHA-256等于加密防伪 |
+| [Qt Test Overview](https://doc.qt.io/qt-6.8/qtest-overview.html)、[框架内GUI事件](https://doc.qt.io/qt-6.8/qttestlib-tutorial3-example.html)、[QSignalSpy](https://doc.qt.io/qt-6.8/qsignalspy.html)，Qt6.8系列，页面标识6.8.9 | GUI可以用框架内部键鼠事件和信号观测自动测试；QtTest的非GUI使用仍依赖QtCore | 已选Qt/版本、内部事件等于原生输入、信号证明最终显示，或QtTest可独自证明无Qt核心接入 |
+| [CTest手册](https://cmake.org/cmake/help/v3.31/manual/ctest.1.html)，CMake3.31系列，页面标识3.31.12 | 可运行/筛选测试并输出JUnit结果，辅助自动回归组织 | 已选CMake/测试框架，或列出测试清单等于已运行/通过 |
 
 P08-D另定向查阅Boost.Asio1.88.0的post/io_context/thread_pool、Qt6.10.3的QObject、curl线程/移除/清理及WG21 N3679历史讨论，具体来源/固定提交见专题；Context7 latest与固定版本分开，不将讨论当正式C++14规范或选择依赖。
 
 P08-E定向比较curl连接/流/排队超时、RFC9110重放/Retry-After与RFC6585的429、GDAL工作内存/块缓存、SQLite限额及GeoServer处理/回传时间边界；新增QGIS两份、OpenLayers/GeoServer各一份固定文件与八份一手页面。具体定位、字节域及限制见专题；Context7采用维护者Everything curl资料，不用检索到的fork或库默认选定产品策略，没有运行调度/性能/重试试验。
+
+首个产品里程碑大致方案定向复核上述四份Qt6.8/CTest3.31页面，访问日2026-10-21，另有响应字节、长度及SHA-256清单；Context7使用Qt6.8索引交叉核对键鼠事件。滚动latest探查不作为产品选型依据，不新增固定源码文件或地图样例，不复制示例代码，也不把资料阅读当GUI或核心测试。
 
 外部网页可能更新；形成实现决策时应重新核对适用版本。这里记录的是来源支持的事实与边界，不是产品通过的证据。
 
@@ -89,12 +93,13 @@ P08-E定向比较curl连接/流/排队超时、RFC9110重放/Retry-After与RFC65
 | 缓存与验证 | 哪些响应/派生结果可持久化、如何形成新意图验证证明、共享/撤销/恢复如何不越界 | 同一[P08专题](superpowers/specs/2026-10-20-lifecycle-refresh-design.md)第10节P08-B具体书面细则、十八行矩阵、十四个夹具与二十八个用例已审阅通过；新增六份固定文件，复查旧manager/TileLayer，仅静态与有限设计推演，10.10门槛继续有效，P08-C另行细化磁盘/身份恢复，不冻结HTTP后端或公开类型 |
 | 磁盘持久化与恢复 | 明文业务缓存怎样排除秘密、完整入场、版本重建、跨启动验证与单拥有者恢复 | [P08-C持久化与恢复](superpowers/specs/2026-10-20-persistence-protection-design.md)具体细则、十八行PST/十二夹具/二十六用例已书面审阅通过，第10节门槛继续有效；新增SQLite两份固定源码及一份身份文件，十三份官方页面另有哈希清单，不运行SQLite或访问系统秘密 |
 | 执行上下文与关闭释放 | 投递接受/丢弃、非内联/串行、上下文失活、重入/异常、析构和释放范围如何可观察 | [P08-D执行上下文与关闭释放](superpowers/specs/2026-10-20-execution-close-release-design.md)具体细则、十四行EXE/十夹具/二十用例已书面审阅通过，第9节门槛继续有效；新增三份固定Asio文件、九份一手页面快照，复查QGIS，不运行线程或后端 |
-| 调度、背压与资源预算 | 如何有界接收/调度、计量存活快照和阶段峰值，如何处理到期/一次安全重试与耗尽 | [P08-E调度与资源预算](superpowers/specs/2026-10-20-scheduling-resource-budget-design.md)七项方向及提纲已确认，十八行SCH/十二夹具/二十六用例、BDG-BASE及具体细则待完整书面审阅；新增四份固定文件、八份页面，只有有限设计推演，不是实际分配/网络/性能证明 |
+| 调度、背压与资源预算 | 如何有界接收/调度、计量存活快照和阶段峰值，如何处理到期/一次安全重试与耗尽 | [P08-E调度与资源预算](superpowers/specs/2026-10-20-scheduling-resource-budget-design.md)七项方向、提纲、十八行SCH/十二夹具/二十六用例、BDG-BASE及具体细则均已完整书面审阅通过，第9节门槛保留；新增四份固定文件、八份页面，只有有限设计推演，不是实际分配/网络/性能证明 |
+| 首个产品实现里程碑与自测 | 如何从已批准专题收敛真实闭环，而不把GUI产品日常自测全部依赖人工点击 | [大致方案与自测方向](superpowers/specs/2026-10-21-first-product-milestone-outline.md)；“核心加正式GUI闭环”目标已选择，分层测试、首条服务与技术栈等仍是候选；只形成方案，不是详细实施计划或产品测试 |
 | 核心接口与异步 | 如何在 C++14、无 Qt 的约束下提供稳定且易接入的能力 | 接口草案、生命周期和并发语义、接入验证 |
 | 显示与官方 GUI | 非 GUI 核心、渲染和界面如何分层，怎样满足首版浏览流程 | 两至三个可比较方案与交互验收范围 |
 | 平台、构建与依赖 | 双平台最低基线、可复现依赖、部署和许可如何组合 | 工具链与依赖矩阵、闭源集成可行性检查 |
 | 类似 GIS 产品 | 服务管理、图层操作、刷新、错误反馈等哪些行为值得借鉴 | 基于官方资料或明确观察的功能比较，不复制外观或代码作为默认方案 |
-| 故障与质量 | 如何证明显示正确，如何发现过期响应、缓存、资源和跨平台问题 | 证据分层的测试及验收设计 |
+| 故障与质量 | 如何证明显示正确，如何发现过期响应、缓存、资源和跨平台问题 | 证据分层的测试及验收设计；首个里程碑方案提出同核心无GUI集成、GUI交互与真实窗口补足，不用一种证据包办全部验收 |
 
 服务专题采用 QGIS、GDAL、OpenLayers、GeoServer 的固定快照对照；来源、研究时的版本和证据层级见专题文档。后续仍按问题筛选参考对象，不能仅因为有本地副本就只参考一个项目，也不把研究对象预先锁定为产品依赖。
 
