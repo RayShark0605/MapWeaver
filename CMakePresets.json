@@ -13,7 +13,8 @@
         "MAPWEAVER_BUILD_GUI": false,
         "MAPWEAVER_BUILD_TESTS": true,
         "MAPWEAVER_BUILD_EXAMPLES": false,
-        "MAPWEAVER_TEST_DEPENDENCY_PREFIX": "${sourceDir}/.local/deps/tests/Release"
+        "MAPWEAVER_TEST_DEPENDENCY_PREFIX": "${sourceDir}/.local/deps/tests/Release",
+        "MAPWEAVER_DEPENDENCY_PREFIX": "${sourceDir}/.local/deps/product/Release"
       }
     },
     { "name": "win-core", "inherits": "core-base", "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" } },

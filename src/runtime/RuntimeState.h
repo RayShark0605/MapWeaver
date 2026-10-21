@@ -176,6 +176,7 @@ public:
     static Result<std::shared_ptr<RuntimeState>> Create(const RuntimeOptions& options);
     Result<std::shared_ptr<MapSession>> CreateMapSession();
     Result<std::shared_ptr<TaskHandle>> Submit(std::uint64_t sessionId, WorkRequest request);
+    Result<std::shared_ptr<TaskHandle>> ResolveCrs(std::uint64_t sessionId, const CrsDefinition& definition);
     Result<std::shared_ptr<NotificationBinding>> Bind(const std::shared_ptr<SessionRecord>& session, std::shared_ptr<INotificationContext> context, NotificationHandler handler);
     std::shared_ptr<CloseHandle> Close();
     std::shared_ptr<CloseHandle> CloseSession(const std::shared_ptr<SessionRecord>& session);
@@ -218,6 +219,7 @@ private:
     BudgetLedger ledger;
     AllocationLease lease;
     mutable std::mutex mutex;
+    std::shared_ptr<const void> ownerIdentity = std::make_shared<const int>(0);
     std::condition_variable changed;
     WorkScheduler scheduler;
     std::shared_ptr<CounterPool> sessionQuota;

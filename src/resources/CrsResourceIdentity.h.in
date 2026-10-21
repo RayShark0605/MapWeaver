@@ -1,0 +1,10 @@
+#pragma once
+#include <cstdint>
+namespace mapweaver
+{
+namespace detail
+{
+constexpr std::uint64_t numExpectedDatabaseBytes = @MAPWEAVER_PROJ_DATABASE_BYTES@;
+constexpr const char* expectedDatabaseHash = "@MAPWEAVER_PROJ_DATABASE_SHA256@";
+}
+}

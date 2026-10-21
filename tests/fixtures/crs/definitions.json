@@ -1,0 +1,7 @@
+[
+  {"name":"wkt2-latitude-first","dialect":1,"firstDirection":"north","text":"GEOGCRS[\"Fixture geographic\",DATUM[\"Fixture datum\",ELLIPSOID[\"Fixture ellipsoid\",6378137,298.257223563]],CS[ellipsoidal,2],AXIS[\"latitude\",north,ORDER[1]],AXIS[\"longitude\",east,ORDER[2]],ANGLEUNIT[\"degree\",0.017453292519943295]]"},
+  {"name":"wkt1-longitude-first","dialect":1,"firstDirection":"east","text":"GEOGCS[\"WGS 84\",DATUM[\"WGS_1984\",SPHEROID[\"WGS 84\",6378137,298.257223563]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433]]"},
+  {"name":"esri-wkt1","dialect":1,"firstDirection":"east","text":"GEOGCS[\"GCS_WGS_1984\",DATUM[\"D_WGS_1984\",SPHEROID[\"WGS_1984\",6378137,298.257223563]],PRIMEM[\"Greenwich\",0.0],UNIT[\"Degree\",0.0174532925199433]]"},
+  {"name":"projjson-latitude-first","dialect":2,"firstDirection":"north","text":"{\"type\":\"GeographicCRS\",\"name\":\"Fixture geographic\",\"datum\":{\"type\":\"GeodeticReferenceFrame\",\"name\":\"Fixture datum\",\"ellipsoid\":{\"name\":\"Fixture ellipsoid\",\"semi_major_axis\":6378137,\"inverse_flattening\":298.257223563}},\"coordinate_system\":{\"subtype\":\"ellipsoidal\",\"axis\":[{\"name\":\"Latitude\",\"abbreviation\":\"Lat\",\"direction\":\"north\",\"unit\":\"degree\"},{\"name\":\"Longitude\",\"abbreviation\":\"Lon\",\"direction\":\"east\",\"unit\":\"degree\"}]}}"},
+  {"name":"legacy-proj-crs","dialect":3,"firstDirection":"east","text":"+proj=longlat +datum=WGS84 +type=crs"}
+]

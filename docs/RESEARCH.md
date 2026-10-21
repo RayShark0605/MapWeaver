@@ -178,11 +178,22 @@ Context7采用OSGeo GDAL索引补充核对，master文档/源码与3.13.3标签�
 
 目前计量验证覆盖核心记录、共享预留和受控工作；实际第三方隐藏分配、线程系统资源、任意宿主捕获、网络/DNS/TLS和GUI适配须后续按对应切片核验，不由基础账本签发全部512MiB内存保证。准确通过数量、实际平台与剩余范围仅由[项目状态](STATUS.md)维护。
 
-### 3.7 CRS依赖来源前置核对
+### 3.7 受控CRS、固定资源与直通证明
 
-访问日2026-10-21。任务3先核对[PROJ 9.9.0发布元数据](https://api.github.com/repos/OSGeo/PROJ/releases/tags/9.9.0)与[SQLite官方下载页](https://sqlite.org/download.html)：前者为`proj-9.9.0.tar.gz`发布6048023字节及SHA-256，后者为`sqlite-amalgamation-3540100.zip`发布2990966字节及SHA3-256。实际返回/长度/摘要另存本地回执；没有下载这两个源包或创建依赖构建，不把元数据成功当源包、许可、C++14接入或CRS可用。
+访问日2026-10-21。已从[PROJ 9.9.0发布](https://github.com/OSGeo/PROJ/releases/tag/9.9.0)及其[发布元数据](https://api.github.com/repos/OSGeo/PROJ/releases/tags/9.9.0)、[SQLite官方下载页](https://sqlite.org/download.html)核对并取得源包：PROJ为6048023字节/SHA-256，SQLite amalgamation为2990966字节/SHA3-256，均与下载前的维护者预期值一致。SQLite的CMake传输两次失败，同一官方地址经另一HTTP客户端取得相同预期字节，再由正式锁源器复核缓存；不换版本、关闭TLS或用下载后自产摘要冒充来源信任。
 
-两种摘要算法必须按来源实际含义分别校验；不能把SHA3-256误写为SHA-256，也不能用未经来源校验的下载后自产摘要代替可信预期值。具体锁源/构建接线、数据库资源版本/哈希、禁止隐式搜索及通用二维解释/直通的失败与通过证据，继续由任务3在实际实施时落实，不据网页或C接口名称签发兼容。
+正式准备器按实际算法校验，只接受一个明确摘要字段；测试验证错误算法、长度、损坏缓存与目录逃逸均停止。每次准备从已校验压缩包新建原始/派生/构建树，不覆盖或信任可变源码缓存。PROJ固定SQL由SQLite3.54.1生成的数据库为10731520字节、SHA-256为`27ea4d5a088cf226a41ba9e096e41dae21d7455f4eba43f46b03fe6a8015a436`；独立新树重建得到相同内容，生成来源与下载项摘要分别记录。清单及生成资源身份固定在`dependencies/sources.lock.json`，普通配置不重新给任意现存数据库授信。
+
+| 一手资料/固定源码 | 本项目采用的约束与实际边界 |
+| --- | --- |
+| [PROJ资源搜索规则](https://proj.org/en/stable/resource_files.html)及[C API](https://proj.org/en/stable/development/reference/functions.html) | 自定义文件API不覆盖SQLite；空辅助库列表仍会继承`PROJ_AUX_DB`。实际源包`factory.cpp`核对后，在原文件哈希门槛下仅适配环境辅助库回落及私有VFS句柄寿命；不修改宿主环境、调用全局cleanup或照搬QGIS环境策略 |
+| 同一固定包的SQLite句柄缓存/数据库打开分支 | 真实测试复现解析返回后仍有3131824字节SQLite分配。私有VFS连接改为上下文独占后，同一测试归零；数据库自身使用已核验且持续记账的不可变字节，拒绝其他文件/写入/动态扩展，不在校验后重开可变路径。该观察不是对任意库分配或进程RSS的硬上限证明 |
+| [SQLite安全建议](https://sqlite.org/security.html)及[3.54.1发布说明](https://sqlite.org/releaselog/3_54_1.html) | 只读固定数据库，关闭扩展及mmap，临时工作仅内存；不开放任意SQL或地图缓存。非法输入、语法安全上限、原文/规范记录遍历和保守原生工作预留分别受控，不能把一个小权威字符串当作零解析成本 |
+| [PROJ C API示例](https://proj.org/en/stable/development/quickstart.html)、本地固定QGIS的CRS/轴处理 | 后台上下文独立拥有，公开不出现第三方类型；不采用全局always-xy、名称猜测或单一宽松等价布尔值。标准完整参考、原轴/单位、目标仿射与像素映射分别证明；未知局部参考不凭同名/同字段跨快照自动关联，明确复用同一快照可共享本地身份 |
+| 固定数据库的EPSG:10480/10481及原生轴/转换记录 | 同基准/投影、不同米/US survey foot轴单位，独立字面量核对纯单位映射；不能把international foot替代US survey foot。EPSG:3413的双south轴及子午线说明，不可将合法极区CRS拒绝或强标东/北；尚不能证明显示映射时明确保留未决原因 |
+| [PROJ许可](https://proj.org/en/stable/about.html#license)、[SQLite声明](https://sqlite.org/copyright.html)、包内nn/LRU/geodesic/JSON声明及[Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0.txt) | 不能只看PROJ根MIT就漏掉内置Apache/ISC等声明；实际文本随CoreSdk安装，详情见[第三方声明](../THIRD_PARTY_NOTICES.md)。维护者安全公告页面及JSON上游说明仅作查询依据，页面无公告不证明没有漏洞，也不把滚动新版说明套用于内置3.9.1 |
+
+实际产品测试覆盖所选方言、额外标准及工程定义、错误权威重定义/版本/UTF-8、局部参考歧义、轴/单位/直通网格、未知映射/域外/warp拒绝、资源损坏与Unicode/空格路径、保留/预算/并发/期限，以及安装后真实C++14解析。WKT反斜杠不能套用JSON转义，BBOX轴序不能冒充图像转置；纯90度无损重排和真正斜切分别处理。公开快照在关闭后可读且持续计量，失败CRS任务不替换已接收的地图意图。这里只覆盖实际执行Windows组合，准确次数和当前任务见[项目状态](STATUS.md)，不签发真实大地精度、完整CRS/重投影/地图或双平台兼容结论。
 
 外部网页可能更新；形成实现决策时应重新核对适用版本。这里记录的是来源支持的事实与边界，不是产品通过的证据。
 

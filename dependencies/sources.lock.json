@@ -1,5 +1,31 @@
 {
   "schemaVersion": 1,
-  "groups": { "foundation": [] },
-  "artifacts": []
+  "groups": { "foundation": [], "crs": ["proj-9.9.0.tar.gz", "sqlite-amalgamation-3540100.zip"] },
+  "generatedResources": {
+    "projDatabase": {
+      "projVersion": "9.9.0",
+      "sqliteVersion": "3.54.1",
+      "bytes": 10731520,
+      "sha256": "27ea4d5a088cf226a41ba9e096e41dae21d7455f4eba43f46b03fe6a8015a436",
+      "provenance": "Generated from the locked PROJ SQL sources using the locked SQLite amalgamation; not a downloaded checksum"
+    }
+  },
+  "artifacts": [
+    {
+      "name": "proj-9.9.0.tar.gz",
+      "url": "https://github.com/OSGeo/PROJ/releases/download/9.9.0/proj-9.9.0.tar.gz",
+      "bytes": 6048023,
+      "sha256": "791a0610547eeabb17006cfd49cdbd2034f3240f47ed5e88a1031811f4e2bcf3",
+      "version": "9.9.0",
+      "verificationSource": "https://api.github.com/repos/OSGeo/PROJ/releases/tags/9.9.0"
+    },
+    {
+      "name": "sqlite-amalgamation-3540100.zip",
+      "url": "https://sqlite.org/2026/sqlite-amalgamation-3540100.zip",
+      "bytes": 2990966,
+      "sha3_256": "92281c86e2957f9b9305890f9ac04204caa7b677cc868dc326d942689df28e30",
+      "version": "3.54.1",
+      "verificationSource": "https://sqlite.org/download.html"
+    }
+  ]
 }

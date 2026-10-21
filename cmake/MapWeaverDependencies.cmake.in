@@ -1,0 +1,13 @@
+# 只导入随本SDK安装的固定静态库，不在宿主环境搜索GIS依赖。
+foreach(dependency IN ITEMS Proj Sqlite)
+    if(NOT TARGET MapWeaver::${dependency})
+        add_library(MapWeaver::${dependency} STATIC IMPORTED)
+    endif()
+endforeach()
+set_target_properties(MapWeaver::Proj PROPERTIES IMPORTED_LOCATION "${PACKAGE_PREFIX_DIR}/lib/@MAPWEAVER_PROJ_LIBRARY_NAME@")
+set_target_properties(MapWeaver::Sqlite PROPERTIES IMPORTED_LOCATION "${PACKAGE_PREFIX_DIR}/lib/@MAPWEAVER_SQLITE_LIBRARY_NAME@")
+if(WIN32)
+    set_property(TARGET MapWeaver::Proj PROPERTY INTERFACE_LINK_LIBRARIES "shell32;ole32;MapWeaver::Sqlite")
+else()
+    set_property(TARGET MapWeaver::Proj PROPERTY INTERFACE_LINK_LIBRARIES "MapWeaver::Sqlite;Threads::Threads")
+endif()

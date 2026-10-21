@@ -4,6 +4,7 @@
 #include <mapweaver/NotificationBinding.h>
 #include <mapweaver/INotificationContext.h>
 #include <mapweaver/TaskHandle.h>
+#include <mapweaver/CrsDefinition.h>
 
 namespace mapweaver
 {
@@ -39,6 +40,13 @@ public:
     Result<std::shared_ptr<NotificationBinding>> BindNotifications(std::shared_ptr<INotificationContext> context, NotificationHandler handler);
     /** @return 尚无已接收场景时NoScene；本基础切片不伪造图像或成功任务。 */
     Result<std::shared_ptr<TaskHandle>> Refresh();
+    /**
+     * @brief 有界入场后在后台解释显式二维CRS，不联网、不修改地图场景代。
+     * @param definition 拥有完整方言/文本的输入；成功入场后由核心复制持有。
+     * @return 取得任务只表示入场成功；通过GetOutcome/GetCrs查询真实结果与失败原因。
+     * @details 使用Runtime配置的固定资源；必要高度/历元不自动补值，取消/关闭沿统一任务契约。
+     */
+    Result<std::shared_ptr<TaskHandle>> ResolveCrs(const CrsDefinition& definition);
     std::shared_ptr<CloseHandle> Close(); ///< 幂等撤销并返回独立观察句柄。
 
 private:

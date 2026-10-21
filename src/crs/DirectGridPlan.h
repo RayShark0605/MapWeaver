@@ -1,0 +1,23 @@
+#pragma once
+
+#include <mapweaver/ViewSpec.h>
+
+namespace mapweaver
+{
+namespace detail
+{
+struct DirectGridPlan
+{
+    static Result<DirectGridPlan> Build(const CrsSnapshot& sourceCrs, const ViewSpec& targetView);
+    PixelGrid requestGrid;                // 源的默认显示轴/单位，列向右、行向下；BBOX轴序由协议层另序列化。
+    std::array<double, 4> sourceBounds{}; // minX/minY/maxX/maxY，不是WMS特定版本的参数顺序。
+    bool swapDimensions = false;
+    bool reverseColumns = false;
+    bool reverseRows = false;
+};
+
+Status ValidatePixelGrid(const PixelGrid& grid);
+Result<std::array<double, 2>> GetPixelCenter(const PixelGrid& grid, std::uint32_t column, std::uint32_t row);
+Result<DirectGridPlan> PlanDirectGrid(const CrsSnapshot& sourceCrs, const ViewSpec& targetView);
+} // namespace detail
+} // namespace mapweaver

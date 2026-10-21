@@ -6,7 +6,7 @@ MapWeaver 是一个面向 GIS 地图服务接入、加载、刷新与显示的�
 
 ## 成熟度与能力边界
 
-本仓库已开始首个产品批次，当前核心提供`Status`/`Result<T>`、基础运行时/会话、类型化任务结果、可撤销通知及异步关闭，并有安装后C++14接入验证，**尚未提供可运行地图程序或完整地图业务SDK**。下列内容是已确认目标，不是已有功能：
+本仓库已开始首个产品批次，当前核心提供`Status`/`Result<T>`、基础运行时/会话、类型化任务结果、可撤销通知、异步关闭及受控二维CRS解释/直通网格判断，并有安装后C++14接入验证，**尚未提供可运行地图程序或完整地图业务SDK**。下列内容是已确认目标，不是已有功能：
 
 - 首版在线地图浏览，覆盖服务接入、地图加载与显示、平移缩放、图层管理和刷新。
 - WMS、WMTS、XYZ、ArcGIS REST 四类服务均达到约定范围。
@@ -36,15 +36,20 @@ MapWeaver 是一个面向 GIS 地图服务接入、加载、刷新与显示的�
 
 ## 基础核心构建入口
 
-以下入口构建基础核心与运行时，不是地图程序启动方式。需要CMake 3.28及以上、Ninja及约定C++工具链；Windows在已加载MSVC 2022 x64开发环境的终端运行。关闭GUI/测试/示例后不需要Qt、Catch2或Python，也不下载依赖：
+以下入口构建核心与CRS后端，不是地图程序启动方式。需要CMake 3.28及以上、Ninja及约定C++工具链；Windows在已加载MSVC 2022 x64开发环境的终端运行。首次显式准备锁定PROJ/SQLite；源包、原始/派生源码、构建和安装留在忽略目录。普通配置/构建不下载依赖，关闭GUI/测试/示例后不需要Qt、Catch2或Python：
 
 ```text
-cmake -S . -B build/core -G Ninja -DCMAKE_BUILD_TYPE=Release -DMAPWEAVER_BUILD_GUI=OFF -DMAPWEAVER_BUILD_TESTS=OFF -DMAPWEAVER_BUILD_EXAMPLES=OFF
+cmake -DMAPWEAVER_DEPENDENCY_GROUP=crs -DMAPWEAVER_CONFIGURATION=Release -P dependencies/Prepare.cmake
+cmake -S . -B build/core -G Ninja -DCMAKE_BUILD_TYPE=Release -DMAPWEAVER_DEPENDENCY_PREFIX="$PWD/.local/deps/product/Release" -DMAPWEAVER_BUILD_GUI=OFF -DMAPWEAVER_BUILD_TESTS=OFF -DMAPWEAVER_BUILD_EXAMPLES=OFF
 cmake --build build/core
 cmake --install build/core --prefix out/sdk --component CoreSdk
 ```
 
-安装后的调用者以`find_package(MapWeaver CONFIG REQUIRED)`和`MapWeaver::Core`接入，显式配置安装前缀；标准线程链接依赖随CMake包导出。基础[Runtime](include/mapweaver/Runtime.h)可创建空[MapSession](include/mapweaver/MapSession.h)并异步关闭；没有场景时`Refresh()`明确返回`NoScene`，不伪造成功任务。通知接入及寿命前置条件见公开头文件；核心不拥有宿主事件循环，不宣称地图、HTTP或GUI已经可用。测试入口与隔离依赖准备见上述实施计划；测试明确选Python3.12及以上，不依赖系统默认解释器版本。
+安装后的调用者以`find_package(MapWeaver CONFIG REQUIRED)`和`MapWeaver::Core`接入，显式配置安装前缀；线程、PROJ/SQLite静态链接闭包随包导出。向`RuntimeOptions`提供`share/mapweaver/`的显式绝对UTF-8资源目录后，可在[MapSession](include/mapweaver/MapSession.h)调用`ResolveCrs()`，通过类型化结果取得可保留的[CrsSnapshot](include/mapweaver/CrsSnapshot.h)；不搜索其他GIS、用户目录或环境资源，不自动补高度/历元。未知局部参考不凭名称自动关联，不能证明直通与确定需要warp分别失败；当前没有客户端warp。
+
+空会话仍可异步关闭；没有场景时`Refresh()`明确返回`NoScene`，不伪造成功任务。通知接入及寿命前置条件见公开头文件；核心不拥有宿主事件循环，不宣称地图、HTTP或GUI已经可用。测试入口与隔离依赖准备见上述实施计划；测试明确选Python3.12及以上，不依赖系统默认解释器版本。本文命令中的`$PWD`由当前shell展开，不是提交的本机路径；Linux组合维护入口但未据此宣称已验。
+
+实际接入证据仅覆盖当前固定依赖/工具链/配置组合，不代表可以与宿主任意其他版本依赖混用或已经具备稳定ABI。
 
 ## 参考资料、许可与 Git
 

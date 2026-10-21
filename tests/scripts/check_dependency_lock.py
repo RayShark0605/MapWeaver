@@ -14,7 +14,7 @@ class LockedFetchTests(unittest.TestCase):
     work_root: Path
     cmake: str
 
-    def run_recipe(self, *, digest: str, name: str = "payload.txt", cached: bytes | None = None, expected_bytes: int = 16):
+    def run_recipe(self, *, digest: str, name: str = "payload.txt", cached: bytes | None = None, expected_bytes: int = 16, algorithm: str = "sha256"):
         with tempfile.TemporaryDirectory(prefix="locked-fetch-", dir=self.work_root) as directory:
             root = Path(directory)
             self.assertTrue(root.resolve().is_relative_to(self.work_root))
@@ -26,7 +26,7 @@ class LockedFetchTests(unittest.TestCase):
                 (cache / "payload.txt").write_bytes(cached)
             lock = root / "sources.json"
             lock.write_text(json.dumps({"schemaVersion": 1, "artifacts": [{
-                "name": name, "url": payload.as_uri(), "bytes": expected_bytes, "sha256": digest
+                "name": name, "url": payload.as_uri(), "bytes": expected_bytes, algorithm: digest
             }]}), encoding="utf-8")
             script = root / "fetch.cmake"
             script.write_text(
@@ -69,6 +69,21 @@ class LockedFetchTests(unittest.TestCase):
     def test_wrong_expected_length_stops_before_build(self):
         digest = hashlib.sha256(b"verified source\n").hexdigest()
         result, cached, built = self.run_recipe(digest=digest, expected_bytes=17)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("IntegrityMismatch", result.stdout + result.stderr)
+        self.assertIsNone(cached)
+        self.assertFalse(built)
+
+    def test_published_sha3_256_is_verified_as_sha3(self):
+        digest = hashlib.sha3_256(b"verified source\n").hexdigest()
+        result, cached, built = self.run_recipe(digest=digest, algorithm="sha3_256")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(cached, b"verified source\n")
+        self.assertTrue(built)
+
+    def test_sha256_cannot_impersonate_sha3_256(self):
+        digest = hashlib.sha256(b"verified source\n").hexdigest()
+        result, cached, built = self.run_recipe(digest=digest, algorithm="sha3_256")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("IntegrityMismatch", result.stdout + result.stderr)
         self.assertIsNone(cached)

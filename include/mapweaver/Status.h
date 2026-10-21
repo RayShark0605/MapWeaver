@@ -24,7 +24,14 @@ enum class StatusCode
     NotificationDiscarded,
     NotificationInlineExecution,
     NotificationHandlerException,
-    InternalError
+    InternalError,
+    InvalidCrs, ///< 未能解释为本批支持的合法CRS，或标准CRS标识与定义冲突。
+    MissingResource, ///< 所需固定资源未提供、缺失或无法合法打开。
+    ResourceIntegrityMismatch, ///< 资源长度/内容身份或数据库身份不符。
+    MissingCoordinateComponent, ///< 缺少必需维度/历元，不自动补值或降维。
+    UnprovenCrsRelation, ///< 不能证明参考/轴映射关系，不冒充已知需要warp。
+    RequiresClientWarp, ///< 已知参考或目标网格不能走无重采样直通路径。
+    OutsideDomain ///< 坐标超出当前能够明确验证的数学域。
 };
 
 /** @brief 状态发生的操作阶段；None表示没有错误阶段。 */

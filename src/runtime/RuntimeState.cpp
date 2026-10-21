@@ -1,4 +1,5 @@
 #include "RuntimeState.h"
+#include "../crs/CrsResolver.h"
 
 #include <algorithm>
 #include <limits>
@@ -356,6 +357,39 @@ Result<std::shared_ptr<TaskHandle>> RuntimeState::Submit(const std::uint64_t ses
     UpdateCloseStatesLocked();
     NotifyLocked();
     return Result<std::shared_ptr<TaskHandle>>::Success(std::move(facade));
+}
+
+Result<std::shared_ptr<TaskHandle>> RuntimeState::ResolveCrs(const std::uint64_t sessionId, const CrsDefinition& definition)
+{
+    if (definition.text.empty() || definition.text.size() > 65536)
+    {
+        return Result<std::shared_ptr<TaskHandle>>::Failure(Status::Error(StatusCode::InvalidArgument, OperationStage::Validation, "CRS definition length is invalid"));
+    }
+    if (definition.text.size() > options.budgetLimits.numMetadataBytes)
+    {
+        return Result<std::shared_ptr<TaskHandle>>::Failure(Status::Error(StatusCode::ResourceExhausted, OperationStage::Admission, "CRS definition exceeds the metadata byte budget"));
+    }
+    const auto reserved = ledger.TryReserve(4096 + static_cast<std::uint64_t>(definition.text.size()) * 2 + static_cast<std::uint64_t>(options.resourceLocations.resourceDirectory.size()) * 2);
+    if (!reserved.IsSuccess())
+    {
+        return Result<std::shared_ptr<TaskHandle>>::Failure(reserved.GetStatus());
+    }
+    WorkRequest request;
+    request.kind = TaskOutcomeKind::Crs;
+    request.execute = [definition, locations = options.resourceLocations, limits = options.budgetLimits, workLedger = ledger, identity = ownerIdentity, inputLease = *reserved.GetValue()](const WorkContext& context)
+    {
+        const auto resolved = CrsResolver::Resolve(definition, locations, workLedger, identity, context, limits);
+        if (!resolved.IsSuccess())
+        {
+            return WorkResult::Failure(TaskOutcomeKind::Crs, resolved.GetStatus());
+        }
+        WorkResult result;
+        result.kind = TaskOutcomeKind::Crs;
+        result.completionStatus = Status::Ok();
+        result.crs = *resolved.GetValue();
+        return result;
+    };
+    return Submit(sessionId, std::move(request));
 }
 
 Result<std::shared_ptr<NotificationBinding>> RuntimeState::Bind(const std::shared_ptr<SessionRecord>& session, std::shared_ptr<INotificationContext> context, NotificationHandler handler)

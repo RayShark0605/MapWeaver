@@ -31,4 +31,8 @@ std::shared_ptr<CloseHandle> MapSession::Close()
 {
     return runtime->CloseSession(record);
 }
+Result<std::shared_ptr<TaskHandle>> MapSession::ResolveCrs(const CrsDefinition& definition)
+{
+    return runtime->ResolveCrs(record->value.sessionId, definition);
+}
 } // namespace mapweaver

@@ -11,6 +11,6 @@ namespace mapweaver
  */
 struct ResourceLocations
 {
-    std::string resourceDirectory; ///< 显式资源目录；相应操作负责验证其版本、内容与可用性。
+    std::string resourceDirectory; ///< 显式绝对UTF-8目录；不继承工作目录/盘符相对路径，相应操作验证版本、内容与可用性。
 };
 } // namespace mapweaver
