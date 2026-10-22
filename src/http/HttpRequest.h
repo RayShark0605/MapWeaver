@@ -49,7 +49,7 @@ struct HttpRequest
 {
     AllocationLease constructionLease; // 上层请求构造的独立寿命/峰值，不借传输对象的未来预留。
     std::string url;
-    bool allowHttp = false;
+    bool allowHttp = false; // 仅控制本次初始地址；已开始的HTTP(S)跳转可正常切换协议。
     std::uint64_t sourceId = 0; // 本Runtime已分配的来源桶，不由Host或响应头创建其他桶。
     std::shared_ptr<const HttpTrustStore> trustStore;
     std::shared_ptr<StopRecord> stop;

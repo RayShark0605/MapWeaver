@@ -54,13 +54,32 @@ class FixtureServers:
                 self.close_connection = True
 
             def handle_route(self, route, count):
-                if route == "/wms/warnings":
+                if route in ("/wms/warnings", "/wms/warnings-http"):
                     content = (Path(__file__).parent / "wms/capabilities-130.xml").read_bytes()
                     content = content.replace(b"<Name>WMS</Name>", b"<Name>Fixture dataset</Name>")
                     content = content.replace(b"<Title>Named parent</Title>", b"")
                     content = content.replace(b"<Name>parent</Name>", b"<Name>parent</Name><Style><Name>paint &amp; blue+green</Name><Title>Nearest style</Title></Style>")
                     content = content.replace(b"<Name>child</Name>", b"<Name>child</Name><Name>ambiguous</Name>", 1)
+                    if route.endswith("-http"):
+                        content = content.replace(b"map?deployment=fixture%2Bbase", (owner.urls["http"] + "/wms/http-map?deployment=fixture%2Bbase").encode())
                     self.respond(200, content)
+                    return
+                if route == "/wms/http-endpoint":
+                    content = (Path(__file__).parent / "wms/capabilities-130.xml").read_bytes()
+                    content = content.replace(b"map?deployment=fixture%2Bbase", (owner.urls["http"] + "/wms/http-map?deployment=fixture%2Bbase").encode())
+                    self.respond(200, content)
+                    return
+                if route == "/wms/to-http":
+                    self.respond(302, b"", {"Location": owner.urls["http"] + "/wms/http-endpoint"})
+                    return
+                if route == "/wms/http-roundtrip":
+                    self.respond(302, b"", {"Location": owner.urls["http"] + "/wms/to-https"})
+                    return
+                if route == "/wms/to-https":
+                    self.respond(302, b"", {"Location": owner.urls["valid"] + "/wms/http-endpoint"})
+                    return
+                if route == "/wms/http-map":
+                    self.respond(200, b"fixture-wms-map-request")
                     return
                 if route == "/wms/redirect":
                     self.respond(302, b"", {"Location": "/wms/sub/capabilities130"})
@@ -113,6 +132,19 @@ class FixtureServers:
                     return
                 if route == "/downgrade":
                     self.respond(302, b"", {"Location": owner.urls["http"] + "/ok"})
+                    return
+                if route.startswith("/mixed-redirect/"):
+                    remaining = int(route.rsplit("/", 1)[1])
+                    target = owner.urls["http" if remaining % 2 == 0 else "valid"]
+                    self.respond(302, b"", {"Location": target + (f"/mixed-redirect/{remaining - 1}" if remaining else "/ok")})
+                    return
+                if route == "/mixed-deadline-first":
+                    owner.stop_event.wait(0.45)
+                    self.respond(302, b"", {"Location": owner.urls["http"] + "/mixed-deadline-second"})
+                    return
+                if route == "/mixed-deadline-second":
+                    owner.stop_event.wait(0.45)
+                    self.respond(302, b"", {"Location": owner.urls["valid"] + "/mixed-deadline-finished"})
                     return
                 if route == "/redirect-secret":
                     self.respond(302, b"", {"Location": "/ok?token=fixture-secret-sentinel"})

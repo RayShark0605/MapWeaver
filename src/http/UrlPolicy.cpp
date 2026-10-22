@@ -269,7 +269,7 @@ Result<ValidatedUrl> ValidateUrl(const std::string& url, const bool allowHttp)
     return Result<ValidatedUrl>::Success(std::move(result));
 }
 
-Result<ValidatedUrl> ResolveRedirect(const ValidatedUrl& source, const std::string& location, const bool allowHttp)
+Result<ValidatedUrl> ResolveRedirect(const ValidatedUrl& source, const std::string& location)
 {
     if (location.empty() || location.size() > 65536 || !HasSafeCharacters(location))
     {
@@ -295,12 +295,7 @@ Result<ValidatedUrl> ResolveRedirect(const ValidatedUrl& source, const std::stri
         const auto path = source.pathAndQuery.substr(0, source.pathAndQuery.find('?'));
         target = source.origin + (location[0] == '?' ? path : path.substr(0, path.find_last_of('/') + 1)) + location;
     }
-    auto result = ValidateUrl(target, allowHttp);
-    if (result.IsSuccess() && source.isHttps && !result.GetValue()->isHttps)
-    {
-        return Result<ValidatedUrl>::Failure(UrlFailure());
-    }
-    return result;
+    return ValidateUrl(target, true);
 }
 } // namespace detail
 } // namespace mapweaver

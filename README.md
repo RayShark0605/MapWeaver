@@ -6,7 +6,7 @@ MapWeaver 是一个面向 GIS 地图服务接入、加载、刷新与显示的�
 
 ## 成熟度与能力边界
 
-本仓库已开始首个产品批次，当前核心提供基础结果/运行时/通知/关闭、受控二维CRS解释/直通网格判断，以及匿名WMS能力发现、不可变来源和内部GetMap构造，并有安装后C++14接入验证，**尚未提供GetMap执行、图像显示、可运行地图程序或完整地图业务SDK**。下列内容是已确认目标，不是已有功能：
+本仓库已开始首个产品批次，当前核心提供基础结果/运行时/通知/关闭、受控二维CRS解释/直通网格判断，以及匿名WMS能力发现、不可变来源和内部GetMap构造，并有安装后C++14接入验证，**尚未提供场景驱动的GetMap执行、图像显示、可运行地图程序或完整地图业务SDK**。下列内容是已确认目标，不是已有功能：
 
 - 首版在线地图浏览，覆盖服务接入、地图加载与显示、平移缩放、图层管理和刷新。
 - WMS、WMTS、XYZ、ArcGIS REST 四类服务均达到约定范围。
@@ -53,7 +53,7 @@ cmake --install build/core --prefix out/sdk --component CoreSdk
 
 安装后的调用者以`find_package(MapWeaver CONFIG REQUIRED)`和`MapWeaver::Core`接入，显式配置安装前缀；线程、PROJ/SQLite、私有curl/OpenSSL/zlib和Expat静态链接闭包随包导出。向`RuntimeOptions`提供`share/mapweaver/`的显式绝对UTF-8资源目录后，可在[MapSession](include/mapweaver/MapSession.h)调用`ResolveCrs()`，通过类型化结果取得可保留的[CrsSnapshot](include/mapweaver/CrsSnapshot.h)；不搜索其他GIS、用户目录或环境资源，不自动补高度/历元。未知局部参考不凭名称自动关联，不能证明直通与确定需要warp分别失败；当前没有客户端warp。
 
-同一会话可调用`DiscoverWms()`获取[WmsSourceSnapshot](include/mapweaver/WmsSourceSnapshot.h)，由[WmsLayerSelection](include/mapweaver/WmsLayerSelection.h)明确选择真实图层、缺省或命名样式、格式和请求CRS，再通过`Runtime::CreateLayerSource()`建立独立[LayerSource](include/mapweaver/LayerSource.h)。发现不改地图代，不自动发GetMap；同组合可建不同实例，新发现不改旧来源。保留全部真实格式候选，但A当前只接纳PNG来源。`GetDiagnostics()`提供有界类型化处理记录，`WmsLayerInfo::GetCrsIdentifiers()`读取有效继承的共享有序列表；任务成功不表示所有图层/样式/CRS组合可用，创建来源仍检查`metadataStatus`及必要维度/范围。缺必要维度缺省、矛盾地址、HTTPS降级及无法解释的CRS明确失败。已知但未实现的`xml:base`语义明确拒绝，不忽略后请求错误地址；完整地图执行仍待后续切片。
+同一会话可调用`DiscoverWms()`获取[WmsSourceSnapshot](include/mapweaver/WmsSourceSnapshot.h)，由[WmsLayerSelection](include/mapweaver/WmsLayerSelection.h)明确选择真实图层、缺省或命名样式、格式和请求CRS，再通过`Runtime::CreateLayerSource()`建立独立[LayerSource](include/mapweaver/LayerSource.h)。发现不改地图代，不自动发GetMap；同组合可建不同实例，新发现不改旧来源。保留全部真实格式候选，但A当前只接纳PNG来源。`GetDiagnostics()`提供有界类型化处理记录，`WmsLayerInfo::GetCrsIdentifiers()`读取有效继承的共享有序列表；任务成功不表示所有图层/样式/CRS组合可用，创建来源仍检查`metadataStatus`及必要维度/范围。地图服务兼容性优先：按服务实际声明使用HTTP/HTTPS操作地址，普通跳转允许两种协议互转，不因HTTPS转HTTP拒绝来源、不静默改写为另一协议或额外弹窗。`allowHttp`仅控制调用者直接提供的HTTP入口，不限制后续操作地址和跳转。缺必要维度缺省、矛盾地址及无法解释的CRS仍明确失败。已知但未实现的`xml:base`语义明确拒绝，不忽略后请求错误地址；完整地图执行仍待后续切片。
 
 空会话仍可异步关闭；没有场景时`Refresh()`明确返回`NoScene`，不伪造成功任务。通知接入及寿命前置条件见公开头文件；核心不拥有宿主事件循环。公共WMS发现已有受控HTTPS及移位SDK证据，但它不是地图、GUI或公开服务全范围兼容的证明。
 

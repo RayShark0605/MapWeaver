@@ -270,13 +270,35 @@ TEST_CASE("RedirectEveryHop")
     CHECK_FALSE(client.Run(client.Request("http", "/redirect/5")).IsSuccess());
     CHECK_FALSE(client.Run(client.Request("http", "/loop")).IsSuccess());
     CHECK(client.RequestCount("/loop") <= 6);
-    auto downgrade = client.Request("valid", "/downgrade");
-    downgrade.allowHttp = true;
-    CHECK_FALSE(client.Run(std::move(downgrade)).IsSuccess());
+    const auto declaredHttp = client.Run(client.Request("valid", "/downgrade"));
+    REQUIRE(declaredHttp.IsSuccess());
+    CHECK(declaredHttp.GetValue()->effectiveUrl == client.Url("http", "/ok"));
+    CHECK(FixtureClient::Body(*declaredHttp.GetValue()) == "fixture-response");
     const auto secretRedirect = client.Run(client.Request("http", "/redirect-secret"));
     CHECK_FALSE(secretRedirect.IsSuccess());
     CHECK(secretRedirect.GetStatus().GetDiagnostic().find("fixture-secret-sentinel") == std::string::npos);
+    CHECK(client.RequestCount("/ok") == 2);
+}
+
+TEST_CASE("MixedSchemeRedirectsKeepOriginalDeadline")
+{
+    FixtureClient client;
+    const auto completed = client.Run(client.Request("valid", "/mixed-redirect/2"));
+    REQUIRE(completed.IsSuccess());
+    CHECK(completed.GetValue()->numRedirects == 3);
+    CHECK(completed.GetValue()->effectiveUrl == client.Url("http", "/ok"));
+    CHECK(FixtureClient::Body(*completed.GetValue()) == "fixture-response");
+    CHECK(client.RequestCount("/mixed-redirect/2") == 1);
+    CHECK(client.RequestCount("/mixed-redirect/1") == 1);
+    CHECK(client.RequestCount("/mixed-redirect/0") == 1);
+    CHECK(client.Run(client.Request("valid", "/mixed-redirect/6")).GetStatus().GetCode() == StatusCode::RedirectRejected);
     CHECK(client.RequestCount("/ok") == 1);
+    // 两段分别小于700ms、累计超过原期限；错误地每跳重置700ms会请求最终端点并成功。
+    const auto expired = client.Run(client.Request("valid", "/mixed-deadline-first", "trusted", std::chrono::milliseconds(700)));
+    CHECK(expired.GetStatus().GetCode() == StatusCode::DeadlineExceeded);
+    CHECK(client.RequestCount("/mixed-deadline-first") == 1);
+    CHECK(client.RequestCount("/mixed-deadline-second") == 1);
+    CHECK(client.RequestCount("/mixed-deadline-finished") == 0);
 }
 
 TEST_CASE("EncodedDecodedLimits")

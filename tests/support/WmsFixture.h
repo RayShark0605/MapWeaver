@@ -36,7 +36,7 @@ inline mapweaver::WmsConnectionSpec ReadProvidedConnection(const std::size_t sam
     mapweaver::WmsConnectionSpec connection;
     connection.url = sample.at("capabilitiesUrl").get<std::string>();
     connection.preferredVersion = sample.at("version").get<std::string>() == "1.3.0" ? mapweaver::WmsVersion::V130 : mapweaver::WmsVersion::V111;
-    connection.allowHttp = true; // 仅离线来源准备，不发送请求；仍禁止HTTPS降级。
+    connection.allowHttp = true; // 仅离线来源准备，允许清单中的HTTP入口，不发送公网请求。
     return connection;
 }
 class WmsFixture

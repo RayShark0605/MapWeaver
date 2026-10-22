@@ -483,7 +483,7 @@ struct HttpTransport::Impl
         }
         if (transfer.failure == StatusCode::Ok && code == CURLE_OK && (transfer.statusCode == 301 || transfer.statusCode == 302 || transfer.statusCode == 303 || transfer.statusCode == 307 || transfer.statusCode == 308))
         {
-            const auto redirected = ResolveRedirect(transfer.url, transfer.location, transfer.request.allowHttp);
+            const auto redirected = ResolveRedirect(transfer.url, transfer.location);
             if (!redirected.IsSuccess() || transfer.numRedirects == 5 || std::find(transfer.visited.begin(), transfer.visited.end(), redirected.IsSuccess() ? redirected.GetValue()->value : std::string()) != transfer.visited.end())
             {
                 transfer.failure = StatusCode::RedirectRejected;

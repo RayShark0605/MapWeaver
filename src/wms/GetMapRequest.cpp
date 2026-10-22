@@ -141,7 +141,7 @@ Result<HttpRequest> BuildGetMapRequest(const LayerSource& source, const DirectGr
         const auto name = GetDimensionParameterName(dimension.name);
         parameters.emplace_back(name, dimension.defaultValue);
     }
-    const auto url = MergeWmsQuery(record.mapUrl, record.connection.allowHttp, parameters);
+    const auto url = MergeWmsQuery(record.mapUrl, true, parameters);
     if (!url.IsSuccess())
     {
         return Result<HttpRequest>::Failure(url.GetStatus());
@@ -149,7 +149,7 @@ Result<HttpRequest> BuildGetMapRequest(const LayerSource& source, const DirectGr
     HttpRequest request;
     request.constructionLease = *reserved.GetValue();
     request.url = *url.GetValue();
-    request.allowHttp = record.connection.allowHttp;
+    request.allowHttp = true; // 来源已经接纳服务声明的HTTP(S)操作地址，不套用原能力入口开关。
     request.sourceId = record.sourceId;
     request.trustStore = record.trust;
     request.numBodyBytes = record.limits.numImageBodyBytes;

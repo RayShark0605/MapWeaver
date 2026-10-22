@@ -28,7 +28,7 @@ struct WmsConnectionSpec
 {
     std::string url;
     WmsVersion preferredVersion = WmsVersion::V130;
-    bool allowHttp = false; ///< 仅显式允许HTTP入口，不能授权HTTPS跳转降级。
+    bool allowHttp = false; ///< 是否允许直接提供HTTP入口；服务声明地址及HTTP(S)跳转默认兼容混用。
     std::vector<CrsAliasBinding> crsAliases;
 };
 } // namespace mapweaver

@@ -4,6 +4,8 @@
 #include <mapweaver/WmsLayerSelection.h>
 #include <mapweaver/LayerSource.h>
 #include "../support/ManualNotificationContext.h"
+#include "wms/GetMapRequest.h"
+#include <algorithm>
 #include <atomic>
 #include <thread>
 
@@ -305,4 +307,69 @@ TEST_CASE("DiscoveryRetainedLayerAndDiagnosticsSurviveClose")
     CHECK(ledger.GetUsedBytes() < withLayer);
     CHECK(fixture.RequestCount("/wms/warnings") == 1);
     CHECK(fixture.RequestCount("/wms/map") == 0);
+}
+
+TEST_CASE("DiscoveryMixedSchemeAddressesReachDeclaredOperation")
+{
+    FixtureClient fixture;
+    RuntimeOptions options;
+    options.resourceLocations.resourceDirectory = fixture.metadata.at("resources").at("trusted").get<std::string>();
+    const auto runtime = *Runtime::Create(options).GetValue();
+    const auto session = *runtime->CreateMapSession().GetValue();
+    unsigned numMapRequests = 0;
+    for (const auto* route : {"/wms/http-endpoint", "/wms/to-http", "/wms/http-roundtrip"})
+    {
+        WmsConnectionSpec connection;
+        connection.url = fixture.Url("valid", route);
+        REQUIRE_FALSE(connection.allowHttp);
+        const auto outcome = Discover(session, connection);
+        INFO(route);
+        REQUIRE(outcome.GetCompletionStatus().IsSuccess());
+        const auto source = *outcome.GetWmsSource().GetValue();
+        CHECK_FALSE(source->GetConnectionSpec().allowHttp);
+        CHECK(source->GetMapUrl() == fixture.Url("http", "/wms/http-map?deployment=fixture%2Bbase"));
+        CHECK(fixture.RequestCount("/wms/http-map") == numMapRequests);
+        WmsLayerSelection selection;
+        selection.source = source;
+        selection.layerId = 2;
+        selection.format = "image/png";
+        selection.crsIdentifier = "EPSG:4326";
+        const auto layer = runtime->CreateLayerSource(selection);
+        REQUIRE(layer.IsSuccess());
+        const detail::DirectGridPlan plan{{3, 2, {{10, 20, 0, 50, 0, -15}}}, {{10, 20, 70, 50}}};
+        const auto built = detail::BuildGetMapRequest(**layer.GetValue(), plan);
+        REQUIRE(built.IsSuccess());
+        auto request = *built.GetValue();
+        request.deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        const auto response = fixture.Run(std::move(request));
+        REQUIRE(response.IsSuccess());
+        CHECK(FixtureClient::Body(*response.GetValue()) == "fixture-wms-map-request");
+        numMapRequests++;
+        CHECK(fixture.RequestCount("/wms/http-map") == numMapRequests);
+        CHECK(session->GetState().generation == 0);
+    }
+    CHECK(fixture.RequestCount("/wms/http-endpoint") == 3);
+    CHECK(fixture.RequestCount("/wms/to-http") == 1);
+    CHECK(fixture.RequestCount("/wms/http-roundtrip") == 1);
+    CHECK(fixture.RequestCount("/wms/to-https") == 1);
+    auto requests = OpenFixtureInput(fixture.metadata.at("requestLog").get<std::string>());
+    std::string line;
+    while (std::getline(requests, line))
+    {
+        const auto entry = nlohmann::json::parse(line);
+        if (entry.at("route") != "/wms/http-map")
+        {
+            continue;
+        }
+        const auto& query = entry.at("query");
+        CHECK(std::find(query.begin(), query.end(), nlohmann::json::array({"LAYERS", "parent"})) != query.end());
+        CHECK(std::find(query.begin(), query.end(), nlohmann::json::array({"BBOX", "20,10,50,70"})) != query.end());
+        CHECK(std::find(query.begin(), query.end(), nlohmann::json::array({"WIDTH", "3"})) != query.end());
+        CHECK(std::find(query.begin(), query.end(), nlohmann::json::array({"HEIGHT", "2"})) != query.end());
+    }
+    const auto close = runtime->Close();
+    REQUIRE(WaitFor([&]
+                    {
+                        return close->GetState().IsQuiescent();
+                    }));
 }

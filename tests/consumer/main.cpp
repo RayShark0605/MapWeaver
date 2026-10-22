@@ -90,6 +90,10 @@ int RunConsumer(const std::string& resourceDirectory, const std::string& wmsUrl 
         {
             return 18;
         }
+        if ((*source.GetValue())->GetMapUrl().compare(0, 7, "http://") != 0 || (*source.GetValue())->GetConnectionSpec().allowHttp)
+        {
+            return 21;
+        }
         mapweaver::WmsLayerSelection selection;
         selection.source = *source.GetValue();
         selection.layerId = 2;

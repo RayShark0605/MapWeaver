@@ -52,7 +52,7 @@ def main():
         environment["SSLKEYLOGFILE"] = str(directory / "forbidden-keylog")
         environment["SSL_CERT_FILE"] = str(tls_directory / "trusted/ca.pem")
         environment["SSL_CERT_DIR"] = str(directory / "forbidden-ca-search")
-        program_arguments = [resources["trusted"], servers.urls["valid"] + "/wms/warnings"] if arguments.sdk_consumer else [arguments.case]
+        program_arguments = [resources["trusted"], servers.urls["valid"] + "/wms/warnings-http"] if arguments.sdk_consumer else [arguments.case]
         result = subprocess.run([str(arguments.program.resolve()), *program_arguments], env=environment, timeout=35)
         (directory / "program-result.json").write_text(json.dumps({"exitCode": result.returncode, "case": arguments.case}), encoding="utf-8")
         if result.returncode:
@@ -62,7 +62,7 @@ def main():
         if servers.counts.get("/forbidden-proxy", 0):
             raise RuntimeError("Backend used environment-driven proxy")
         if arguments.sdk_consumer and result.returncode == 0:
-            if servers.counts.get("/wms/warnings", 0) != 1 or servers.counts.get("/wms/map", 0):
+            if servers.counts.get("/wms/warnings-http", 0) != 1 or servers.counts.get("/wms/http-map", 0):
                 raise RuntimeError("Installed consumer did not perform exactly the expected discovery")
     finally:
         servers.close()

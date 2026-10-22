@@ -262,7 +262,8 @@ std::string GetDimensionParameterName(const std::string& name)
 Result<std::shared_ptr<const WmsSourceSnapshot>> WmsSourceFactory::Build(const WmsConnectionSpec& connection, std::shared_ptr<const WmsDocument> document, const std::string& effectiveUrl, const std::uint64_t sourceId, const ResourceLocations& locations, std::shared_ptr<const HttpTrustStore> trust, BudgetLedger ledger, std::shared_ptr<const void> identity, const WorkContext& context, const BudgetLimits& limits)
 {
     using Output = Result<std::shared_ptr<const WmsSourceSnapshot>>;
-    const auto base = ValidateUrl(effectiveUrl, connection.allowHttp);
+    // 最终响应可能经过HTTP(S)混合跳转；入口许可不能再次否决已经取得的实际基址。
+    const auto base = ValidateUrl(effectiveUrl, true);
     if (!base.IsSuccess())
     {
         return Output::Failure(base.GetStatus());
@@ -298,12 +299,12 @@ Result<std::shared_ptr<const WmsSourceSnapshot>> WmsSourceFactory::Build(const W
     record->limits = limits;
     for (const auto& address : record->document->mapAddresses)
     {
-        const auto resolved = ResolveRedirect(*base.GetValue(), address, connection.allowHttp);
+        const auto resolved = ResolveRedirect(*base.GetValue(), address);
         if (!resolved.IsSuccess())
         {
             return Output::Failure(resolved.GetStatus());
         }
-        const auto checked = MergeWmsQuery(resolved.GetValue()->value, connection.allowHttp, {{"SERVICE", "WMS"}, {"REQUEST", "GetMap"}, {"VERSION", record->document->version == WmsVersion::V130 ? "1.3.0" : "1.1.1"}}, true);
+        const auto checked = MergeWmsQuery(resolved.GetValue()->value, true, {{"SERVICE", "WMS"}, {"REQUEST", "GetMap"}, {"VERSION", record->document->version == WmsVersion::V130 ? "1.3.0" : "1.1.1"}}, true);
         if (!checked.IsSuccess())
         {
             return Output::Failure(checked.GetStatus());

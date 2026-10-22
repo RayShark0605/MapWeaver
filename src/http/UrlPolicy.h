@@ -16,8 +16,9 @@ struct ValidatedUrl
 };
 
 // 只做有界语法/已知秘密/关键参数检查，不解析DNS或发起网络。
-// allowHttp只授权显式HTTP入口，不授权HTTPS重定向降级；失败诊断不包含输入。
+// allowHttp只控制调用者直接提供的入口；失败诊断不包含输入。
 Result<ValidatedUrl> ValidateUrl(const std::string& url, bool allowHttp);
-Result<ValidatedUrl> ResolveRedirect(const ValidatedUrl& source, const std::string& location, bool allowHttp);
+// 服务操作地址和普通跳转按实际声明解析，允许HTTP/HTTPS互转，不猜测改写协议。
+Result<ValidatedUrl> ResolveRedirect(const ValidatedUrl& source, const std::string& location);
 } // namespace detail
 } // namespace mapweaver

@@ -48,9 +48,18 @@ TEST_CASE("UrlPolicyExplicitHttpAndRelativeRedirects")
     CHECK(https.GetValue()->isHttps);
     CHECK(detail::ValidateUrl("https://[2001:db8::1]:443/wms", false).IsSuccess());
     CHECK_FALSE(detail::ValidateUrl("https://[1:::2]/wms", false).IsSuccess());
-    CHECK(detail::ResolveRedirect(*https.GetValue(), "../other?SERVICE=WMS", false).IsSuccess());
-    CHECK_FALSE(detail::ResolveRedirect(*https.GetValue(), "http://localhost/wms", true).IsSuccess());
-    CHECK_FALSE(detail::ResolveRedirect(*https.GetValue(), "//user:fixture-secret-sentinel@other.example.invalid/wms", false).IsSuccess());
+    CHECK(detail::ResolveRedirect(*https.GetValue(), "../other?SERVICE=WMS").IsSuccess());
+    const auto declaredHttp = detail::ResolveRedirect(*https.GetValue(), "http://maps.example.invalid/ows?SERVICE=WMS&");
+    REQUIRE(declaredHttp.IsSuccess());
+    CHECK(declaredHttp.GetValue()->value == "http://maps.example.invalid/ows?SERVICE=WMS&");
+    CHECK_FALSE(declaredHttp.GetValue()->isHttps);
+    const auto relativeHttp = detail::ResolveRedirect(*declaredHttp.GetValue(), "next?value=one%2Btwo");
+    REQUIRE(relativeHttp.IsSuccess());
+    CHECK(relativeHttp.GetValue()->value == "http://maps.example.invalid/next?value=one%2Btwo");
+    const auto backToHttps = detail::ResolveRedirect(*relativeHttp.GetValue(), "https://maps.example.invalid/final");
+    REQUIRE(backToHttps.IsSuccess());
+    CHECK(backToHttps.GetValue()->isHttps);
+    CHECK_FALSE(detail::ResolveRedirect(*https.GetValue(), "//user:fixture-secret-sentinel@other.example.invalid/wms").IsSuccess());
 }
 
 TEST_CASE("UrlPolicyRejectsAmbiguousAndInvalidInputs")

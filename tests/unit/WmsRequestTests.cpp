@@ -347,6 +347,46 @@ TEST_CASE("WmsProvidedSourcePreparationReport", "[.source-report]")
     }
 }
 
+TEST_CASE("WmsDeclaredHttpOperationUsesOriginalEndpoint")
+{
+    WmsFixture fixture;
+    const auto parsed = fixture.Parse(XmlText("real-world/sample-23.xml"));
+    REQUIRE(parsed.IsSuccess());
+    CHECK((*parsed.GetValue())->layers.size() == 17);
+    CHECK((*parsed.GetValue())->diagnostics.size() == 4);
+    auto connection = ReadProvidedConnection(23);
+    connection.allowHttp = false;
+    const auto prepared = WmsSourceFactory::Build(connection, *parsed.GetValue(), connection.url, 61, fixture.locations, {}, fixture.ledger, fixture.identity, fixture.context, fixture.limits);
+    REQUIRE(prepared.IsSuccess());
+    CHECK((*prepared.GetValue())->GetCrsCandidates().size() == 22);
+    const auto layer = fixture.Layer(*prepared.GetValue());
+    REQUIRE(layer.IsSuccess());
+    const DirectGridPlan plan{{3, 2, {{10, 20, 0, 50, 0, -15}}}, {{10, 20, 70, 50}}};
+    const auto request = BuildGetMapRequest(**layer.GetValue(), plan);
+    REQUIRE(request.IsSuccess());
+    CHECK(request.GetValue()->url.find("http://ows.emodnet-bathymetry.eu/ows?") == 0);
+    CHECK(request.GetValue()->url.find("LAYERS=coastlines") != std::string::npos);
+    CHECK(request.GetValue()->url.find("BBOX=20,10,50,70") != std::string::npos);
+    CHECK(request.GetValue()->allowHttp);
+    CHECK_FALSE((*prepared.GetValue())->GetConnectionSpec().allowHttp);
+}
+
+TEST_CASE("WmsProvidedSourcesPrepareWithoutSchemeRejection")
+{
+    for (std::size_t sampleIndex = 1; sampleIndex <= 34; sampleIndex++)
+    {
+        WmsFixture fixture;
+        const auto parsed = fixture.Parse(XmlText(std::string("real-world/sample-") + (sampleIndex < 10 ? "0" : "") + std::to_string(sampleIndex) + ".xml"));
+        REQUIRE(parsed.IsSuccess());
+        const auto connection = ReadProvidedConnection(sampleIndex);
+        const auto prepared = WmsSourceFactory::Build(connection, *parsed.GetValue(), connection.url, 62, fixture.locations, {}, fixture.ledger, fixture.identity, fixture.context, fixture.limits);
+        INFO("Provided source " << sampleIndex);
+        REQUIRE(prepared.IsSuccess());
+        CHECK_FALSE((*prepared.GetValue())->GetLayers().empty());
+        CHECK_FALSE((*prepared.GetValue())->GetCrsCandidates().empty());
+    }
+}
+
 TEST_CASE("WmsKnownUnsupportedCrsCannotBeReplacedByAlias")
 {
     for (const auto identifier : {"EPSG:4979", "EPSG:4978", "EPSG:9000"})
