@@ -1,0 +1,34 @@
+#pragma once
+
+#include <mapweaver/CrsDefinition.h>
+#include <vector>
+
+namespace mapweaver
+{
+/** @brief 本批次支持的WMS版本；首选值不覆盖服务返回的实际版本。 */
+enum class WmsVersion
+{
+    V111,
+    V130
+};
+
+/** @brief 服务CRS标识的显式解释；不允许将已知标准标识重新定义成不同参考或轴。 */
+struct CrsAliasBinding
+{
+    std::string identifier;   ///< 保留服务原标识，后续请求仍使用它。
+    CrsDefinition definition; ///< 完整定义，不从标识外观猜测未知本地参考。
+};
+
+/**
+ * @brief 拥有UTF-8字符串的匿名WMS连接输入；提交时复制，调用期间不得并发修改。
+ * @details 仅KVP GET；拒绝userinfo/已知秘密载体，不自动寻找身份或代理。
+ * 单地址/定义最多64KiB，全部输入仍受Runtime元数据预算约束。无能力/图像缓存。
+ */
+struct WmsConnectionSpec
+{
+    std::string url;
+    WmsVersion preferredVersion = WmsVersion::V130;
+    bool allowHttp = false; ///< 仅显式允许HTTP入口，不能授权HTTPS跳转降级。
+    std::vector<CrsAliasBinding> crsAliases;
+};
+} // namespace mapweaver

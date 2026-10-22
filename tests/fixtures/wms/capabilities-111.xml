@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE WMT_MS_Capabilities SYSTEM "https://schemas.opengis.net/wms/1.1.1/WMS_MS_Capabilities.dtd">
+<WMT_MS_Capabilities version="1.1.1">
+  <Service><Name>OGC:WMS</Name><Title>Controlled legacy service</Title></Service>
+  <Capability>
+    <Request><GetMap><Format>image/png</Format><Format>image/jpeg</Format><DCPType><HTTP><Get><OnlineResource xmlns:other="http://www.w3.org/1999/xlink" other:href="map?deployment=fixture%2Bbase"/></Get></HTTP></DCPType></GetMap></Request>
+    <Exception><Format>application/vnd.ogc.se_xml</Format></Exception>
+    <Layer>
+      <Title>Legacy group</Title><SRS>EPSG:4326 CRS:84 EPSG:32650</SRS>
+      <LatLonBoundingBox minx="10" miny="20" maxx="70" maxy="50"/>
+      <BoundingBox SRS="EPSG:4326" minx="10" miny="20" maxx="70" maxy="50"/>
+      <Style><Name>paint &amp; blue+green</Name><Title>Not a request name</Title></Style>
+      <Dimension name="time" units="ISO8601"/>
+      <Extent name="time" default="2026-01-01">2026-01-01,2026-02-01</Extent>
+      <Layer><Name>parent</Name><Title>Legacy parent</Title><Layer><Name>child</Name><Title>Legacy child</Title></Layer></Layer>
+    </Layer>
+  </Capability>
+</WMT_MS_Capabilities>

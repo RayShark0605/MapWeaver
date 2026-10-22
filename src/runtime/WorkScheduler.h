@@ -36,6 +36,7 @@ public:
     explicit WorkScheduler(const BudgetLimits& limits);
     Status Enqueue(std::uint64_t sessionId, std::uint64_t workId, WorkPriority priority, WorkDomain domain);
     Result<WorkNode> TakeNext(WorkDomain domain);
+    Status Requeue(std::uint64_t workId, WorkDomain domain); // 同一节点转阶段，不释放配额或分配新身份。
     void BeginCleanup(std::uint64_t workId);
     void Complete(std::uint64_t workId);
 

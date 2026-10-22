@@ -73,7 +73,11 @@ struct WorkContext
 
 struct WorkResult
 {
+    using CpuContinuation = std::function<WorkResult(const WorkContext&)>;
+    using NetworkContinuation = std::function<Status(HttpTransport&, const WorkContext&, std::function<void(WorkResult)>)>;
     static WorkResult Failure(TaskOutcomeKind kind, Status status);
+    CpuContinuation continueCpu;
+    NetworkContinuation continueNetwork;
     TaskOutcomeKind kind = TaskOutcomeKind::None;
     Status completionStatus = Status::Error(StatusCode::InternalError, OperationStage::Processing, std::string());
     std::shared_ptr<const WmsSourceSnapshot> wmsSource;
@@ -184,6 +188,8 @@ public:
     Result<std::shared_ptr<MapSession>> CreateMapSession();
     Result<std::shared_ptr<TaskHandle>> Submit(std::uint64_t sessionId, WorkRequest request);
     Result<std::shared_ptr<TaskHandle>> ResolveCrs(std::uint64_t sessionId, const CrsDefinition& definition);
+    Result<std::shared_ptr<TaskHandle>> DiscoverWms(std::uint64_t sessionId, const WmsConnectionSpec& connection);
+    Result<std::shared_ptr<const LayerSource>> CreateLayerSource(const WmsLayerSelection& selection);
     BudgetLedger GetBudgetLedger() const;
     Result<std::shared_ptr<NotificationBinding>> Bind(const std::shared_ptr<SessionRecord>& session, std::shared_ptr<INotificationContext> context, NotificationHandler handler);
     std::shared_ptr<CloseHandle> Close();
@@ -211,6 +217,7 @@ private:
     void CloseSessionLocked(const std::shared_ptr<SessionRecord>& session);
     void FaultBindingLocked(const std::shared_ptr<BindingRecord>& binding, StatusCode code);
     void FinishLocked(const std::shared_ptr<TaskRecord>& task, WorkResult result);
+    bool ContinueLocked(const std::shared_ptr<TaskRecord>& task, WorkResult& result);
     void StopTaskLocked(const std::shared_ptr<TaskRecord>& task, StatusCode code);
     void SweepDeadlinesLocked();
     std::chrono::steady_clock::time_point NextDeadlineLocked() const;
@@ -246,6 +253,8 @@ private:
     std::uint64_t lastSessionId = 0;
     std::uint64_t lastTaskId = 0;
     std::uint64_t lastBindingId = 0;
+    std::uint64_t lastSourceId = 0;
+    std::uint64_t lastInstanceId = 0;
     std::uint64_t lastEventSequence = 0;
     std::size_t numThreadsExited = 0;
     bool closing = false;

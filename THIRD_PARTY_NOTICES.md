@@ -26,6 +26,12 @@
 
 上述完整许可文本同样随CoreSdk安装；产品资源仅有具名PEM/清单，不安装OpenSSL命令行、便携Perl、NASM、binutils、测试证书/密钥或整个准备前缀。工具只用于显式准备，分别保留官方便携包内许可，不是SDK运行依赖。普通配置/构建不联网下载。
 
+## WMS能力XML依赖
+
+Expat 2.9.0来自[维护者固定发布](https://github.com/libexpat/libexpat/releases/tag/R_2_9_0)，源包长度与发布者SHA-256在获取前固定于产品锁。采用C99静态库、动态MSVC CRT及UTF-8源码解释，开启命名空间与可控实体接口，关闭工具、示例、测试、文档构建及可选模糊测试；不修改上游源码。实际包内[MIT完整许可](dependencies/LICENSES/Expat-COPYING.txt)随CoreSdk安装，SDK导出静态链接闭包，不安装Expat工具或测试资料。
+
+XML语法/编码/命名空间由Expat处理，自有适配层负责WMS版本/继承/来源、项目预算和停止策略。采用解析器级分配回调，不替宿主设置库级allocator；外部DTD标识不授权读取外部资源，自定义实体/内部子集被拒绝。该配置及所执行Windows接入不等于完整XML/WMS规范认证或任意宿主版本兼容。
+
 ## 测试专用依赖
 
 | 名称 | 固定来源与校验 | 许可及边界 |

@@ -1,0 +1,535 @@
+{
+  "schemaVersion": 1,
+  "sourceKind": "owner-provided-capabilities-snapshots",
+  "collectedAt": "unknown",
+  "networkRequired": false,
+  "samples": [
+    {
+      "id": "wms-01",
+      "file": "sample-01.xml",
+      "capabilitiesUrl": "http://sample-01.example.invalid/demo/geoserver/wms?service=wms&request=getCapabilities",
+      "urlAnonymized": true,
+      "encoding": "UTF-8",
+      "numBytes": 218224,
+      "sha256": "f1c215bb7a35d76963f64a9dca3832afe614521e4b42b24cbe74bf43996dc28b",
+      "redactions": [
+        "removed-contact-information",
+        "removed-nonsemantic-comments",
+        "replaced-numeric-service-authority"
+      ],
+      "version": "1.3.0",
+      "numLayers": 33,
+      "numNamedLayers": 32
+    },
+    {
+      "id": "wms-02",
+      "file": "sample-02.xml",
+      "capabilitiesUrl": "http://www.ign.es/wms-inspire/pnoa-ma?request=GetCapabilities&service=WMS&VERSION=1.3.0",
+      "urlAnonymized": false,
+      "encoding": "UTF-8",
+      "numBytes": 27543,
+      "sha256": "cc5232bfd69c03716e5153bd301b1c9b43cd4a6365bca54a0421941f2ce11034",
+      "redactions": [
+        "removed-contact-information"
+      ],
+      "version": "1.3.0",
+      "numLayers": 4,
+      "numNamedLayers": 3
+    },
+    {
+      "id": "wms-03",
+      "file": "sample-03.xml",
+      "capabilitiesUrl": "https://data.geopf.fr/wms-r/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities",
+      "urlAnonymized": false,
+      "encoding": "utf-8",
+      "numBytes": 949804,
+      "sha256": "5219b41424c8b554e0727e9ac2a2958d45f7b6349b35414b7d431b7307922bc8",
+      "redactions": [
+        "removed-contact-information"
+      ],
+      "version": "1.3.0",
+      "numLayers": 457,
+      "numNamedLayers": 456
+    },
+    {
+      "id": "wms-04",
+      "file": "sample-04.xml",
+      "capabilitiesUrl": "https://demo.cubewerx.com/cubewerx/cubeserv/simple?version=1.3.0&service=WMS&REQUEST=GetCapabilities",
+      "urlAnonymized": false,
+      "encoding": "UTF-8",
+      "numBytes": 24138,
+      "sha256": "062615eec06f5b378e976c09c982df7cacf65bdf48db47479701d742091afbf4",
+      "redactions": [
+        "removed-nonsemantic-comments"
+      ],
+      "version": "1.3.0",
+      "numLayers": 16,
+      "numNamedLayers": 14
+    },
+    {
+      "id": "wms-05",
+      "file": "sample-05.xml",
+      "capabilitiesUrl": "https://idecan1.grafcan.es/ServicioWMS/OrtoExpress?request=GetCapabilities&service=WMS",
+      "urlAnonymized": false,
+      "encoding": "UTF-8",
+      "numBytes": 8872,
+      "sha256": "1075af28bcaf0bd5cb76ed2ff782fa937be404e2c50b3650310207a25d30216f",
+      "redactions": [
+        "removed-contact-information",
+        "removed-nonsemantic-comments"
+      ],
+      "version": "1.3.0",
+      "numLayers": 5,
+      "numNamedLayers": 5
+    },
+    {
+      "id": "wms-06",
+      "file": "sample-06.xml",
+      "capabilitiesUrl": "https://idecan1.grafcan.es/ServicioWMS/Historico/Ortofotos/OrtoExpress_2023?request=GetCapabilities&service=WMS",
+      "urlAnonymized": false,
+      "encoding": "UTF-8",
+      "numBytes": 8117,
+      "sha256": "7b083b4cbc6496e1f0a446d2a8771e760c59320428604bfadb2be26062e4489b",
+      "redactions": [
+        "removed-contact-information",
+        "removed-nonsemantic-comments"
+      ],
+      "version": "1.3.0",
+      "numLayers": 4,
+      "numNamedLayers": 4
+    },
+    {
+      "id": "wms-07",
+      "file": "sample-07.xml",
+      "capabilitiesUrl": "https://kaart.maaamet.ee/wms/alus?service=WMS&version=1.3.0&request=GetCapabilities",
+      "urlAnonymized": false,
+      "encoding": "UTF-8",
+      "numBytes": 82792,
+      "sha256": "697e67a5b38b8d551eed773b430aef2ea57f50bf7e9bfbe29963c2579eaa241c",
+      "redactions": [
+        "removed-contact-information",
+        "removed-nonsemantic-comments"
+      ],
+      "version": "1.3.0",
+      "numLayers": 80,
+      "numNamedLayers": 76
+    },
+    {
+      "id": "wms-08",
+      "file": "sample-08.xml",
+      "capabilitiesUrl": "https://ovc.catastro.meh.es/Cartografia/WMS/ServidorWMS.aspx?SERVICE=WMS&REQUEST=GETCAPABILITIES",
+      "urlAnonymized": false,
+      "encoding": "ISO-8859-1",
+      "numBytes": 28372,
+      "sha256": "2d5101da9764979f7180758792f09465d2a6ee1c0bf4689087504c0b37c7177b",
+      "redactions": [
+        "removed-contact-information"
+      ],
+      "version": "1.1.1",
+      "numLayers": 14,
+      "numNamedLayers": 13
+    },
+    {
+      "id": "wms-09",
+      "file": "sample-09.xml",
+      "capabilitiesUrl": "https://www.ign.es/wms-inspire/mapa-raster?request=GetCapabilities&service=WMS",
+      "urlAnonymized": false,
+      "encoding": "UTF-8",
+      "numBytes": 21929,
+      "sha256": "67654bd475f892b6ea79e12f1c1110efb922a571501a0c52f556a6716625090c",
+      "redactions": [
+        "removed-contact-information"
+      ],
+      "version": "1.3.0",
+      "numLayers": 3,
+      "numNamedLayers": 2
+    },
+    {
+      "id": "wms-10",
+      "file": "sample-10.xml",
+      "capabilitiesUrl": "https://guangdong.tianditu.gov.cn/server/DOM_2019/wms?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetCapabilities",
+      "urlAnonymized": false,
+      "encoding": "UTF-8",
+      "numBytes": 2971,
+      "sha256": "58e4c9aa1f20a9fde098df7ce72b27d0b7e7aaf5707b0fa303a71d3b112c7ed9",
+      "redactions": [
+        "removed-contact-information"
+      ],
+      "version": "1.1.1",
+      "numLayers": 2,
+      "numNamedLayers": 1
+    },
+    {
+      "id": "wms-11",
+      "file": "sample-11.xml",
+      "capabilitiesUrl": "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities",
+      "urlAnonymized": false,
+      "encoding": "UTF-8",
+      "numBytes": 2580530,
+      "sha256": "f268398d7221f3e1f8810ccdd83326c3d46da776f8243ac89ee0177057016f71",
+      "redactions": [
+        "removed-contact-information"
+      ],
+      "version": "1.3.0",
+      "numLayers": 1608,
+      "numNamedLayers": 1608
+    },
+    {
+      "id": "wms-12",
+      "file": "sample-12.xml",
+      "capabilitiesUrl": "https://wms.geo.admin.ch?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities",
+      "urlAnonymized": false,
+      "encoding": "UTF-8",
+      "numBytes": 2730952,
+      "sha256": "5deebffb0083329f9103bed73b090bff7e69becafc9c7e025f5e606b89468164",
+      "redactions": [
+        "removed-contact-information",
+        "removed-nonsemantic-comments",
+        "redacted-embedded-contact-addresses"
+      ],
+      "version": "1.3.0",
+      "numLayers": 1096,
+      "numNamedLayers": 1095
+    },
+    {
+      "id": "wms-13",
+      "file": "sample-13.xml",
+      "capabilitiesUrl": "https://wms.inspire.geoportail.lu/geoserver/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities",
+      "urlAnonymized": false,
+      "encoding": "UTF-8",
+      "numBytes": 3285042,
+      "sha256": "b4964b428f48f041197acae630272026d8d6411e70cd36a7b0315f4301847847",
+      "redactions": [
+        "removed-contact-information",
+        "removed-nonsemantic-comments"
+      ],
+      "version": "1.3.0",
+      "numLayers": 845,
+      "numNamedLayers": 844
+    },
+    {
+      "id": "wms-14",
+      "file": "sample-14.xml",
+      "capabilitiesUrl": "https://wms.geonorge.no/skwms1/wms.topo?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities",
+      "urlAnonymized": false,
+      "encoding": "UTF-8",
+      "numBytes": 304523,
+      "sha256": "eacce9144d355d84e9e48d5b57591a0713c1064aa7b97414efabc86ab76d2c9a",
+      "redactions": [
+        "removed-contact-information",
+        "removed-nonsemantic-comments"
+      ],
+      "version": "1.3.0",
+      "numLayers": 227,
+      "numNamedLayers": 227
+    },
+    {
+      "id": "wms-15",
+      "file": "sample-15.xml",
+      "capabilitiesUrl": "https://wms.ign.gob.ar/geoserver/ows?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities",
+      "urlAnonymized": false,
+      "encoding": "UTF-8",
+      "numBytes": 323339,
+      "sha256": "643e3f9fa82e605e5f112b60e586671cda180302854707fb8234e0bb0472fd06",
+      "redactions": [
+        "removed-contact-information",
+        "removed-nonsemantic-comments"
+      ],
+      "version": "1.3.0",
+      "numLayers": 193,
+      "numNamedLayers": 192
+    },
+    {
+      "id": "wms-16",
+      "file": "sample-16.xml",
+      "capabilitiesUrl": "https://terrabrasilis.dpi.inpe.br/geoserver/ows?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities",
+      "urlAnonymized": false,
+      "encoding": "UTF-8",
+      "numBytes": 249831,
+      "sha256": "5bde5eb8c5384f2556d2bc901b6ae847eb65ad94927e85d3d69afcb63673740b",
+      "redactions": [
+        "removed-contact-information",
+        "removed-nonsemantic-comments"
+      ],
+      "version": "1.3.0",
+      "numLayers": 103,
+      "numNamedLayers": 102
+    },
+    {
+      "id": "wms-17",
+      "file": "sample-17.xml",
+      "capabilitiesUrl": "https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetCapabilities&service=WMS",
+      "urlAnonymized": false,
+      "encoding": "UTF-8",
+      "numBytes": 136930,
+      "sha256": "8f43de473affb0d38c3859d22e8a7adc4c66708eebd4a8ea4d71709ae1530913",
+      "redactions": [
+        "removed-contact-information",
+        "removed-nonsemantic-comments"
+      ],
+      "version": "1.3.0",
+      "numLayers": 81,
+      "numNamedLayers": 80
+    },
+    {
+      "id": "wms-18",
+      "file": "sample-18.xml",
+      "capabilitiesUrl": "https://maps.geogratis.gc.ca/wms/toporama_en?SERVICE=WMS&REQUEST=GetCapabilities",
+      "urlAnonymized": false,
+      "encoding": "ISO-8859-1",
+      "numBytes": 11797,
+      "sha256": "7c478d7dacc18439f972dca8d53b9134228f5ea7e238be67ab9aa5d9d41d3b17",
+      "redactions": [
+        "removed-contact-information"
+      ],
+      "version": "1.1.1",
+      "numLayers": 18,
+      "numNamedLayers": 17
+    },
+    {
+      "id": "wms-19",
+      "file": "sample-19.xml",
+      "capabilitiesUrl": "https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities",
+      "urlAnonymized": false,
+      "encoding": "UTF-8",
+      "numBytes": 42554,
+      "sha256": "877b9a8ef70705717b364cd6a48bb70a2ffe4ab3152913ba9f58ac1491bc0493",
+      "redactions": [
+        "removed-contact-information",
+        "redacted-embedded-contact-addresses"
+      ],
+      "version": "1.3.0",
+      "numLayers": 20,
+      "numNamedLayers": 19
+    },
+    {
+      "id": "wms-20",
+      "file": "sample-20.xml",
+      "capabilitiesUrl": "https://service.pdok.nl/lv/bag/wms/v2_0?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities",
+      "urlAnonymized": false,
+      "encoding": "UTF-8",
+      "numBytes": 23458,
+      "sha256": "78527ab7c32b7add82cf57796342516584cdb08f22a7c8b400dcd80095ab6efc",
+      "redactions": [
+        "removed-contact-information"
+      ],
+      "version": "1.3.0",
+      "numLayers": 6,
+      "numNamedLayers": 5
+    },
+    {
+      "id": "wms-21",
+      "file": "sample-21.xml",
+      "capabilitiesUrl": "https://basemap.nationalmap.gov/arcgis/services/USGSImageryOnly/MapServer/WMSServer?SERVICE=WMS&REQUEST=GetCapabilities",
+      "urlAnonymized": false,
+      "encoding": "UTF-8",
+      "numBytes": 5622,
+      "sha256": "bbc8dbf4c2850fdd3c99ad6b44bbfab81b2bcdd7cf63983b22f45fd19bfcbd17",
+      "redactions": [
+        "removed-contact-information",
+        "removed-nonsemantic-comments"
+      ],
+      "version": "1.3.0",
+      "numLayers": 2,
+      "numNamedLayers": 1
+    },
+    {
+      "id": "wms-22",
+      "file": "sample-22.xml",
+      "capabilitiesUrl": "https://basemap.nationalmap.gov/arcgis/services/USGSTopo/MapServer/WMSServer?SERVICE=WMS&REQUEST=GetCapabilities",
+      "urlAnonymized": false,
+      "encoding": "UTF-8",
+      "numBytes": 5570,
+      "sha256": "8005230de654f843e948e922e1ff16fcdd0dfaf9177db6dc981dd84d8ff4d9e5",
+      "redactions": [
+        "removed-contact-information",
+        "removed-nonsemantic-comments"
+      ],
+      "version": "1.3.0",
+      "numLayers": 2,
+      "numNamedLayers": 1
+    },
+    {
+      "id": "wms-23",
+      "file": "sample-23.xml",
+      "capabilitiesUrl": "https://ows.emodnet-bathymetry.eu/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities",
+      "urlAnonymized": false,
+      "encoding": "UTF-8",
+      "numBytes": 51690,
+      "sha256": "075b590ca6854e963ff2d12ffe5f75541890fa284c79e3141ccf347552041586",
+      "redactions": [
+        "removed-contact-information",
+        "removed-nonsemantic-comments"
+      ],
+      "version": "1.3.0",
+      "numLayers": 17,
+      "numNamedLayers": 16
+    },
+    {
+      "id": "wms-24",
+      "file": "sample-24.xml",
+      "capabilitiesUrl": "https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetCapabilities",
+      "urlAnonymized": false,
+      "encoding": "UTF-8",
+      "numBytes": 113815,
+      "sha256": "2a77d9dcd043d33d546774bca9bc0afbe77969d2506d2872434dca60dd170172",
+      "redactions": [
+        "removed-contact-information",
+        "removed-nonsemantic-comments"
+      ],
+      "version": "1.1.1",
+      "numLayers": 145,
+      "numNamedLayers": 145
+    },
+    {
+      "id": "wms-25",
+      "file": "sample-25.xml",
+      "capabilitiesUrl": "https://ows.mundialis.de/services/service?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities",
+      "urlAnonymized": false,
+      "encoding": "utf-8",
+      "numBytes": 14782,
+      "sha256": "a0d26a3bcb0de5e1beca5bcbf2f71ab3eb8a612ed05634cb9fb25abd10b58512",
+      "redactions": [
+        "removed-contact-information"
+      ],
+      "version": "1.3.0",
+      "numLayers": 12,
+      "numNamedLayers": 11
+    },
+    {
+      "id": "wms-26",
+      "file": "sample-26.xml",
+      "capabilitiesUrl": "https://ows.terrestris.de/osm/service?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities",
+      "urlAnonymized": false,
+      "encoding": "utf-8",
+      "numBytes": 14793,
+      "sha256": "96cecf0dbaf4c9e8d1d93c8dbbffbe8d0230d8b71cf84d18dae77fb2f6f86711",
+      "redactions": [
+        "removed-contact-information"
+      ],
+      "version": "1.3.0",
+      "numLayers": 12,
+      "numNamedLayers": 11
+    },
+    {
+      "id": "wms-27",
+      "file": "sample-27.xml",
+      "capabilitiesUrl": "https://sampleserver6.arcgisonline.com/arcgis/services/911CallsHotspot/MapServer/WMSServer?request=GetCapabilities&service=WMS",
+      "urlAnonymized": false,
+      "encoding": "UTF-8",
+      "numBytes": 6144,
+      "sha256": "156318e910c00e2c5207c4999c3aa8b45d930889a3b567e8965b9050c582b86c",
+      "redactions": [
+        "removed-contact-information"
+      ],
+      "version": "1.3.0",
+      "numLayers": 3,
+      "numNamedLayers": 1
+    },
+    {
+      "id": "wms-28",
+      "file": "sample-28.xml",
+      "capabilitiesUrl": "https://iserver.supermap.io/iserver/services/map-china400/wms111?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetCapabilities",
+      "urlAnonymized": false,
+      "encoding": "UTF-8",
+      "numBytes": 6133,
+      "sha256": "c0c6f1f5f3f963d66d05777f3feeb255d95be272aebf5713b4db8d164ab4deb4",
+      "redactions": [
+        "removed-contact-information"
+      ],
+      "version": "1.1.1",
+      "numLayers": 7,
+      "numNamedLayers": 6
+    },
+    {
+      "id": "wms-29",
+      "file": "sample-29.xml",
+      "capabilitiesUrl": "https://iserver.supermap.io/iserver/services/map-china400/wms130?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities",
+      "urlAnonymized": false,
+      "encoding": "UTF-8",
+      "numBytes": 8159,
+      "sha256": "a380124a075220ce9a7caf873462259fe2090262c81dce7d4b61166e9610a730",
+      "redactions": [
+        "removed-contact-information"
+      ],
+      "version": "1.3.0",
+      "numLayers": 7,
+      "numNamedLayers": 6
+    },
+    {
+      "id": "wms-30",
+      "file": "sample-30.xml",
+      "capabilitiesUrl": "https://iserver.supermap.io/iserver/services/map-world/wms111?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetCapabilities",
+      "urlAnonymized": false,
+      "encoding": "UTF-8",
+      "numBytes": 7475,
+      "sha256": "0e79a12f35ed18dea3a6868dc426d243adc9ca0567609cb9cced89ddb1b39b71",
+      "redactions": [
+        "removed-contact-information"
+      ],
+      "version": "1.1.1",
+      "numLayers": 11,
+      "numNamedLayers": 10
+    },
+    {
+      "id": "wms-31",
+      "file": "sample-31.xml",
+      "capabilitiesUrl": "https://guangdong.tianditu.gov.cn/server/DOM_2018/wms?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetCapabilities",
+      "urlAnonymized": false,
+      "encoding": "UTF-8",
+      "numBytes": 2977,
+      "sha256": "3804cd5f5117e3266c94101cde6e68cc76d186c6740c4d1c50086fb4eb10c8c5",
+      "redactions": [
+        "removed-contact-information"
+      ],
+      "version": "1.1.1",
+      "numLayers": 2,
+      "numNamedLayers": 1
+    },
+    {
+      "id": "wms-32",
+      "file": "sample-32.xml",
+      "capabilitiesUrl": "https://guangdong.tianditu.gov.cn/server/DOM_2020/wms?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetCapabilities",
+      "urlAnonymized": false,
+      "encoding": "UTF-8",
+      "numBytes": 2971,
+      "sha256": "f72840222df5363961dcf0278f0b2b37ed3565c751634191a3e7be5c0402978b",
+      "redactions": [
+        "removed-contact-information"
+      ],
+      "version": "1.1.1",
+      "numLayers": 2,
+      "numNamedLayers": 1
+    },
+    {
+      "id": "wms-33",
+      "file": "sample-33.xml",
+      "capabilitiesUrl": "https://guangdong.tianditu.gov.cn/server/DOM_2021/wms?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetCapabilities",
+      "urlAnonymized": false,
+      "encoding": "UTF-8",
+      "numBytes": 2971,
+      "sha256": "87e054c26bd6ac63c45775963215e3b7d6ad7a0b36483dffa5b540ffc183421c",
+      "redactions": [
+        "removed-contact-information"
+      ],
+      "version": "1.1.1",
+      "numLayers": 2,
+      "numNamedLayers": 1
+    },
+    {
+      "id": "wms-34",
+      "file": "sample-34.xml",
+      "capabilitiesUrl": "https://guangdong.tianditu.gov.cn/server/DOM_2022/wms?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetCapabilities",
+      "urlAnonymized": false,
+      "encoding": "UTF-8",
+      "numBytes": 2971,
+      "sha256": "583181cc6ae7dbb3fe73b9964098e886d85786510f5eb8ec5e632e3d399dc52a",
+      "redactions": [
+        "removed-contact-information"
+      ],
+      "version": "1.1.1",
+      "numLayers": 2,
+      "numNamedLayers": 1
+    }
+  ]
+}

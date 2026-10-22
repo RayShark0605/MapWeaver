@@ -16,7 +16,7 @@ static_assert(_MSVC_LANG == 201402L, "The consumer must actually compile as C++1
 static_assert(__cplusplus == 201402L, "The consumer must actually compile as C++14.");
 #endif
 
-int RunConsumer(const std::string& resourceDirectory)
+int RunConsumer(const std::string& resourceDirectory, const std::string& wmsUrl = std::string())
 {
     const auto success = mapweaver::Result<int>::Success(7);
     const auto failure = mapweaver::Result<int>::Failure(mapweaver::Status::Error(mapweaver::StatusCode::InvalidArgument, mapweaver::OperationStage::Validation, "invalid input"));
@@ -61,6 +61,52 @@ int RunConsumer(const std::string& resourceDirectory)
     {
         return 10;
     }
+    std::shared_ptr<const mapweaver::LayerSource> retainedLayer;
+    if (!wmsUrl.empty())
+    {
+        mapweaver::WmsConnectionSpec connection;
+        connection.url = wmsUrl;
+        const auto accepted = (*session.GetValue())->DiscoverWms(connection);
+        if (!accepted.IsSuccess())
+        {
+            return 13;
+        }
+        const auto discovery = *accepted.GetValue();
+        const auto discoveryDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        while (!discovery->GetOutcome().IsSuccess())
+        {
+            if (std::chrono::steady_clock::now() >= discoveryDeadline)
+            {
+                return 14;
+            }
+            std::this_thread::yield();
+        }
+        const auto source = discovery->GetOutcome().GetValue()->GetWmsSource();
+        if (!source.IsSuccess() || (*source.GetValue())->GetVersion() != mapweaver::WmsVersion::V130 || (*source.GetValue())->GetFormats().size() != 2)
+        {
+            return 15;
+        }
+        if ((*source.GetValue())->GetDiagnostics().size() != 4 || (*source.GetValue())->GetLayers()[1].GetCrsIdentifiers().size() != 4 || (*source.GetValue())->GetLayers()[1].title != "parent")
+        {
+            return 18;
+        }
+        mapweaver::WmsLayerSelection selection;
+        selection.source = *source.GetValue();
+        selection.layerId = 2;
+        selection.format = "image/png";
+        selection.crsIdentifier = "EPSG:4326";
+        const auto layer = runtime->CreateLayerSource(selection);
+        if (!layer.IsSuccess() || (*session.GetValue())->GetState().generation != 0)
+        {
+            return 16;
+        }
+        retainedLayer = *layer.GetValue();
+        selection.layerId = 3;
+        if (runtime->CreateLayerSource(selection).GetStatus().GetCode() != mapweaver::StatusCode::InvalidCapabilities)
+        {
+            return 19;
+        }
+    }
     const auto close = runtime->Close();
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
     while (!close->GetState().IsQuiescent())
@@ -79,32 +125,50 @@ int RunConsumer(const std::string& resourceDirectory)
     {
         return 11;
     }
+    if (retainedLayer && (retainedLayer->GetSelection().source->GetLayers()[1].name != "parent" || retainedLayer->GetCrs()->GetKind() != mapweaver::CrsKind::Geographic))
+    {
+        return 17;
+    }
+    if (retainedLayer && (retainedLayer->GetSelection().source->GetDiagnostics().size() != 4 || retainedLayer->GetSelection().source->GetLayers()[1].GetCrsIdentifiers().size() != 4))
+    {
+        return 20;
+    }
     return 0;
 }
 
 #ifdef _WIN32
+bool ReadArgument(const wchar_t* argument, std::string& value)
+{
+    const auto numBytes = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, argument, -1, nullptr, 0, nullptr, nullptr);
+    if (numBytes <= 0)
+    {
+        return false;
+    }
+    value.assign(static_cast<std::size_t>(numBytes), '\0');
+    if (WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, argument, -1, &value[0], numBytes, nullptr, nullptr) != numBytes)
+    {
+        return false;
+    }
+    value.pop_back();
+    return true;
+}
 int wmain(const int numArguments, wchar_t* arguments[])
 {
-    if (numArguments != 2)
+    if (numArguments != 2 && numArguments != 3)
     {
         return 7;
     }
-    const auto numBytes = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, arguments[1], -1, nullptr, 0, nullptr, nullptr);
-    if (numBytes <= 0)
+    std::string resourceDirectory;
+    std::string url;
+    if (!ReadArgument(arguments[1], resourceDirectory) || (numArguments == 3 && !ReadArgument(arguments[2], url)))
     {
         return 12;
     }
-    std::string resourceDirectory(static_cast<std::size_t>(numBytes), '\0');
-    if (WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, arguments[1], -1, &resourceDirectory[0], numBytes, nullptr, nullptr) != numBytes)
-    {
-        return 12;
-    }
-    resourceDirectory.pop_back();
-    return RunConsumer(resourceDirectory);
+    return RunConsumer(resourceDirectory, url);
 }
 #else
 int main(const int numArguments, char* arguments[])
 {
-    return numArguments == 2 ? RunConsumer(arguments[1]) : 7;
+    return numArguments == 2 ? RunConsumer(arguments[1]) : numArguments == 3 ? RunConsumer(arguments[1], arguments[2]) : 7;
 }
 #endif

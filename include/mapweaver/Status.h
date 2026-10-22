@@ -35,7 +35,10 @@ enum class StatusCode
     TransportError, ///< 有界HTTP传输失败，不包含原始URL/正文或私密路径。
     TlsValidationFailed, ///< 严格TLS连接或链/主机名验证失败，不自动降级或重试。
     HttpError, ///< HTTP非成功结果；不以协议正文假装网络成功。
-    RedirectRejected ///< 重定向不满足逐跳规则、循环或超过五跳。
+    RedirectRejected, ///< 重定向不满足逐跳规则、循环或超过五跳。
+    InvalidCapabilities, ///< XML或WMS能力结构损坏、矛盾或歧义，不形成成功快照。
+    ServiceException, ///< 服务返回协议异常；公开诊断不包含原始异常文本。
+    UnexpectedResponse ///< 收到HTML或非预期正文，不把登录页面当能力。
 };
 
 /** @brief 状态发生的操作阶段；None表示没有错误阶段。 */

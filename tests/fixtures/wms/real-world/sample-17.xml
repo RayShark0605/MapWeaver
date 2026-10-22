@@ -1,0 +1,2082 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<WMS_Capabilities version="1.3.0"
+  xmlns="http://www.opengis.net/wms"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:esri_wms="http://www.esri.com/wms"
+  xsi:schemaLocation="http://www.opengis.net/wms http://schemas.opengis.net/wms/1.3.0/capabilities_1_3_0.xsd http://www.esri.com/wms https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?version=1.3.0%26service=WMS%26request=GetSchemaExtension">
+  <Service>
+    <Name><![CDATA[WMS]]></Name>
+    <Title>WMS</Title>
+    <Abstract>WMS</Abstract>
+    <KeywordList><Keyword><![CDATA[]]></Keyword></KeywordList>
+    <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?"/>
+    
+    <Fees><![CDATA[]]></Fees>
+    <AccessConstraints><![CDATA[]]></AccessConstraints>
+    <MaxWidth>4096</MaxWidth>
+    <MaxHeight>4096</MaxHeight>
+  </Service>
+  <Capability>
+    <Request>
+      <GetCapabilities>
+        <Format>application/vnd.ogc.wms_xml</Format>
+        <Format>text/xml</Format>
+        <DCPType>
+          <HTTP><Get><OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?"/></Get></HTTP>
+        </DCPType>
+      </GetCapabilities>
+      <GetMap>
+        <Format>image/bmp</Format>
+        <Format>image/jpeg</Format>
+        <Format>image/tiff</Format>
+        <Format>image/png</Format>
+        <Format>image/png8</Format>
+        <Format>image/png24</Format>
+        <Format>image/png32</Format>
+        <Format>image/gif</Format>
+        <Format>image/svg+xml</Format>
+        <DCPType>
+          <HTTP><Get><OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?"/></Get></HTTP>
+        </DCPType>
+      </GetMap>
+      <GetFeatureInfo>
+        <Format>application/vnd.esri.wms_raw_xml</Format>
+        <Format>application/vnd.esri.wms_featureinfo_xml</Format>
+        <Format>application/vnd.ogc.wms_xml</Format>
+        <Format>application/geo+json</Format>
+        <Format>text/xml</Format>
+        <Format>text/html</Format>
+        <Format>text/plain</Format>
+        <DCPType>
+          <HTTP><Get><OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?"/></Get></HTTP>
+        </DCPType>
+      </GetFeatureInfo>
+      <esri_wms:GetStyles>
+        <Format>application/vnd.ogc.sld+xml</Format>
+        <DCPType>
+          <HTTP><Get><OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?"/></Get></HTTP>
+        </DCPType>
+      </esri_wms:GetStyles>
+    </Request>
+    <Exception>
+      <Format>application/vnd.ogc.se_xml</Format>
+      <Format>application/vnd.ogc.se_inimage</Format>
+      <Format>application/vnd.ogc.se_blank</Format>
+      <Format>text/xml</Format>
+      <Format>XML</Format>
+    </Exception>
+    <Layer>
+      <Title><![CDATA[Census Current (2026) WMS]]></Title>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-179.231086</westBoundLongitude><eastBoundLongitude>179.859681</eastBoundLongitude><southBoundLatitude>-14.601813</southBoundLatitude><northBoundLatitude>71.439786</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-179.231086" miny="-14.601813" maxx="179.859681" maxy="71.439786"/>
+<BoundingBox CRS="EPSG:4326" minx="-14.601813" miny="-179.231086" maxx="71.439786" maxy="179.859681"/>
+<BoundingBox CRS="EPSG:3857" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+<BoundingBox CRS="EPSG:102100" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+      <Layer queryable="1">
+        <Name>0</Name>
+        <Title><![CDATA[Micropolitan Statistical Areas Labels]]></Title>
+        <Abstract><![CDATA[Micropolitan Statistical Areas labels; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-178.443593</westBoundLongitude><eastBoundLongitude>-65.422706</eastBoundLongitude><southBoundLatitude>17.831509</southBoundLatitude><northBoundLatitude>65.453523</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-178.443593" miny="17.831509" maxx="-65.422706" maxy="65.453523"/>
+<BoundingBox CRS="EPSG:4326" minx="17.831509" miny="-178.443593" maxx="65.453523" maxy="-65.422706"/>
+<BoundingBox CRS="EPSG:3857" minx="-19864249.908100" miny="2017836.357400" maxx="-7282822.318200" maxy="9728858.242800"/>
+<BoundingBox CRS="EPSG:102100" minx="-19864249.908100" miny="2017836.357400" maxx="-7282822.318200" maxy="9728858.242800"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Micropolitan Statistical Areas Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=0" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>146466.718750</MinScaleDenominator>
+        <MaxScaleDenominator>2362351.190476</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>1</Name>
+        <Title><![CDATA[Micropolitan Statistical Areas]]></Title>
+        <Abstract><![CDATA[Micropolitan Statistical Areas; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-178.443593</westBoundLongitude><eastBoundLongitude>-65.422706</eastBoundLongitude><southBoundLatitude>17.831509</southBoundLatitude><northBoundLatitude>65.453523</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-178.443593" miny="17.831509" maxx="-65.422706" maxy="65.453523"/>
+<BoundingBox CRS="EPSG:4326" minx="17.831509" miny="-178.443593" maxx="65.453523" maxy="-65.422706"/>
+<BoundingBox CRS="EPSG:3857" minx="-19864249.908100" miny="2017836.357400" maxx="-7282822.318200" maxy="9728858.242800"/>
+<BoundingBox CRS="EPSG:102100" minx="-19864249.908100" miny="2017836.357400" maxx="-7282822.318200" maxy="9728858.242800"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Micropolitan Statistical Areas]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=1" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>94.494048</MinScaleDenominator>
+        <MaxScaleDenominator>20788690.476190</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>2</Name>
+        <Title><![CDATA[Metropolitan Statistical Areas Labels]]></Title>
+        <Abstract><![CDATA[Metropolitan Statistical Areas labels; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-178.443593</westBoundLongitude><eastBoundLongitude>-65.422706</eastBoundLongitude><southBoundLatitude>17.831509</southBoundLatitude><northBoundLatitude>65.453523</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-178.443593" miny="17.831509" maxx="-65.422706" maxy="65.453523"/>
+<BoundingBox CRS="EPSG:4326" minx="17.831509" miny="-178.443593" maxx="65.453523" maxy="-65.422706"/>
+<BoundingBox CRS="EPSG:3857" minx="-19864249.908100" miny="2017836.357400" maxx="-7282822.318200" maxy="9728858.242800"/>
+<BoundingBox CRS="EPSG:102100" minx="-19864249.908100" miny="2017836.357400" maxx="-7282822.318200" maxy="9728858.242800"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Metropolitan Statistical Areas Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=2" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>146466.718750</MinScaleDenominator>
+        <MaxScaleDenominator>2362351.190476</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>3</Name>
+        <Title><![CDATA[Metropolitan Statistical Areas]]></Title>
+        <Abstract><![CDATA[Metropolitan Statistical Areas; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-178.443593</westBoundLongitude><eastBoundLongitude>-65.422706</eastBoundLongitude><southBoundLatitude>17.831509</southBoundLatitude><northBoundLatitude>65.453523</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-178.443593" miny="17.831509" maxx="-65.422706" maxy="65.453523"/>
+<BoundingBox CRS="EPSG:4326" minx="17.831509" miny="-178.443593" maxx="65.453523" maxy="-65.422706"/>
+<BoundingBox CRS="EPSG:3857" minx="-19864249.908100" miny="2017836.357400" maxx="-7282822.318200" maxy="9728858.242800"/>
+<BoundingBox CRS="EPSG:102100" minx="-19864249.908100" miny="2017836.357400" maxx="-7282822.318200" maxy="9728858.242800"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Metropolitan Statistical Areas]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=3" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>94.494048</MinScaleDenominator>
+        <MaxScaleDenominator>20788690.476190</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>4</Name>
+        <Title><![CDATA[Metropolitan Divisions Labels]]></Title>
+        <Abstract><![CDATA[Metropolitan Divisions labels; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-123.173825</westBoundLongitude><eastBoundLongitude>-70.322522</eastBoundLongitude><southBoundLatitude>25.137420</southBoundLatitude><northBoundLatitude>48.298990</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-123.173825" miny="25.137420" maxx="-70.322522" maxy="48.298990"/>
+<BoundingBox CRS="EPSG:4326" minx="25.137420" miny="-123.173825" maxx="48.298990" maxy="-70.322522"/>
+<BoundingBox CRS="EPSG:3857" minx="-13711647.478100" miny="2892633.037000" maxx="-7828267.340300" maxy="6156741.043900"/>
+<BoundingBox CRS="EPSG:102100" minx="-13711647.478100" miny="2892633.037000" maxx="-7828267.340300" maxy="6156741.043900"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Metropolitan Divisions Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=4" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>146466.718750</MinScaleDenominator>
+        <MaxScaleDenominator>2362351.190476</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>5</Name>
+        <Title><![CDATA[Metropolitan Divisions]]></Title>
+        <Abstract><![CDATA[Metropolitan Divisions; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-123.173825</westBoundLongitude><eastBoundLongitude>-70.322522</eastBoundLongitude><southBoundLatitude>25.137420</southBoundLatitude><northBoundLatitude>48.298990</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-123.173825" miny="25.137420" maxx="-70.322522" maxy="48.298990"/>
+<BoundingBox CRS="EPSG:4326" minx="25.137420" miny="-123.173825" maxx="48.298990" maxy="-70.322522"/>
+<BoundingBox CRS="EPSG:3857" minx="-13711647.478100" miny="2892633.037000" maxx="-7828267.340300" maxy="6156741.043900"/>
+<BoundingBox CRS="EPSG:102100" minx="-13711647.478100" miny="2892633.037000" maxx="-7828267.340300" maxy="6156741.043900"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Metropolitan Divisions]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=5" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>94.494048</MinScaleDenominator>
+        <MaxScaleDenominator>5669642.857143</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>6</Name>
+        <Title><![CDATA[Combined Statistical Areas Labels]]></Title>
+        <Abstract><![CDATA[Combined Statistical Areas labels; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-124.703541</westBoundLongitude><eastBoundLongitude>-65.422706</eastBoundLongitude><southBoundLatitude>17.831509</southBoundLatitude><northBoundLatitude>49.000737</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-124.703541" miny="17.831509" maxx="-65.422706" maxy="49.000737"/>
+<BoundingBox CRS="EPSG:4326" minx="17.831509" miny="-124.703541" maxx="49.000737" maxy="-65.422706"/>
+<BoundingBox CRS="EPSG:3857" minx="-13881934.684200" miny="2017836.357400" maxx="-7282822.318200" maxy="6274986.448400"/>
+<BoundingBox CRS="EPSG:102100" minx="-13881934.684200" miny="2017836.357400" maxx="-7282822.318200" maxy="6274986.448400"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Combined Statistical Areas Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=6" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>146466.718750</MinScaleDenominator>
+        <MaxScaleDenominator>5669642.857143</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>7</Name>
+        <Title><![CDATA[Combined Statistical Areas]]></Title>
+        <Abstract><![CDATA[Combined Statistical Areas; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-124.703541</westBoundLongitude><eastBoundLongitude>-65.422706</eastBoundLongitude><southBoundLatitude>17.831509</southBoundLatitude><northBoundLatitude>49.000737</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-124.703541" miny="17.831509" maxx="-65.422706" maxy="49.000737"/>
+<BoundingBox CRS="EPSG:4326" minx="17.831509" miny="-124.703541" maxx="49.000737" maxy="-65.422706"/>
+<BoundingBox CRS="EPSG:3857" minx="-13881934.684200" miny="2017836.357400" maxx="-7282822.318200" maxy="6274986.448400"/>
+<BoundingBox CRS="EPSG:102100" minx="-13881934.684200" miny="2017836.357400" maxx="-7282822.318200" maxy="6274986.448400"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Combined Statistical Areas]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=7" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>94.494048</MinScaleDenominator>
+        <MaxScaleDenominator>20788690.476190</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>8</Name>
+        <Title><![CDATA[Urban Areas Labels]]></Title>
+        <Abstract><![CDATA[Urban Areas labels; 2020 Census - January 1, 2020 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-170.789310</westBoundLongitude><eastBoundLongitude>145.791574</eastBoundLongitude><southBoundLatitude>-14.365419</southBoundLatitude><northBoundLatitude>64.928893</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-170.789310" miny="-14.365419" maxx="145.791574" maxy="64.928893"/>
+<BoundingBox CRS="EPSG:4326" minx="-14.365419" miny="-170.789310" maxx="64.928893" maxy="145.791574"/>
+<BoundingBox CRS="EPSG:3857" minx="-19012179.022100" miny="-1616173.766900" maxx="16229443.779600" maxy="9589666.491800"/>
+<BoundingBox CRS="EPSG:102100" minx="-19012179.022100" miny="-1616173.766900" maxx="16229443.779600" maxy="9589666.491800"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Urban Areas Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=8" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>614211.309524</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>9</Name>
+        <Title><![CDATA[Urban Areas]]></Title>
+        <Abstract><![CDATA[Urban Areas; 2020 Census - January 1, 2020 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-170.789310</westBoundLongitude><eastBoundLongitude>145.791574</eastBoundLongitude><southBoundLatitude>-14.365419</southBoundLatitude><northBoundLatitude>64.928893</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-170.789310" miny="-14.365419" maxx="145.791574" maxy="64.928893"/>
+<BoundingBox CRS="EPSG:4326" minx="-14.365419" miny="-170.789310" maxx="64.928893" maxy="145.791574"/>
+<BoundingBox CRS="EPSG:3857" minx="-19012179.022100" miny="-1616173.766900" maxx="16229443.779600" maxy="9589666.491800"/>
+<BoundingBox CRS="EPSG:102100" minx="-19012179.022100" miny="-1616173.766900" maxx="16229443.779600" maxy="9589666.491800"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Urban Areas]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=9" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>5669642.857143</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>10</Name>
+        <Title><![CDATA[Counties Labels]]></Title>
+        <Abstract><![CDATA[Counties  (or statistically equivalent entities Labels; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-179.231086</westBoundLongitude><eastBoundLongitude>179.859681</eastBoundLongitude><southBoundLatitude>-14.601813</southBoundLatitude><northBoundLatitude>71.439786</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-179.231086" miny="-14.601813" maxx="179.859681" maxy="71.439786"/>
+<BoundingBox CRS="EPSG:4326" minx="-14.601813" miny="-179.231086" maxx="71.439786" maxy="179.859681"/>
+<BoundingBox CRS="EPSG:3857" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+<BoundingBox CRS="EPSG:102100" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Counties Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=10" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>2362351.190476</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>11</Name>
+        <Title><![CDATA[Counties]]></Title>
+        <Abstract><![CDATA[Counties (or statistically equivalent entities); January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-179.231086</westBoundLongitude><eastBoundLongitude>179.859681</eastBoundLongitude><southBoundLatitude>-14.601813</southBoundLatitude><northBoundLatitude>71.439786</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-179.231086" miny="-14.601813" maxx="179.859681" maxy="71.439786"/>
+<BoundingBox CRS="EPSG:4326" minx="-14.601813" miny="-179.231086" maxx="71.439786" maxy="179.859681"/>
+<BoundingBox CRS="EPSG:3857" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+<BoundingBox CRS="EPSG:102100" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Counties]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=11" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>94.494048</MinScaleDenominator>
+        <MaxScaleDenominator>11339285.714286</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>12</Name>
+        <Title><![CDATA[States Labels]]></Title>
+        <Abstract><![CDATA[States  (or statistically equivalent entities) Labels; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-179.231086</westBoundLongitude><eastBoundLongitude>179.859681</eastBoundLongitude><southBoundLatitude>-14.601813</southBoundLatitude><northBoundLatitude>71.439786</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-179.231086" miny="-14.601813" maxx="179.859681" maxy="71.439786"/>
+<BoundingBox CRS="EPSG:4326" minx="-14.601813" miny="-179.231086" maxx="71.439786" maxy="179.859681"/>
+<BoundingBox CRS="EPSG:3857" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+<BoundingBox CRS="EPSG:102100" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[States Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=12" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>20788690.476190</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>13</Name>
+        <Title><![CDATA[States]]></Title>
+        <Abstract><![CDATA[States (or statistically equivalent entities); January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-179.231086</westBoundLongitude><eastBoundLongitude>179.859681</eastBoundLongitude><southBoundLatitude>-14.601813</southBoundLatitude><northBoundLatitude>71.439786</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-179.231086" miny="-14.601813" maxx="179.859681" maxy="71.439786"/>
+<BoundingBox CRS="EPSG:4326" minx="-14.601813" miny="-179.231086" maxx="71.439786" maxy="179.859681"/>
+<BoundingBox CRS="EPSG:3857" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+<BoundingBox CRS="EPSG:102100" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[States]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=13" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>94.494048</MinScaleDenominator>
+        <MaxScaleDenominator>559081145.864044</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>14</Name>
+        <Title><![CDATA[Census Regions Labels]]></Title>
+        <Abstract><![CDATA[Census Regions labels; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-179.231086</westBoundLongitude><eastBoundLongitude>179.859681</eastBoundLongitude><southBoundLatitude>-14.601813</southBoundLatitude><northBoundLatitude>71.439786</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-179.231086" miny="-14.601813" maxx="179.859681" maxy="71.439786"/>
+<BoundingBox CRS="EPSG:4326" minx="-14.601813" miny="-179.231086" maxx="71.439786" maxy="179.859681"/>
+<BoundingBox CRS="EPSG:3857" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+<BoundingBox CRS="EPSG:102100" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Census Regions Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=14" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>20788691.421131</MinScaleDenominator>
+        <MaxScaleDenominator>75595238.095238</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>15</Name>
+        <Title><![CDATA[Census Regions]]></Title>
+        <Abstract><![CDATA[Census Regions; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-179.231086</westBoundLongitude><eastBoundLongitude>179.859681</eastBoundLongitude><southBoundLatitude>-14.601813</southBoundLatitude><northBoundLatitude>71.439786</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-179.231086" miny="-14.601813" maxx="179.859681" maxy="71.439786"/>
+<BoundingBox CRS="EPSG:4326" minx="-14.601813" miny="-179.231086" maxx="71.439786" maxy="179.859681"/>
+<BoundingBox CRS="EPSG:3857" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+<BoundingBox CRS="EPSG:102100" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Census Regions]]></Title>
+          <LegendURL width="72" height="90">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=15" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>94.494048</MinScaleDenominator>
+        <MaxScaleDenominator>75595238.095238</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>16</Name>
+        <Title><![CDATA[Census Divisions Labels]]></Title>
+        <Abstract><![CDATA[Census Divisions labels; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-179.231086</westBoundLongitude><eastBoundLongitude>179.859681</eastBoundLongitude><southBoundLatitude>-14.601813</southBoundLatitude><northBoundLatitude>71.439786</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-179.231086" miny="-14.601813" maxx="179.859681" maxy="71.439786"/>
+<BoundingBox CRS="EPSG:4326" minx="-14.601813" miny="-179.231086" maxx="71.439786" maxy="179.859681"/>
+<BoundingBox CRS="EPSG:3857" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+<BoundingBox CRS="EPSG:102100" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Census Divisions Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=16" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>11339286.659226</MinScaleDenominator>
+        <MaxScaleDenominator>37797619.047619</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>17</Name>
+        <Title><![CDATA[Census Divisions]]></Title>
+        <Abstract><![CDATA[Census Divisions; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-179.231086</westBoundLongitude><eastBoundLongitude>179.859681</eastBoundLongitude><southBoundLatitude>-14.601813</southBoundLatitude><northBoundLatitude>71.439786</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-179.231086" miny="-14.601813" maxx="179.859681" maxy="71.439786"/>
+<BoundingBox CRS="EPSG:4326" minx="-14.601813" miny="-179.231086" maxx="71.439786" maxy="179.859681"/>
+<BoundingBox CRS="EPSG:3857" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+<BoundingBox CRS="EPSG:102100" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Census Divisions]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=17" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>94.494048</MinScaleDenominator>
+        <MaxScaleDenominator>37797619.047619</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>18</Name>
+        <Title><![CDATA[2026 State Legislative Districts - Lower Labels]]></Title>
+        <Abstract><![CDATA[2026 State Legislative Districts - Lower; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-179.231086</westBoundLongitude><eastBoundLongitude>179.859681</eastBoundLongitude><southBoundLatitude>17.831509</southBoundLatitude><northBoundLatitude>71.439786</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-179.231086" miny="17.831509" maxx="179.859681" maxy="71.439786"/>
+<BoundingBox CRS="EPSG:4326" minx="17.831509" miny="-179.231086" maxx="71.439786" maxy="179.859681"/>
+<BoundingBox CRS="EPSG:3857" minx="-19951913.227800" miny="2017836.357400" maxx="20021888.103200" maxy="11554348.350000"/>
+<BoundingBox CRS="EPSG:102100" minx="-19951913.227800" miny="2017836.357400" maxx="20021888.103200" maxy="11554348.350000"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[2026 State Legislative Districts - Lower Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=18" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>307105.654762</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>19</Name>
+        <Title><![CDATA[2026 State Legislative Districts - Lower]]></Title>
+        <Abstract><![CDATA[2026 State Legislative Districts - Lower;  January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-179.231086</westBoundLongitude><eastBoundLongitude>179.859681</eastBoundLongitude><southBoundLatitude>17.831509</southBoundLatitude><northBoundLatitude>71.439786</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-179.231086" miny="17.831509" maxx="179.859681" maxy="71.439786"/>
+<BoundingBox CRS="EPSG:4326" minx="17.831509" miny="-179.231086" maxx="71.439786" maxy="179.859681"/>
+<BoundingBox CRS="EPSG:3857" minx="-19951913.227800" miny="2017836.357400" maxx="20021888.103200" maxy="11554348.350000"/>
+<BoundingBox CRS="EPSG:102100" minx="-19951913.227800" miny="2017836.357400" maxx="20021888.103200" maxy="11554348.350000"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[2026 State Legislative Districts - Lower]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=19" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>2362351.190476</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>20</Name>
+        <Title><![CDATA[2026 State Legislative Districts - Upper Labels]]></Title>
+        <Abstract><![CDATA[2026 State Legislative Districts - Upper; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-179.231086</westBoundLongitude><eastBoundLongitude>179.859681</eastBoundLongitude><southBoundLatitude>17.831509</southBoundLatitude><northBoundLatitude>71.439786</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-179.231086" miny="17.831509" maxx="179.859681" maxy="71.439786"/>
+<BoundingBox CRS="EPSG:4326" minx="17.831509" miny="-179.231086" maxx="71.439786" maxy="179.859681"/>
+<BoundingBox CRS="EPSG:3857" minx="-19951913.227800" miny="2017836.357400" maxx="20021888.103200" maxy="11554348.350000"/>
+<BoundingBox CRS="EPSG:102100" minx="-19951913.227800" miny="2017836.357400" maxx="20021888.103200" maxy="11554348.350000"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[2026 State Legislative Districts - Upper Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=20" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>307105.654762</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>21</Name>
+        <Title><![CDATA[2026 State Legislative Districts - Upper]]></Title>
+        <Abstract><![CDATA[2026 State Legislative Districts - Upper;  January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-179.231086</westBoundLongitude><eastBoundLongitude>179.859681</eastBoundLongitude><southBoundLatitude>17.831509</southBoundLatitude><northBoundLatitude>71.439786</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-179.231086" miny="17.831509" maxx="179.859681" maxy="71.439786"/>
+<BoundingBox CRS="EPSG:4326" minx="17.831509" miny="-179.231086" maxx="71.439786" maxy="179.859681"/>
+<BoundingBox CRS="EPSG:3857" minx="-19951913.227800" miny="2017836.357400" maxx="20021888.103200" maxy="11554348.350000"/>
+<BoundingBox CRS="EPSG:102100" minx="-19951913.227800" miny="2017836.357400" maxx="20021888.103200" maxy="11554348.350000"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[2026 State Legislative Districts - Upper]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=21" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>2362351.190476</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>22</Name>
+        <Title><![CDATA[120th Congressional Districts Labels]]></Title>
+        <Abstract><![CDATA[120th Congressional Districts; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-179.231086</westBoundLongitude><eastBoundLongitude>179.859681</eastBoundLongitude><southBoundLatitude>-14.601813</southBoundLatitude><northBoundLatitude>71.439786</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-179.231086" miny="-14.601813" maxx="179.859681" maxy="71.439786"/>
+<BoundingBox CRS="EPSG:4326" minx="-14.601813" miny="-179.231086" maxx="71.439786" maxy="179.859681"/>
+<BoundingBox CRS="EPSG:3857" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+<BoundingBox CRS="EPSG:102100" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[120th Congressional Districts Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=22" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>2362351.190476</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>23</Name>
+        <Title><![CDATA[120th Congressional Districts]]></Title>
+        <Abstract><![CDATA[120th Congressional Districts; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-179.231086</westBoundLongitude><eastBoundLongitude>179.859681</eastBoundLongitude><southBoundLatitude>-14.601813</southBoundLatitude><northBoundLatitude>71.439786</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-179.231086" miny="-14.601813" maxx="179.859681" maxy="71.439786"/>
+<BoundingBox CRS="EPSG:4326" minx="-14.601813" miny="-179.231086" maxx="71.439786" maxy="179.859681"/>
+<BoundingBox CRS="EPSG:3857" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+<BoundingBox CRS="EPSG:102100" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[120th Congressional Districts]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=23" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>11339285.714286</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>24</Name>
+        <Title><![CDATA[American Indian Joint-Use Areas Labels]]></Title>
+        <Abstract><![CDATA[American Indian Joint-Use Areas (AIJUA) labels; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-174.235988</westBoundLongitude><eastBoundLongitude>-67.035518</eastBoundLongitude><southBoundLatitude>18.910690</southBoundLatitude><northBoundLatitude>71.340186</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-174.235988" miny="18.910690" maxx="-67.035518" maxy="71.340186"/>
+<BoundingBox CRS="EPSG:4326" minx="18.910690" miny="-174.235988" maxx="71.340186" maxy="-67.035518"/>
+<BoundingBox CRS="EPSG:3857" minx="-19395861.462000" miny="2144423.926300" maxx="-7462359.728800" maxy="11519605.070900"/>
+<BoundingBox CRS="EPSG:102100" minx="-19395861.462000" miny="2144423.926300" maxx="-7462359.728800" maxy="11519605.070900"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[American Indian Joint-Use Areas Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=24" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>614211.309524</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>25</Name>
+        <Title><![CDATA[American Indian Joint-Use Areas]]></Title>
+        <Abstract><![CDATA[American Indian Joint-Use Areas (AIJUA); January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-174.235988</westBoundLongitude><eastBoundLongitude>-67.035518</eastBoundLongitude><southBoundLatitude>18.910690</southBoundLatitude><northBoundLatitude>71.340186</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-174.235988" miny="18.910690" maxx="-67.035518" maxy="71.340186"/>
+<BoundingBox CRS="EPSG:4326" minx="18.910690" miny="-174.235988" maxx="71.340186" maxy="-67.035518"/>
+<BoundingBox CRS="EPSG:3857" minx="-19395861.462000" miny="2144423.926300" maxx="-7462359.728800" maxy="11519605.070900"/>
+<BoundingBox CRS="EPSG:102100" minx="-19395861.462000" miny="2144423.926300" maxx="-7462359.728800" maxy="11519605.070900"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[American Indian Joint-Use Areas]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=25" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>94.494048</MinScaleDenominator>
+        <MaxScaleDenominator>5669642.857143</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>26</Name>
+        <Title><![CDATA[Tribal Designated Statistical Areas Labels]]></Title>
+        <Abstract><![CDATA[Tribal Designated Statistical Areas (TDSA) labels; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-174.235988</westBoundLongitude><eastBoundLongitude>-67.035518</eastBoundLongitude><southBoundLatitude>18.910690</southBoundLatitude><northBoundLatitude>71.340186</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-174.235988" miny="18.910690" maxx="-67.035518" maxy="71.340186"/>
+<BoundingBox CRS="EPSG:4326" minx="18.910690" miny="-174.235988" maxx="71.340186" maxy="-67.035518"/>
+<BoundingBox CRS="EPSG:3857" minx="-19395861.462000" miny="2144423.926300" maxx="-7462359.728800" maxy="11519605.070900"/>
+<BoundingBox CRS="EPSG:102100" minx="-19395861.462000" miny="2144423.926300" maxx="-7462359.728800" maxy="11519605.070900"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Tribal Designated Statistical Areas Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=26" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>614211.309524</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>27</Name>
+        <Title><![CDATA[Tribal Designated Statistical Areas]]></Title>
+        <Abstract><![CDATA[Tribal Designated Statistical Areas (TDSA); January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-174.235988</westBoundLongitude><eastBoundLongitude>-67.035518</eastBoundLongitude><southBoundLatitude>18.910690</southBoundLatitude><northBoundLatitude>71.340186</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-174.235988" miny="18.910690" maxx="-67.035518" maxy="71.340186"/>
+<BoundingBox CRS="EPSG:4326" minx="18.910690" miny="-174.235988" maxx="71.340186" maxy="-67.035518"/>
+<BoundingBox CRS="EPSG:3857" minx="-19395861.462000" miny="2144423.926300" maxx="-7462359.728800" maxy="11519605.070900"/>
+<BoundingBox CRS="EPSG:102100" minx="-19395861.462000" miny="2144423.926300" maxx="-7462359.728800" maxy="11519605.070900"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Tribal Designated Statistical Areas]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=27" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>94.494048</MinScaleDenominator>
+        <MaxScaleDenominator>5669642.857143</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>28</Name>
+        <Title><![CDATA[State Designated Tribal Statistical Areas Labels]]></Title>
+        <Abstract><![CDATA[State Designated Tribal Statistical Areas (SDTSA) labels; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-174.235988</westBoundLongitude><eastBoundLongitude>-67.035518</eastBoundLongitude><southBoundLatitude>18.910690</southBoundLatitude><northBoundLatitude>71.340186</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-174.235988" miny="18.910690" maxx="-67.035518" maxy="71.340186"/>
+<BoundingBox CRS="EPSG:4326" minx="18.910690" miny="-174.235988" maxx="71.340186" maxy="-67.035518"/>
+<BoundingBox CRS="EPSG:3857" minx="-19395861.462000" miny="2144423.926300" maxx="-7462359.728800" maxy="11519605.070900"/>
+<BoundingBox CRS="EPSG:102100" minx="-19395861.462000" miny="2144423.926300" maxx="-7462359.728800" maxy="11519605.070900"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[State Designated Tribal Statistical Areas Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=28" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>1322916.666667</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>29</Name>
+        <Title><![CDATA[State Designated Tribal Statistical Areas]]></Title>
+        <Abstract><![CDATA[State Designated Tribal Statistical Areas (SDTSA); January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-174.235988</westBoundLongitude><eastBoundLongitude>-67.035518</eastBoundLongitude><southBoundLatitude>18.910690</southBoundLatitude><northBoundLatitude>71.340186</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-174.235988" miny="18.910690" maxx="-67.035518" maxy="71.340186"/>
+<BoundingBox CRS="EPSG:4326" minx="18.910690" miny="-174.235988" maxx="71.340186" maxy="-67.035518"/>
+<BoundingBox CRS="EPSG:3857" minx="-19395861.462000" miny="2144423.926300" maxx="-7462359.728800" maxy="11519605.070900"/>
+<BoundingBox CRS="EPSG:102100" minx="-19395861.462000" miny="2144423.926300" maxx="-7462359.728800" maxy="11519605.070900"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[State Designated Tribal Statistical Areas]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=29" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>94.494048</MinScaleDenominator>
+        <MaxScaleDenominator>11339285.714286</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>30</Name>
+        <Title><![CDATA[Oklahoma Tribal Statistical Areas Labels]]></Title>
+        <Abstract><![CDATA[Oklahoma Tribal Statistical Areas (OTSA) labels; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-174.235988</westBoundLongitude><eastBoundLongitude>-67.035518</eastBoundLongitude><southBoundLatitude>18.910690</southBoundLatitude><northBoundLatitude>71.340186</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-174.235988" miny="18.910690" maxx="-67.035518" maxy="71.340186"/>
+<BoundingBox CRS="EPSG:4326" minx="18.910690" miny="-174.235988" maxx="71.340186" maxy="-67.035518"/>
+<BoundingBox CRS="EPSG:3857" minx="-19395861.462000" miny="2144423.926300" maxx="-7462359.728800" maxy="11519605.070900"/>
+<BoundingBox CRS="EPSG:102100" minx="-19395861.462000" miny="2144423.926300" maxx="-7462359.728800" maxy="11519605.070900"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Oklahoma Tribal Statistical Areas Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=30" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>2362351.190476</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>31</Name>
+        <Title><![CDATA[Oklahoma Tribal Statistical Areas]]></Title>
+        <Abstract><![CDATA[Oklahoma Tribal Statistical Areas (OTSA); January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-174.235988</westBoundLongitude><eastBoundLongitude>-67.035518</eastBoundLongitude><southBoundLatitude>18.910690</southBoundLatitude><northBoundLatitude>71.340186</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-174.235988" miny="18.910690" maxx="-67.035518" maxy="71.340186"/>
+<BoundingBox CRS="EPSG:4326" minx="18.910690" miny="-174.235988" maxx="71.340186" maxy="-67.035518"/>
+<BoundingBox CRS="EPSG:3857" minx="-19395861.462000" miny="2144423.926300" maxx="-7462359.728800" maxy="11519605.070900"/>
+<BoundingBox CRS="EPSG:102100" minx="-19395861.462000" miny="2144423.926300" maxx="-7462359.728800" maxy="11519605.070900"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Oklahoma Tribal Statistical Areas]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=31" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>94.494048</MinScaleDenominator>
+        <MaxScaleDenominator>20788690.476190</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>32</Name>
+        <Title><![CDATA[Alaska Native Village Statistical Areas Labels]]></Title>
+        <Abstract><![CDATA[Alaska Native Village Statistical Areas (ANVSA) labels; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-174.235988</westBoundLongitude><eastBoundLongitude>-67.035518</eastBoundLongitude><southBoundLatitude>18.910690</southBoundLatitude><northBoundLatitude>71.340186</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-174.235988" miny="18.910690" maxx="-67.035518" maxy="71.340186"/>
+<BoundingBox CRS="EPSG:4326" minx="18.910690" miny="-174.235988" maxx="71.340186" maxy="-67.035518"/>
+<BoundingBox CRS="EPSG:3857" minx="-19395861.462000" miny="2144423.926300" maxx="-7462359.728800" maxy="11519605.070900"/>
+<BoundingBox CRS="EPSG:102100" minx="-19395861.462000" miny="2144423.926300" maxx="-7462359.728800" maxy="11519605.070900"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Alaska Native Village Statistical Areas Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=32" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>2362351.190476</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>33</Name>
+        <Title><![CDATA[Alaska Native Village Statistical Areas]]></Title>
+        <Abstract><![CDATA[Alaska Native Village Statistical Areas (ANVSA); January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-174.235988</westBoundLongitude><eastBoundLongitude>-67.035518</eastBoundLongitude><southBoundLatitude>18.910690</southBoundLatitude><northBoundLatitude>71.340186</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-174.235988" miny="18.910690" maxx="-67.035518" maxy="71.340186"/>
+<BoundingBox CRS="EPSG:4326" minx="18.910690" miny="-174.235988" maxx="71.340186" maxy="-67.035518"/>
+<BoundingBox CRS="EPSG:3857" minx="-19395861.462000" miny="2144423.926300" maxx="-7462359.728800" maxy="11519605.070900"/>
+<BoundingBox CRS="EPSG:102100" minx="-19395861.462000" miny="2144423.926300" maxx="-7462359.728800" maxy="11519605.070900"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Alaska Native Village Statistical Areas]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=33" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>94.494048</MinScaleDenominator>
+        <MaxScaleDenominator>20788690.476190</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>34</Name>
+        <Title><![CDATA[Hawaiian Home Lands Labels]]></Title>
+        <Abstract><![CDATA[Hawaiian Home Lands (HHL) labels; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-174.235988</westBoundLongitude><eastBoundLongitude>-67.035518</eastBoundLongitude><southBoundLatitude>18.910690</southBoundLatitude><northBoundLatitude>71.340186</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-174.235988" miny="18.910690" maxx="-67.035518" maxy="71.340186"/>
+<BoundingBox CRS="EPSG:4326" minx="18.910690" miny="-174.235988" maxx="71.340186" maxy="-67.035518"/>
+<BoundingBox CRS="EPSG:3857" minx="-19395861.462000" miny="2144423.926300" maxx="-7462359.728800" maxy="11519605.070900"/>
+<BoundingBox CRS="EPSG:102100" minx="-19395861.462000" miny="2144423.926300" maxx="-7462359.728800" maxy="11519605.070900"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Hawaiian Home Lands Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=34" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>307105.654762</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>35</Name>
+        <Title><![CDATA[Hawaiian Home Lands]]></Title>
+        <Abstract><![CDATA[Hawaiian Home Lands (HHL); January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-174.235988</westBoundLongitude><eastBoundLongitude>-67.035518</eastBoundLongitude><southBoundLatitude>18.910690</southBoundLatitude><northBoundLatitude>71.340186</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-174.235988" miny="18.910690" maxx="-67.035518" maxy="71.340186"/>
+<BoundingBox CRS="EPSG:4326" minx="18.910690" miny="-174.235988" maxx="71.340186" maxy="-67.035518"/>
+<BoundingBox CRS="EPSG:3857" minx="-19395861.462000" miny="2144423.926300" maxx="-7462359.728800" maxy="11519605.070900"/>
+<BoundingBox CRS="EPSG:102100" minx="-19395861.462000" miny="2144423.926300" maxx="-7462359.728800" maxy="11519605.070900"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Hawaiian Home Lands]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=35" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>94.494048</MinScaleDenominator>
+        <MaxScaleDenominator>2362351.190476</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>36</Name>
+        <Title><![CDATA[State American Indian Reservations Labels]]></Title>
+        <Abstract><![CDATA[State American Indian Reservations; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-174.235988</westBoundLongitude><eastBoundLongitude>-67.035518</eastBoundLongitude><southBoundLatitude>18.910690</southBoundLatitude><northBoundLatitude>71.340186</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-174.235988" miny="18.910690" maxx="-67.035518" maxy="71.340186"/>
+<BoundingBox CRS="EPSG:4326" minx="18.910690" miny="-174.235988" maxx="71.340186" maxy="-67.035518"/>
+<BoundingBox CRS="EPSG:3857" minx="-19395861.462000" miny="2144423.926300" maxx="-7462359.728800" maxy="11519605.070900"/>
+<BoundingBox CRS="EPSG:102100" minx="-19395861.462000" miny="2144423.926300" maxx="-7462359.728800" maxy="11519605.070900"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[State American Indian Reservations Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=36" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>1322916.666667</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>37</Name>
+        <Title><![CDATA[State American Indian Reservations]]></Title>
+        <Abstract><![CDATA[State American Indian Reservations; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-174.235988</westBoundLongitude><eastBoundLongitude>-67.035518</eastBoundLongitude><southBoundLatitude>18.910690</southBoundLatitude><northBoundLatitude>71.340186</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-174.235988" miny="18.910690" maxx="-67.035518" maxy="71.340186"/>
+<BoundingBox CRS="EPSG:4326" minx="18.910690" miny="-174.235988" maxx="71.340186" maxy="-67.035518"/>
+<BoundingBox CRS="EPSG:3857" minx="-19395861.462000" miny="2144423.926300" maxx="-7462359.728800" maxy="11519605.070900"/>
+<BoundingBox CRS="EPSG:102100" minx="-19395861.462000" miny="2144423.926300" maxx="-7462359.728800" maxy="11519605.070900"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[State American Indian Reservations]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=37" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>2362351.190476</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>38</Name>
+        <Title><![CDATA[Off-Reservation Trust Lands Labels]]></Title>
+        <Abstract><![CDATA[Off-Reservation Trust Lands (ORTL); January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-159.755290</westBoundLongitude><eastBoundLongitude>-67.647829</eastBoundLongitude><southBoundLatitude>18.910690</southBoundLatitude><northBoundLatitude>49.002249</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-159.755290" miny="18.910690" maxx="-67.647829" maxy="49.002249"/>
+<BoundingBox CRS="EPSG:4326" minx="18.910690" miny="-159.755290" maxx="49.002249" maxy="-67.647829"/>
+<BoundingBox CRS="EPSG:3857" minx="-17783877.534300" miny="2144423.926300" maxx="-7530521.877600" maxy="6275243.010900"/>
+<BoundingBox CRS="EPSG:102100" minx="-17783877.534300" miny="2144423.926300" maxx="-7530521.877600" maxy="6275243.010900"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Off-Reservation Trust Lands Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=38" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>2362351.190476</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>39</Name>
+        <Title><![CDATA[Off-Reservation Trust Lands]]></Title>
+        <Abstract><![CDATA[Off-Reservation Trust Lands (ORTL); January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-159.755290</westBoundLongitude><eastBoundLongitude>-67.647829</eastBoundLongitude><southBoundLatitude>18.910690</southBoundLatitude><northBoundLatitude>49.002249</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-159.755290" miny="18.910690" maxx="-67.647829" maxy="49.002249"/>
+<BoundingBox CRS="EPSG:4326" minx="18.910690" miny="-159.755290" maxx="49.002249" maxy="-67.647829"/>
+<BoundingBox CRS="EPSG:3857" minx="-17783877.534300" miny="2144423.926300" maxx="-7530521.877600" maxy="6275243.010900"/>
+<BoundingBox CRS="EPSG:102100" minx="-17783877.534300" miny="2144423.926300" maxx="-7530521.877600" maxy="6275243.010900"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Off-Reservation Trust Lands]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=39" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>20788690.476190</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>40</Name>
+        <Title><![CDATA[Federal American Indian Reservations Labels]]></Title>
+        <Abstract><![CDATA[Federal American Indian Reservations; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-174.235988</westBoundLongitude><eastBoundLongitude>-67.035518</eastBoundLongitude><southBoundLatitude>25.757449</southBoundLatitude><northBoundLatitude>71.340186</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-174.235988" miny="25.757449" maxx="-67.035518" maxy="71.340186"/>
+<BoundingBox CRS="EPSG:4326" minx="25.757449" miny="-174.235988" maxx="71.340186" maxy="-67.035518"/>
+<BoundingBox CRS="EPSG:3857" minx="-19395861.462000" miny="2969070.844700" maxx="-7462359.728800" maxy="11519605.070900"/>
+<BoundingBox CRS="EPSG:102100" minx="-19395861.462000" miny="2969070.844700" maxx="-7462359.728800" maxy="11519605.070900"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Federal American Indian Reservations Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=40" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>2362351.190476</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>41</Name>
+        <Title><![CDATA[Federal American Indian Reservations]]></Title>
+        <Abstract><![CDATA[Federal American Indian Reservations; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-174.235988</westBoundLongitude><eastBoundLongitude>-67.035518</eastBoundLongitude><southBoundLatitude>25.757449</southBoundLatitude><northBoundLatitude>71.340186</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-174.235988" miny="25.757449" maxx="-67.035518" maxy="71.340186"/>
+<BoundingBox CRS="EPSG:4326" minx="25.757449" miny="-174.235988" maxx="71.340186" maxy="-67.035518"/>
+<BoundingBox CRS="EPSG:3857" minx="-19395861.462000" miny="2969070.844700" maxx="-7462359.728800" maxy="11519605.070900"/>
+<BoundingBox CRS="EPSG:102100" minx="-19395861.462000" miny="2969070.844700" maxx="-7462359.728800" maxy="11519605.070900"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Federal American Indian Reservations]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=41" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>20788690.476190</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>42</Name>
+        <Title><![CDATA[Tribal Subdivisions Labels]]></Title>
+        <Abstract><![CDATA[Tribal Subdivisions labels; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-124.093168</westBoundLongitude><eastBoundLongitude>-83.158031</eastBoundLongitude><southBoundLatitude>31.507858</southBoundLatitude><northBoundLatitude>48.635910</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-124.093168" miny="31.507858" maxx="-83.158031" maxy="48.635910"/>
+<BoundingBox CRS="EPSG:4326" minx="31.507858" miny="-124.093168" maxx="48.635910" maxy="-83.158031"/>
+<BoundingBox CRS="EPSG:3857" minx="-13813988.272700" miny="3698881.302800" maxx="-9257109.666300" maxy="6213307.235500"/>
+<BoundingBox CRS="EPSG:102100" minx="-13813988.272700" miny="3698881.302800" maxx="-9257109.666300" maxy="6213307.235500"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Tribal Subdivisions Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=42" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>307105.654762</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>43</Name>
+        <Title><![CDATA[Tribal Subdivisions]]></Title>
+        <Abstract><![CDATA[Tribal Subdivisions; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-124.093168</westBoundLongitude><eastBoundLongitude>-83.158031</eastBoundLongitude><southBoundLatitude>31.507858</southBoundLatitude><northBoundLatitude>48.635910</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-124.093168" miny="31.507858" maxx="-83.158031" maxy="48.635910"/>
+<BoundingBox CRS="EPSG:4326" minx="31.507858" miny="-124.093168" maxx="48.635910" maxy="-83.158031"/>
+<BoundingBox CRS="EPSG:3857" minx="-13813988.272700" miny="3698881.302800" maxx="-9257109.666300" maxy="6213307.235500"/>
+<BoundingBox CRS="EPSG:102100" minx="-13813988.272700" miny="3698881.302800" maxx="-9257109.666300" maxy="6213307.235500"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Tribal Subdivisions]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=43" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>94.494048</MinScaleDenominator>
+        <MaxScaleDenominator>2362351.190476</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>44</Name>
+        <Title><![CDATA[Alaska Native Regional Corporations Labels]]></Title>
+        <Abstract><![CDATA[Alaska Native Regional Corporations (ANRC) labels; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-179.231086</westBoundLongitude><eastBoundLongitude>179.859681</eastBoundLongitude><southBoundLatitude>51.175092</southBoundLatitude><northBoundLatitude>71.439786</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-179.231086" miny="51.175092" maxx="179.859681" maxy="71.439786"/>
+<BoundingBox CRS="EPSG:4326" minx="51.175092" miny="-179.231086" maxx="71.439786" maxy="179.859681"/>
+<BoundingBox CRS="EPSG:3857" minx="-19951913.227800" miny="6652324.106200" maxx="20021888.103200" maxy="11554348.350000"/>
+<BoundingBox CRS="EPSG:102100" minx="-19951913.227800" miny="6652324.106200" maxx="20021888.103200" maxy="11554348.350000"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Alaska Native Regional Corporations Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=44" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>11339285.714286</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>45</Name>
+        <Title><![CDATA[Alaska Native Regional Corporations]]></Title>
+        <Abstract><![CDATA[Alaska Native Regional Corporations (ANRC); January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-179.231086</westBoundLongitude><eastBoundLongitude>179.859681</eastBoundLongitude><southBoundLatitude>51.175092</southBoundLatitude><northBoundLatitude>71.439786</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-179.231086" miny="51.175092" maxx="179.859681" maxy="71.439786"/>
+<BoundingBox CRS="EPSG:4326" minx="51.175092" miny="-179.231086" maxx="71.439786" maxy="179.859681"/>
+<BoundingBox CRS="EPSG:3857" minx="-19951913.227800" miny="6652324.106200" maxx="20021888.103200" maxy="11554348.350000"/>
+<BoundingBox CRS="EPSG:102100" minx="-19951913.227800" miny="6652324.106200" maxx="20021888.103200" maxy="11554348.350000"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Alaska Native Regional Corporations]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=45" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>94.494048</MinScaleDenominator>
+        <MaxScaleDenominator>20788690.476190</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>46</Name>
+        <Title><![CDATA[Census Designated Places Labels]]></Title>
+        <Abstract><![CDATA[Census Designated Places; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-176.696692</westBoundLongitude><eastBoundLongitude>174.156022</eastBoundLongitude><southBoundLatitude>-14.419950</southBoundLatitude><northBoundLatitude>71.340186</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-176.696692" miny="-14.419950" maxx="174.156022" maxy="71.340186"/>
+<BoundingBox CRS="EPSG:4326" minx="-14.419950" miny="-176.696692" maxx="71.340186" maxy="174.156022"/>
+<BoundingBox CRS="EPSG:3857" minx="-19669785.778300" miny="-1622440.822400" maxx="19386959.687600" maxy="11519605.070900"/>
+<BoundingBox CRS="EPSG:102100" minx="-19669785.778300" miny="-1622440.822400" maxx="19386959.687600" maxy="11519605.070900"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Census Designated Places Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=46" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>307105.654762</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>47</Name>
+        <Title><![CDATA[Census Designated Places]]></Title>
+        <Abstract><![CDATA[Census Designated Places; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-176.696692</westBoundLongitude><eastBoundLongitude>174.156022</eastBoundLongitude><southBoundLatitude>-14.419950</southBoundLatitude><northBoundLatitude>71.340186</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-176.696692" miny="-14.419950" maxx="174.156022" maxy="71.340186"/>
+<BoundingBox CRS="EPSG:4326" minx="-14.419950" miny="-176.696692" maxx="71.340186" maxy="174.156022"/>
+<BoundingBox CRS="EPSG:3857" minx="-19669785.778300" miny="-1622440.822400" maxx="19386959.687600" maxy="11519605.070900"/>
+<BoundingBox CRS="EPSG:102100" minx="-19669785.778300" miny="-1622440.822400" maxx="19386959.687600" maxy="11519605.070900"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Census Designated Places]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=47" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>94.494048</MinScaleDenominator>
+        <MaxScaleDenominator>1322916.666667</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>48</Name>
+        <Title><![CDATA[Incorporated Places Labels]]></Title>
+        <Abstract><![CDATA[Incorporated Places; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-176.696692</westBoundLongitude><eastBoundLongitude>174.156022</eastBoundLongitude><southBoundLatitude>-14.419950</southBoundLatitude><northBoundLatitude>71.340186</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-176.696692" miny="-14.419950" maxx="174.156022" maxy="71.340186"/>
+<BoundingBox CRS="EPSG:4326" minx="-14.419950" miny="-176.696692" maxx="71.340186" maxy="174.156022"/>
+<BoundingBox CRS="EPSG:3857" minx="-19669785.778300" miny="-1622440.822400" maxx="19386959.687600" maxy="11519605.070900"/>
+<BoundingBox CRS="EPSG:102100" minx="-19669785.778300" miny="-1622440.822400" maxx="19386959.687600" maxy="11519605.070900"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Incorporated Places Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=48" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>307105.654762</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>49</Name>
+        <Title><![CDATA[Incorporated Places]]></Title>
+        <Abstract><![CDATA[Incorporated Places; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-176.696692</westBoundLongitude><eastBoundLongitude>174.156022</eastBoundLongitude><southBoundLatitude>-14.419950</southBoundLatitude><northBoundLatitude>71.340186</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-176.696692" miny="-14.419950" maxx="174.156022" maxy="71.340186"/>
+<BoundingBox CRS="EPSG:4326" minx="-14.419950" miny="-176.696692" maxx="71.340186" maxy="174.156022"/>
+<BoundingBox CRS="EPSG:3857" minx="-19669785.778300" miny="-1622440.822400" maxx="19386959.687600" maxy="11519605.070900"/>
+<BoundingBox CRS="EPSG:102100" minx="-19669785.778300" miny="-1622440.822400" maxx="19386959.687600" maxy="11519605.070900"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Incorporated Places]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=49" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>94.494048</MinScaleDenominator>
+        <MaxScaleDenominator>1322916.666667</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>50</Name>
+        <Title><![CDATA[Consolidated Cities Labels]]></Title>
+        <Abstract><![CDATA[Consolidated Cities labels; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-113.085517</westBoundLongitude><eastBoundLongitude>-72.979047</eastBoundLongitude><southBoundLatitude>33.227165</southBoundLatitude><northBoundLatitude>46.185252</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-113.085517" miny="33.227165" maxx="-72.979047" maxy="46.185252"/>
+<BoundingBox CRS="EPSG:4326" minx="33.227165" miny="-113.085517" maxx="46.185252" maxy="-72.979047"/>
+<BoundingBox CRS="EPSG:3857" minx="-12588622.168500" miny="3925495.281200" maxx="-8123990.350600" maxy="5810085.843900"/>
+<BoundingBox CRS="EPSG:102100" minx="-12588622.168500" miny="3925495.281200" maxx="-8123990.350600" maxy="5810085.843900"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Consolidated Cities Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=50" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>614211.309524</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>51</Name>
+        <Title><![CDATA[Consolidated Cities]]></Title>
+        <Abstract><![CDATA[Consolidated Cities; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-113.085517</westBoundLongitude><eastBoundLongitude>-72.979047</eastBoundLongitude><southBoundLatitude>33.227165</southBoundLatitude><northBoundLatitude>46.185252</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-113.085517" miny="33.227165" maxx="-72.979047" maxy="46.185252"/>
+<BoundingBox CRS="EPSG:4326" minx="33.227165" miny="-113.085517" maxx="46.185252" maxy="-72.979047"/>
+<BoundingBox CRS="EPSG:3857" minx="-12588622.168500" miny="3925495.281200" maxx="-8123990.350600" maxy="5810085.843900"/>
+<BoundingBox CRS="EPSG:102100" minx="-12588622.168500" miny="3925495.281200" maxx="-8123990.350600" maxy="5810085.843900"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Consolidated Cities]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=51" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>94.494048</MinScaleDenominator>
+        <MaxScaleDenominator>1322916.666667</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>52</Name>
+        <Title><![CDATA[Subbarrios Labels]]></Title>
+        <Abstract><![CDATA[Subbarrios labels; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-67.192456</westBoundLongitude><eastBoundLongitude>-65.624604</eastBoundLongitude><southBoundLatitude>17.910811</southBoundLatitude><northBoundLatitude>18.481010</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-67.192456" miny="17.910811" maxx="-65.624604" maxy="18.481010"/>
+<BoundingBox CRS="EPSG:4326" minx="17.910811" miny="-67.192456" maxx="18.481010" maxy="-65.624604"/>
+<BoundingBox CRS="EPSG:3857" minx="-7479829.987100" miny="2027111.764300" maxx="-7305297.500800" maxy="2093927.510500"/>
+<BoundingBox CRS="EPSG:102100" minx="-7479829.987100" miny="2027111.764300" maxx="-7305297.500800" maxy="2093927.510500"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Subbarrios Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=52" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>39687.500000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>53</Name>
+        <Title><![CDATA[Subbarrios]]></Title>
+        <Abstract><![CDATA[Subbarrios; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-67.192456</westBoundLongitude><eastBoundLongitude>-65.624604</eastBoundLongitude><southBoundLatitude>17.910811</southBoundLatitude><northBoundLatitude>18.481010</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-67.192456" miny="17.910811" maxx="-65.624604" maxy="18.481010"/>
+<BoundingBox CRS="EPSG:4326" minx="17.910811" miny="-67.192456" maxx="18.481010" maxy="-65.624604"/>
+<BoundingBox CRS="EPSG:3857" minx="-7479829.987100" miny="2027111.764300" maxx="-7305297.500800" maxy="2093927.510500"/>
+<BoundingBox CRS="EPSG:102100" minx="-7479829.987100" miny="2027111.764300" maxx="-7305297.500800" maxy="2093927.510500"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Subbarrios]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=53" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>307105.654762</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>54</Name>
+        <Title><![CDATA[County Subdivisions Labels]]></Title>
+        <Abstract><![CDATA[County Subdivisions labels; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-179.231086</westBoundLongitude><eastBoundLongitude>179.859681</eastBoundLongitude><southBoundLatitude>-14.601813</southBoundLatitude><northBoundLatitude>71.439786</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-179.231086" miny="-14.601813" maxx="179.859681" maxy="71.439786"/>
+<BoundingBox CRS="EPSG:4326" minx="-14.601813" miny="-179.231086" maxx="71.439786" maxy="179.859681"/>
+<BoundingBox CRS="EPSG:3857" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+<BoundingBox CRS="EPSG:102100" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[County Subdivisions Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=54" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>307105.654762</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>55</Name>
+        <Title><![CDATA[County Subdivisions]]></Title>
+        <Abstract><![CDATA[County Subdivisions; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-179.231086</westBoundLongitude><eastBoundLongitude>179.859681</eastBoundLongitude><southBoundLatitude>-14.601813</southBoundLatitude><northBoundLatitude>71.439786</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-179.231086" miny="-14.601813" maxx="179.859681" maxy="71.439786"/>
+<BoundingBox CRS="EPSG:4326" minx="-14.601813" miny="-179.231086" maxx="71.439786" maxy="179.859681"/>
+<BoundingBox CRS="EPSG:3857" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+<BoundingBox CRS="EPSG:102100" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[County Subdivisions]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=55" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>94.494048</MinScaleDenominator>
+        <MaxScaleDenominator>1322916.666667</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>56</Name>
+        <Title><![CDATA[Estates Labels]]></Title>
+        <Abstract><![CDATA[Estates labels; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-65.064338</westBoundLongitude><eastBoundLongitude>-64.565193</eastBoundLongitude><southBoundLatitude>17.673931</southBoundLatitude><northBoundLatitude>18.415382</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-65.064338" miny="17.673931" maxx="-64.565193" maxy="18.415382"/>
+<BoundingBox CRS="EPSG:4326" minx="17.673931" miny="-65.064338" maxx="18.415382" maxy="-64.565193"/>
+<BoundingBox CRS="EPSG:3857" minx="-7242928.975000" miny="1999417.779800" maxx="-7187364.407700" maxy="2086226.058000"/>
+<BoundingBox CRS="EPSG:102100" minx="-7242928.975000" miny="1999417.779800" maxx="-7187364.407700" maxy="2086226.058000"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Estates Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=56" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>39687.500000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>57</Name>
+        <Title><![CDATA[Estates]]></Title>
+        <Abstract><![CDATA[Estates; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-65.064338</westBoundLongitude><eastBoundLongitude>-64.565193</eastBoundLongitude><southBoundLatitude>17.673931</southBoundLatitude><northBoundLatitude>18.415382</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-65.064338" miny="17.673931" maxx="-64.565193" maxy="18.415382"/>
+<BoundingBox CRS="EPSG:4326" minx="17.673931" miny="-65.064338" maxx="18.415382" maxy="-64.565193"/>
+<BoundingBox CRS="EPSG:3857" minx="-7242928.975000" miny="1999417.779800" maxx="-7187364.407700" maxy="2086226.058000"/>
+<BoundingBox CRS="EPSG:102100" minx="-7242928.975000" miny="1999417.779800" maxx="-7187364.407700" maxy="2086226.058000"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Estates]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=57" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>307105.654762</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>58</Name>
+        <Title><![CDATA[School District Administrative Areas Labels]]></Title>
+        <Abstract><![CDATA[School District Administrative Areas labels; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-73.437905</westBoundLongitude><eastBoundLongitude>-71.465047</eastBoundLongitude><southBoundLatitude>42.726933</southBoundLatitude><northBoundLatitude>45.016658</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-73.437905" miny="42.726933" maxx="-71.465047" maxy="45.016658"/>
+<BoundingBox CRS="EPSG:4326" minx="42.726933" miny="-73.437905" maxx="45.016658" maxy="-71.465047"/>
+<BoundingBox CRS="EPSG:3857" minx="-8175070.189500" miny="5270500.196300" maxx="-7955452.641600" maxy="5624144.328700"/>
+<BoundingBox CRS="EPSG:102100" minx="-8175070.189500" miny="5270500.196300" maxx="-7955452.641600" maxy="5624144.328700"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[School District Administrative Areas Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=58" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>307105.654762</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>59</Name>
+        <Title><![CDATA[School District Administrative Areas]]></Title>
+        <Abstract><![CDATA[School District Administrative Areas; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-73.437905</westBoundLongitude><eastBoundLongitude>-71.465047</eastBoundLongitude><southBoundLatitude>42.726933</southBoundLatitude><northBoundLatitude>45.016658</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-73.437905" miny="42.726933" maxx="-71.465047" maxy="45.016658"/>
+<BoundingBox CRS="EPSG:4326" minx="42.726933" miny="-73.437905" maxx="45.016658" maxy="-71.465047"/>
+<BoundingBox CRS="EPSG:3857" minx="-8175070.189500" miny="5270500.196300" maxx="-7955452.641600" maxy="5624144.328700"/>
+<BoundingBox CRS="EPSG:102100" minx="-8175070.189500" miny="5270500.196300" maxx="-7955452.641600" maxy="5624144.328700"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[School District Administrative Areas]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=59" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>94.494048</MinScaleDenominator>
+        <MaxScaleDenominator>5669642.857143</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>60</Name>
+        <Title><![CDATA[Elementary School Districts Labels]]></Title>
+        <Abstract><![CDATA[Elementary School Districts labels; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-124.312869</westBoundLongitude><eastBoundLongitude>-67.019734</eastBoundLongitude><southBoundLatitude>29.401712</southBoundLatitude><northBoundLatitude>49.001109</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-124.312869" miny="29.401712" maxx="-67.019734" maxy="49.001109"/>
+<BoundingBox CRS="EPSG:4326" minx="29.401712" miny="-124.312869" maxx="49.001109" maxy="-67.019734"/>
+<BoundingBox CRS="EPSG:3857" minx="-13838445.276100" miny="3426875.003300" maxx="-7460602.662000" maxy="6275049.570200"/>
+<BoundingBox CRS="EPSG:102100" minx="-13838445.276100" miny="3426875.003300" maxx="-7460602.662000" maxy="6275049.570200"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Elementary School Districts Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=60" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>307105.654762</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>61</Name>
+        <Title><![CDATA[Elementary School Districts]]></Title>
+        <Abstract><![CDATA[Elementary School Districts; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-124.312869</westBoundLongitude><eastBoundLongitude>-67.019734</eastBoundLongitude><southBoundLatitude>29.401712</southBoundLatitude><northBoundLatitude>49.001109</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-124.312869" miny="29.401712" maxx="-67.019734" maxy="49.001109"/>
+<BoundingBox CRS="EPSG:4326" minx="29.401712" miny="-124.312869" maxx="49.001109" maxy="-67.019734"/>
+<BoundingBox CRS="EPSG:3857" minx="-13838445.276100" miny="3426875.003300" maxx="-7460602.662000" maxy="6275049.570200"/>
+<BoundingBox CRS="EPSG:102100" minx="-13838445.276100" miny="3426875.003300" maxx="-7460602.662000" maxy="6275049.570200"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Elementary School Districts]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=61" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>94.494048</MinScaleDenominator>
+        <MaxScaleDenominator>5669642.857143</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>62</Name>
+        <Title><![CDATA[Secondary School Districts Labels]]></Title>
+        <Abstract><![CDATA[Secondary School Districts labels; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-124.312869</westBoundLongitude><eastBoundLongitude>-67.388789</eastBoundLongitude><southBoundLatitude>29.401712</southBoundLatitude><northBoundLatitude>49.001109</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-124.312869" miny="29.401712" maxx="-67.388789" maxy="49.001109"/>
+<BoundingBox CRS="EPSG:4326" minx="29.401712" miny="-124.312869" maxx="49.001109" maxy="-67.388789"/>
+<BoundingBox CRS="EPSG:3857" minx="-13838445.276100" miny="3426875.003300" maxx="-7501685.676700" maxy="6275049.570200"/>
+<BoundingBox CRS="EPSG:102100" minx="-13838445.276100" miny="3426875.003300" maxx="-7501685.676700" maxy="6275049.570200"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Secondary School Districts Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=62" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>307105.654762</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>63</Name>
+        <Title><![CDATA[Secondary School Districts]]></Title>
+        <Abstract><![CDATA[Secondary School Districts; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-124.312869</westBoundLongitude><eastBoundLongitude>-67.388789</eastBoundLongitude><southBoundLatitude>29.401712</southBoundLatitude><northBoundLatitude>49.001109</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-124.312869" miny="29.401712" maxx="-67.388789" maxy="49.001109"/>
+<BoundingBox CRS="EPSG:4326" minx="29.401712" miny="-124.312869" maxx="49.001109" maxy="-67.388789"/>
+<BoundingBox CRS="EPSG:3857" minx="-13838445.276100" miny="3426875.003300" maxx="-7501685.676700" maxy="6275049.570200"/>
+<BoundingBox CRS="EPSG:102100" minx="-13838445.276100" miny="3426875.003300" maxx="-7501685.676700" maxy="6275049.570200"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Secondary School Districts]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=63" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>94.494048</MinScaleDenominator>
+        <MaxScaleDenominator>5669642.857143</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>64</Name>
+        <Title><![CDATA[Unified School Districts Labels]]></Title>
+        <Abstract><![CDATA[Unified School Districts labels; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-179.231086</westBoundLongitude><eastBoundLongitude>179.859681</eastBoundLongitude><southBoundLatitude>-14.601813</southBoundLatitude><northBoundLatitude>71.439786</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-179.231086" miny="-14.601813" maxx="179.859681" maxy="71.439786"/>
+<BoundingBox CRS="EPSG:4326" minx="-14.601813" miny="-179.231086" maxx="71.439786" maxy="179.859681"/>
+<BoundingBox CRS="EPSG:3857" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+<BoundingBox CRS="EPSG:102100" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Unified School Districts Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=64" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>307105.654762</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>65</Name>
+        <Title><![CDATA[Unified School Districts]]></Title>
+        <Abstract><![CDATA[Unified School Districts; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-179.231086</westBoundLongitude><eastBoundLongitude>179.859681</eastBoundLongitude><southBoundLatitude>-14.601813</southBoundLatitude><northBoundLatitude>71.439786</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-179.231086" miny="-14.601813" maxx="179.859681" maxy="71.439786"/>
+<BoundingBox CRS="EPSG:4326" minx="-14.601813" miny="-179.231086" maxx="71.439786" maxy="179.859681"/>
+<BoundingBox CRS="EPSG:3857" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+<BoundingBox CRS="EPSG:102100" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Unified School Districts]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=65" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>94.494048</MinScaleDenominator>
+        <MaxScaleDenominator>5669642.857143</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>66</Name>
+        <Title><![CDATA[2020 Census Blocks Labels]]></Title>
+        <Abstract><![CDATA[Census Blocks labels; 2020 Census - January 1, 2020 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-179.231086</westBoundLongitude><eastBoundLongitude>179.859681</eastBoundLongitude><southBoundLatitude>-14.601813</southBoundLatitude><northBoundLatitude>71.439786</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-179.231086" miny="-14.601813" maxx="179.859681" maxy="71.439786"/>
+<BoundingBox CRS="EPSG:4326" minx="-14.601813" miny="-179.231086" maxx="71.439786" maxy="179.859681"/>
+<BoundingBox CRS="EPSG:3857" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+<BoundingBox CRS="EPSG:102100" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[2020 Census Blocks Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=66" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>18898.809524</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>67</Name>
+        <Title><![CDATA[2020 Census Blocks]]></Title>
+        <Abstract><![CDATA[2020 Census Blocks; 2020 Census - January 1, 2020 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-179.231086</westBoundLongitude><eastBoundLongitude>179.859681</eastBoundLongitude><southBoundLatitude>-14.601813</southBoundLatitude><northBoundLatitude>71.439786</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-179.231086" miny="-14.601813" maxx="179.859681" maxy="71.439786"/>
+<BoundingBox CRS="EPSG:4326" minx="-14.601813" miny="-179.231086" maxx="71.439786" maxy="179.859681"/>
+<BoundingBox CRS="EPSG:3857" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+<BoundingBox CRS="EPSG:102100" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[2020 Census Blocks]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=67" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>94.494048</MinScaleDenominator>
+        <MaxScaleDenominator>545977.681508</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>68</Name>
+        <Title><![CDATA[Census Block Groups Labels]]></Title>
+        <Abstract><![CDATA[Block Groups labels; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-179.231086</westBoundLongitude><eastBoundLongitude>179.859681</eastBoundLongitude><southBoundLatitude>-14.601813</southBoundLatitude><northBoundLatitude>71.439786</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-179.231086" miny="-14.601813" maxx="179.859681" maxy="71.439786"/>
+<BoundingBox CRS="EPSG:4326" minx="-14.601813" miny="-179.231086" maxx="71.439786" maxy="179.859681"/>
+<BoundingBox CRS="EPSG:3857" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+<BoundingBox CRS="EPSG:102100" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Census Block Groups Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=68" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>85044.642857</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>69</Name>
+        <Title><![CDATA[Census Block Groups]]></Title>
+        <Abstract><![CDATA[Block Groups; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-179.231086</westBoundLongitude><eastBoundLongitude>179.859681</eastBoundLongitude><southBoundLatitude>-14.601813</southBoundLatitude><northBoundLatitude>71.439786</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-179.231086" miny="-14.601813" maxx="179.859681" maxy="71.439786"/>
+<BoundingBox CRS="EPSG:4326" minx="-14.601813" miny="-179.231086" maxx="71.439786" maxy="179.859681"/>
+<BoundingBox CRS="EPSG:3857" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+<BoundingBox CRS="EPSG:102100" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Census Block Groups]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=69" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>94.494048</MinScaleDenominator>
+        <MaxScaleDenominator>146465.773810</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>70</Name>
+        <Title><![CDATA[Census Tracts Labels]]></Title>
+        <Abstract><![CDATA[Census Tracts labels; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-179.231086</westBoundLongitude><eastBoundLongitude>179.859681</eastBoundLongitude><southBoundLatitude>-14.601813</southBoundLatitude><northBoundLatitude>71.439786</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-179.231086" miny="-14.601813" maxx="179.859681" maxy="71.439786"/>
+<BoundingBox CRS="EPSG:4326" minx="-14.601813" miny="-179.231086" maxx="71.439786" maxy="179.859681"/>
+<BoundingBox CRS="EPSG:3857" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+<BoundingBox CRS="EPSG:102100" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Census Tracts Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=70" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>307105.654762</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>71</Name>
+        <Title><![CDATA[Census Tracts]]></Title>
+        <Abstract><![CDATA[Census Tracts; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-179.231086</westBoundLongitude><eastBoundLongitude>179.859681</eastBoundLongitude><southBoundLatitude>-14.601813</southBoundLatitude><northBoundLatitude>71.439786</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-179.231086" miny="-14.601813" maxx="179.859681" maxy="71.439786"/>
+<BoundingBox CRS="EPSG:4326" minx="-14.601813" miny="-179.231086" maxx="71.439786" maxy="179.859681"/>
+<BoundingBox CRS="EPSG:3857" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+<BoundingBox CRS="EPSG:102100" minx="-19951913.227800" miny="-1643352.819900" maxx="20021888.103200" maxy="11554348.350000"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Census Tracts]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=71" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>94.494048</MinScaleDenominator>
+        <MaxScaleDenominator>1322916.666667</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>72</Name>
+        <Title><![CDATA[Tribal Block Groups Labels]]></Title>
+        <Abstract><![CDATA[Tribal Block Groups labels; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-131.713346</westBoundLongitude><eastBoundLongitude>-67.035518</eastBoundLongitude><southBoundLatitude>25.757449</southBoundLatitude><northBoundLatitude>55.293975</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-131.713346" miny="25.757449" maxx="-67.035518" maxy="55.293975"/>
+<BoundingBox CRS="EPSG:4326" minx="25.757449" miny="-131.713346" maxx="55.293975" maxy="-67.035518"/>
+<BoundingBox CRS="EPSG:3857" minx="-14662262.607400" miny="2969070.844700" maxx="-7462359.728800" maxy="7419130.981800"/>
+<BoundingBox CRS="EPSG:102100" minx="-14662262.607400" miny="2969070.844700" maxx="-7462359.728800" maxy="7419130.981800"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Tribal Block Groups Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=72" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>307105.654762</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>73</Name>
+        <Title><![CDATA[Tribal Block Groups]]></Title>
+        <Abstract><![CDATA[Tribal Block Groups; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-131.713346</westBoundLongitude><eastBoundLongitude>-67.035518</eastBoundLongitude><southBoundLatitude>25.757449</southBoundLatitude><northBoundLatitude>55.293975</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-131.713346" miny="25.757449" maxx="-67.035518" maxy="55.293975"/>
+<BoundingBox CRS="EPSG:4326" minx="25.757449" miny="-131.713346" maxx="55.293975" maxy="-67.035518"/>
+<BoundingBox CRS="EPSG:3857" minx="-14662262.607400" miny="2969070.844700" maxx="-7462359.728800" maxy="7419130.981800"/>
+<BoundingBox CRS="EPSG:102100" minx="-14662262.607400" miny="2969070.844700" maxx="-7462359.728800" maxy="7419130.981800"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Tribal Block Groups]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=73" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>94.494048</MinScaleDenominator>
+        <MaxScaleDenominator>614211.309524</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>74</Name>
+        <Title><![CDATA[Tribal Census Tracts Labels]]></Title>
+        <Abstract><![CDATA[Tribal Census Tracts labels; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-131.713346</westBoundLongitude><eastBoundLongitude>-67.035518</eastBoundLongitude><southBoundLatitude>25.757449</southBoundLatitude><northBoundLatitude>55.293975</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-131.713346" miny="25.757449" maxx="-67.035518" maxy="55.293975"/>
+<BoundingBox CRS="EPSG:4326" minx="25.757449" miny="-131.713346" maxx="55.293975" maxy="-67.035518"/>
+<BoundingBox CRS="EPSG:3857" minx="-14662262.607400" miny="2969070.844700" maxx="-7462359.728800" maxy="7419130.981800"/>
+<BoundingBox CRS="EPSG:102100" minx="-14662262.607400" miny="2969070.844700" maxx="-7462359.728800" maxy="7419130.981800"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Tribal Census Tracts Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=74" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>614211.309524</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>75</Name>
+        <Title><![CDATA[Tribal Census Tracts]]></Title>
+        <Abstract><![CDATA[Tribal Census Tracts; January 1, 2026 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-131.713346</westBoundLongitude><eastBoundLongitude>-67.035518</eastBoundLongitude><southBoundLatitude>25.757449</southBoundLatitude><northBoundLatitude>55.293975</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-131.713346" miny="25.757449" maxx="-67.035518" maxy="55.293975"/>
+<BoundingBox CRS="EPSG:4326" minx="25.757449" miny="-131.713346" maxx="55.293975" maxy="-67.035518"/>
+<BoundingBox CRS="EPSG:3857" minx="-14662262.607400" miny="2969070.844700" maxx="-7462359.728800" maxy="7419130.981800"/>
+<BoundingBox CRS="EPSG:102100" minx="-14662262.607400" miny="2969070.844700" maxx="-7462359.728800" maxy="7419130.981800"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Tribal Census Tracts]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=75" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>94.494048</MinScaleDenominator>
+        <MaxScaleDenominator>1322916.666667</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>76</Name>
+        <Title><![CDATA[2020 Census ZIP Code Tabulation Areas Labels]]></Title>
+        <Abstract><![CDATA[ZIP Code Tabulation Areas labels; 2020 Census - January 1, 2020 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-176.696692</westBoundLongitude><eastBoundLongitude>145.830505</eastBoundLongitude><southBoundLatitude>-14.373776</southBoundLatitude><northBoundLatitude>71.341324</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-176.696692" miny="-14.373776" maxx="145.830505" maxy="71.341324"/>
+<BoundingBox CRS="EPSG:4326" minx="-14.373776" miny="-176.696692" maxx="71.341324" maxy="145.830505"/>
+<BoundingBox CRS="EPSG:3857" minx="-19669785.778300" miny="-1617134.108200" maxx="16233777.558700" maxy="11520001.026100"/>
+<BoundingBox CRS="EPSG:102100" minx="-19669785.778300" miny="-1617134.108200" maxx="16233777.558700" maxy="11520001.026100"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[2020 Census ZIP Code Tabulation Areas Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=76" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>566964.285714</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>77</Name>
+        <Title><![CDATA[2020 Census ZIP Code Tabulation Areas]]></Title>
+        <Abstract><![CDATA[ZIP Code Tabulation Areas; 2020 Census - January 1, 2020 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-176.696692</westBoundLongitude><eastBoundLongitude>145.830505</eastBoundLongitude><southBoundLatitude>-14.373776</southBoundLatitude><northBoundLatitude>71.341324</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-176.696692" miny="-14.373776" maxx="145.830505" maxy="71.341324"/>
+<BoundingBox CRS="EPSG:4326" minx="-14.373776" miny="-176.696692" maxx="71.341324" maxy="145.830505"/>
+<BoundingBox CRS="EPSG:3857" minx="-19669785.778300" miny="-1617134.108200" maxx="16233777.558700" maxy="11520001.026100"/>
+<BoundingBox CRS="EPSG:102100" minx="-19669785.778300" miny="-1617134.108200" maxx="16233777.558700" maxy="11520001.026100"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[2020 Census ZIP Code Tabulation Areas]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=77" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>2834821.428571</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>78</Name>
+        <Title><![CDATA[2020 Census Public Use Microdata Areas Labels]]></Title>
+        <Abstract><![CDATA[Public Use Microdata Areas labels; 2020 Census - January 1, 2020 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-179.231086</westBoundLongitude><eastBoundLongitude>179.859681</eastBoundLongitude><southBoundLatitude>13.182335</southBoundLatitude><northBoundLatitude>71.439786</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-179.231086" miny="13.182335" maxx="179.859681" maxy="71.439786"/>
+<BoundingBox CRS="EPSG:4326" minx="13.182335" miny="-179.231086" maxx="71.439786" maxy="179.859681"/>
+<BoundingBox CRS="EPSG:3857" minx="-19951913.227800" miny="1480571.308600" maxx="20021888.103200" maxy="11554348.350000"/>
+<BoundingBox CRS="EPSG:102100" minx="-19951913.227800" miny="1480571.308600" maxx="20021888.103200" maxy="11554348.350000"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[2020 Census Public Use Microdata Areas Labels]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=78" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>11339285.714286</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="1">
+        <Name>79</Name>
+        <Title><![CDATA[2020 Census Public Use Microdata Areas]]></Title>
+        <Abstract><![CDATA[Public Use Microdata Areas; 2020 Census - January 1, 2020 vintage]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:3857</CRS>
+ 
+<CRS>EPSG:102100</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-179.231086</westBoundLongitude><eastBoundLongitude>179.859681</eastBoundLongitude><southBoundLatitude>13.182335</southBoundLatitude><northBoundLatitude>71.439786</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-179.231086" miny="13.182335" maxx="179.859681" maxy="71.439786"/>
+<BoundingBox CRS="EPSG:4326" minx="13.182335" miny="-179.231086" maxx="71.439786" maxy="179.859681"/>
+<BoundingBox CRS="EPSG:3857" minx="-19951913.227800" miny="1480571.308600" maxx="20021888.103200" maxy="11554348.350000"/>
+<BoundingBox CRS="EPSG:102100" minx="-19951913.227800" miny="1480571.308600" maxx="20021888.103200" maxy="11554348.350000"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[2020 Census Public Use Microdata Areas]]></Title>
+          <LegendURL width="18" height="18">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://tigerweb.geo.census.gov/arcgis/services/TIGERweb/tigerWMS_Current/MapServer/WMSServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=79" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>945.885417</MinScaleDenominator>
+        <MaxScaleDenominator>11339285.714286</MaxScaleDenominator>
+      </Layer>
+    </Layer>
+  </Capability>
+</WMS_Capabilities>

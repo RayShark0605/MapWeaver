@@ -2,6 +2,7 @@
 
 #include <mapweaver/RuntimeOptions.h>
 #include <mapweaver/MapSession.h>
+#include <mapweaver/LayerSource.h>
 
 namespace mapweaver
 {
@@ -26,6 +27,13 @@ public:
     static Result<std::shared_ptr<Runtime>> Create(const RuntimeOptions& options);
     ~Runtime();
     Result<std::shared_ptr<MapSession>> CreateMapSession(); ///< 创建无场景空会话，不绑定单一连接。
+    /**
+     * @brief 校验本Runtime的完整能力选择并建立独立来源实例，不联网/查库/改地图目标。
+     * @param selection 本Runtime成功发现的快照及真实图层/样式/格式/请求CRS。
+     * @return 不可变来源或明确失败；关闭Runtime、外来/不完整/本批未支持选择拒绝。
+     * @details 同组合每次成功创建不同实例；可在任意合法线程保留/释放，持续计量。
+     */
+    Result<std::shared_ptr<const LayerSource>> CreateLayerSource(const WmsLayerSelection& selection);
     std::shared_ptr<CloseHandle> Close(); ///< 幂等关闭，不等待宿主队列，不同步join。
 
 private:

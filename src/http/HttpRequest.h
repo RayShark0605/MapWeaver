@@ -47,6 +47,7 @@ private:
 
 struct HttpRequest
 {
+    AllocationLease constructionLease; // 上层请求构造的独立寿命/峰值，不借传输对象的未来预留。
     std::string url;
     bool allowHttp = false;
     std::uint64_t sourceId = 0; // 本Runtime已分配的来源桶，不由Host或响应头创建其他桶。
@@ -58,9 +59,11 @@ struct HttpRequest
 
 struct HttpResponse
 {
+    AllocationLease metadataLease; // 最终地址等元数据随响应保留，不在传输退休时提前退额。
     long statusCode = 0;
     std::shared_ptr<const HttpBody> body;
     std::string contentType;
+    std::string effectiveUrl; // 仅内部能力相对引用基址，不进入公开诊断。
     bool noStore = false;
     std::uint32_t numAttempts = 0;
     std::uint32_t numRedirects = 0;

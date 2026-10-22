@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<WMT_MS_Capabilities version="1.1.1" updateSequence="0">
+    <Service>
+        <Name>DOM_2018</Name>
+        <Title>GeoGlobe网络地图服务</Title>
+        <Abstract>吉奥时空信息技术有限公司GeoGlobe网络地图服务</Abstract>
+        <KeywordList>
+            <Keyword>OGC WMS</Keyword>
+        </KeywordList>
+        <OnlineResource xlink="http://www.w3.org/1999/xlink"
+            type="simple" href="www.geostar.com.cn"/>
+        
+    </Service>
+    <Capability>
+        <Request>
+            <GetCapabilities>
+                <Format>application/vnd.ogc.wms_xml</Format>
+                <DCPType>
+                    <HTTP>
+                        <Get>
+                            <OnlineResource xlink:type="simple"
+                                xlink:href="https://guangdong.tianditu.gov.cn/server/DOM_2018/wms?" xmlns:xlink="http://www.w3.org/1999/xlink"/>
+                        </Get>
+                    </HTTP>
+                </DCPType>
+            </GetCapabilities>
+            <GetMap>
+                <Format>image/jpeg</Format>
+                <Format>image/png</Format>
+                <Format>image/gif</Format>
+                <DCPType>
+                    <HTTP>
+                        <Get>
+                            <OnlineResource xlink:type="simple"
+                                xlink:href="https://guangdong.tianditu.gov.cn/server/DOM_2018/wms?" xmlns:xlink="http://www.w3.org/1999/xlink"/>
+                        </Get>
+                    </HTTP>
+                </DCPType>
+            </GetMap>
+            <GetFeatureInfo>
+                <Format>application/vnd.ogc.wms_xml</Format>
+                <DCPType>
+                    <HTTP>
+                        <Get>
+                            <OnlineResource xlink:type="simple"
+                                xlink:href="https://guangdong.tianditu.gov.cn/server/DOM_2018/wms?" xmlns:xlink="http://www.w3.org/1999/xlink"/>
+                        </Get>
+                    </HTTP>
+                </DCPType>
+            </GetFeatureInfo>
+        </Request>
+        <Exception>
+            <Format>application/vnd.ogc.se_xml</Format>
+        </Exception>
+        <VendorSpecificCapabilitieseption/>
+        <Layer>
+            <Title>defaultMap</Title>
+            <Abstract>defaultMap</Abstract>
+            <LatLonBoundingBox minx="106.875" miny="19.6875"
+                maxx="118.125" maxy="28.125"/>
+            <Layer queryable="0">
+                <Name>DOM_2018_2</Name>
+                <Title>DOM_2018_2</Title>
+                <Abstract>DOM_2018_2</Abstract>
+                <SRS>EPSG:4490</SRS>
+                <LatLonBoundingBox minx="106.875" miny="19.6875"
+                    maxx="118.125" maxy="28.125"/>
+                <BoundingBox SRS="EPSG:4490" minx="106.875"
+                    miny="19.6875" maxx="118.125" maxy="28.125"/>
+            </Layer>
+        </Layer>
+    </Capability>
+</WMT_MS_Capabilities>

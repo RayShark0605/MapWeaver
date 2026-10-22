@@ -18,6 +18,8 @@ def main():
     parser.add_argument("--program", type=Path, required=True)
     parser.add_argument("--work-root", type=Path, required=True)
     parser.add_argument("--case", required=True)
+    parser.add_argument("--crs-resources", type=Path)
+    parser.add_argument("--sdk-consumer", action="store_true")
     arguments = parser.parse_args()
     fixture_source = Path(__file__).resolve().parent.parent / "fixtures"
     sys.path.insert(0, str(fixture_source))
@@ -31,6 +33,9 @@ def main():
         raise RuntimeError("Fixture escaped its explicit workspace")
     tls_directory = directory / "tls"
     resources = generate_tls(tls_directory, arguments.openssl.resolve())
+    if arguments.crs_resources:
+        for name in ("proj.db", "crs-resources.txt"):
+            shutil.copyfile(arguments.crs_resources / name, Path(resources["trusted"]) / name)
     servers = FixtureServers(directory, tls_directory)
     try:
         metadata = directory / "fixture.json"
@@ -47,7 +52,8 @@ def main():
         environment["SSLKEYLOGFILE"] = str(directory / "forbidden-keylog")
         environment["SSL_CERT_FILE"] = str(tls_directory / "trusted/ca.pem")
         environment["SSL_CERT_DIR"] = str(directory / "forbidden-ca-search")
-        result = subprocess.run([str(arguments.program.resolve()), arguments.case], env=environment, timeout=35)
+        program_arguments = [resources["trusted"], servers.urls["valid"] + "/wms/warnings"] if arguments.sdk_consumer else [arguments.case]
+        result = subprocess.run([str(arguments.program.resolve()), *program_arguments], env=environment, timeout=35)
         (directory / "program-result.json").write_text(json.dumps({"exitCode": result.returncode, "case": arguments.case}), encoding="utf-8")
         if result.returncode:
             print(f"Native fixture program exit: {result.returncode}", flush=True)
@@ -55,6 +61,9 @@ def main():
             raise RuntimeError("Backend wrote environment-driven TLS secrets")
         if servers.counts.get("/forbidden-proxy", 0):
             raise RuntimeError("Backend used environment-driven proxy")
+        if arguments.sdk_consumer and result.returncode == 0:
+            if servers.counts.get("/wms/warnings", 0) != 1 or servers.counts.get("/wms/map", 0):
+                raise RuntimeError("Installed consumer did not perform exactly the expected discovery")
     finally:
         servers.close()
     if result.returncode == 0:

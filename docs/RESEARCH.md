@@ -218,6 +218,54 @@ Context7采用OSGeo GDAL索引补充核对，master文档/源码与3.13.3标签�
 
 外部网页可能更新；形成实现决策时应重新核对适用版本。这里记录的是来源支持的事实与边界，不是产品通过的证据。
 
+### 3.9 Expat、WMS能力与不可变来源
+
+访问日2026-10-22。所有者在比较Expat与libxml2后明确继续使用Expat；没有切换或引入libxml2。Expat 2.9.0的[发布元数据](https://api.github.com/repos/libexpat/libexpat/releases/tags/R_2_9_0)提供534052字节及SHA-256，正式锁源器实际验证后构建静态库；具体摘要见产品锁。MSVC按本机代码页解释上游UTF-8注释导致预处理失败，显式指定源码UTF-8后同一源包构建通过，不修改原源码或抑制该问题。
+
+| 一手资料 | 采用的规则与证据边界 |
+| --- | --- |
+| [Expat 2.9.0 API](https://libexpat.github.io/doc/api/latest/)及[固定构建源码](https://github.com/libexpat/libexpat/blob/R_2_9_0/expat/CMakeLists.txt) | 由Expat处理XML语法、编码、命名空间与事件；`XML_ParserCreate_MM`接每解析器分配域，回调异常不越过C边界。显式禁外部参数实体读取，只允许1.1.1的VendorSpecificCapabilities EMPTY内部声明，拒绝其他内部声明、自定义实体、未声明实体及默认属性注入，保留原生重解析延迟保护；不是仅依赖默认开关 |
+| [WMS 1.1.1](https://docs.ogc.org/is/01-068r3/01-068r3.pdf)、[WMS 1.3.0](https://docs.ogc.org/is/06-042/06-042.pdf)及[官方1.3能力Schema](https://schemas.opengis.net/wms/1.3.0/capabilities_1_3_0.xsd) | 版本、Name与Title、继承/增加/按键覆盖分别解释；1.1.1 Dimension与Extent分开，1.3允许替换范围/缺省而不改同名维度单位。Schema交叉核对布尔/数值词法，不把布尔只认整数或把所有版本都按同一DTD解释；没有运行通用XSD验证器 |
+| 同一固定QGIS提交的[能力解释](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/providers/wms/qgswmscapabilities.cpp)与[WMS请求](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/providers/wms/qgswmsprovider.cpp) | 本地只读核对版本、层继承、GET地址和BBOX/图像尺寸分离。没有照搬特定前缀匹配、首个地址/缺失回落、同名Style兼容覆盖或Qt DOM；没有复制GPL代码或运行QGIS |
+| [XML Base第二版](https://www.w3.org/TR/xmlbase/) | 基址可被祖先/本节点改变，不能忽略后错误地按入口解析。当前显式拒绝尚未实现的`xml:base`；无该属性的相对操作地址使用实际HTTP响应地址。不是宣称XML Base已支持 |
+| [libxml2内存接口](https://gnome.pages.gitlab.gnome.org/libxml2/html/xmlmemory_8h.html)、[Reader](https://gnome.pages.gitlab.gnome.org/libxml2/html/xmlreader_8h.html)与[解析上下文接口](https://gnome.pages.gitlab.gnome.org/libxml2/html/parser_8h.html) | libxml2提供更全面的文档树/Reader等能力，常用内存替换接口与Expat逐解析器接口不同；新版资源加载器有上下文级入口，不能笼统说所有配置都是全局。选择Expat基于当前SDK资源隔离与职责，不是速度/内存优胜的实测结论 |
+
+来源准入对维度单值缺省单独验证，不用上下界包含冒充离散域成员。按[WMS 1.1.1附录C](https://cite.ogc.org/teamengine/about/wms11/1.1.1/site/OGCTestData/wms/1.1.1/spec/wms1.1.1.html)核对步长及零分辨率连续域含义；数值使用可精确共同缩放到64位整数的十进制，不以浮点舍入接受越格值。时间区间当前只确认完整公历日期/UTC时刻（至微秒）及固定日、时、分、秒期间；变长月年、闰秒、其他不能可靠确认的区间保留为未支持的来源选择，不假称完整历法解释或服务器实际数据已核验。原始枚举值与current许可仍按明确声明处理。
+
+适配层仍有有界临时节点树，不宣称因使用Expat就天然实现常量内存流式处理。自有XML临时容器与Expat原生块/重分配峰值接实际分配账本，解释输出另按输入和结构预留；有效继承展开、输出容器、来源与外部持有快照分别保持租约。字段上限64KiB，结构按运行时节点/深度及计划展开额度检查，另有256层后端安全上限；正文上限不保证每个达上限文档在剩余总预算下必能成功。没有把这些证据扩大为任意标准库/OS分配或进程RSS硬上限。
+
+发现沿同一逻辑任务执行准备、网络和CPU解析/CRS解释，不重置总期限、不返还尚在用的节点配额。返回能力保留实际版本、真实格式候选、命名父层/纯分组、逐层范围、维度声明与不可解释CRS原因；Name作为请求身份不被Title或首项替代，也不擅自裁掉首尾空格。能力刷新不改已有来源，关闭不消灭外部只读数据；退账与真实最后引用释放对应。缺省维度不通过枚举、猜首值或自行取最近值补齐，动态实际采用值未返回时不伪造已知时刻。
+
+请求构造按版本处理SRS/CRS及BBOX，非方形图像尺寸不随BBOX交换；合并已有Query时保留非冲突编码，重复/冲突协议键或秘密载体明确拒绝，不选择另一个端点试探。测试对照独立字面量、受控服务端计数、取消/期限及跨线程保留释放；移位安装调用者仅用公开C++14接口做真实HTTPS能力发现和来源创建。这里没有GetMap执行、PNG/地图显示、GUI或Linux验收；准确测试数量、提交和下一步仅见项目状态。
+
+### 3.10 真实WMS样本与容错边界
+
+所有者先后提供三十四组对应能力XML及链接，允许纳入版本管理。固定[脱敏样本与清单](../tests/fixtures/wms/real-world/README.md)保留实际版本、编码、层级、字段和上游访问条件；只移除联系人、正文联系地址、非语义注释及数字服务地址身份。样本04原注释含请求者地址，已排除；原件和原始摘要只留本地，不将派生摘要误写成原始网络响应摘要。
+
+- 二十四份1.3.0、十份1.1.1，共5041个图层节点；样本03有457个图层节点及90,072项有效展开。容错补充前，只改显式计划额度为100,000的对照在原512MiB总预算内解析成功；这证明默认展开限额与XML语法错误需要分开，不证明全部CRS解释/最终地图可用。
+- 新增样本11含1608个命名层并在原解析器通过；12/14涉及同名样式，13/28/29/30存在空Title，15/23的地理范围含越界数值，18/24也含安全空DTD，31—34沿用数据集式服务名称。新增样本13约673万项物化继承展开是原逐层复制表示的资源限制，不能仅归咎于不规范标签或从数MiB正文推导默认资源足够。
+- 样本01含倒置范围，07含子层同名样式重新声明，10把服务名称写成数据集名称；原严格解析返回`InvalidCapabilities`。这些记录只定位实际拒绝的直接原因，不把“不合规范”与“没有可安全使用的数据”画等号。
+- 样本08是ISO-8859-1，包含`VendorSpecificCapabilities EMPTY`内部DTD。重新核对[WMS1.1.1附录示例](https://docs.ogc.org/is/01-068r3/01-068r3.pdf)也含该声明；[官方DTD](https://schemas.opengis.net/wms/1.1.1/WMS_MS_Capabilities.dtd)另归档原字节和摘要。无内容元素声明与实体替换、默认属性注入必须分别处理，不能仅用“含内部子集”代表危险实体。
+- 再次静态核对固定QGIS能力解析器对MapServer同名样式的子层覆盖处理；关键文件哈希与前序回执一致。研究只用于解释可行兼容策略，没有复用GPL实现或运行QGIS；不照搬其其他端点、CRS或安全兜底。
+- 所有者选择可确定的修复/忽略需留记录，尽量兼容不规范服务并由用户交互层适当提示；[容错补充设计](superpowers/specs/2026-10-22-wms-capabilities-tolerance-design.md)将元数据处理、可用性和诊断分开，安全/资源/坐标与请求身份不放宽。具体实现/验证状态以项目状态为准，保存链接不代表已联网测试这些服务。
+
+### 3.11 容错策略的跨实现定向对照
+
+按所有者补充要求，以三十四份样本已暴露的问题对照QGIS、ArcGIS与其他开源实现。QGIS使用已核对身份的本地源码；OpenLayers固定`v10.11.0`、GDAL固定`v3.13.3`取得具名文件、长度与SHA-256。Context7只定位文档入口，不用滚动摘要替代固定文件。下面均为源码/官方文档证据，未运行这些参考客户端，也未复制其实现到产品。
+
+| 参考与准确入口 | 已核对行为 | 本项目取舍 |
+| --- | --- | --- |
+| QGIS `qgswmscapabilities.cpp`的`parseCapabilitiesDom`、`parseService`、`parseLayer`，固定文件身份与前序回执一致 | 服务Name不作为严格字面量门槛；逐字段取得层名/标题，缺标题不在该解析函数内拒绝整服务；为MapServer主动用子层同名Style覆盖继承值 | 支持标签与请求身份分离，以及有记录的子层样式覆盖；不把这些静态观察称为本批样本在QGIS已实测 |
+| QGIS同文件范围分支与`qgsrectangle.h`构造/normalize | 数字中逗号替换为点，矩形构造可归一化端点；带非默认SRS的旧地理范围可尝试允许ballpark的变换 | 不直接照搬猜测性数字/轴/范围修复或精度降级；坏的可选范围可局部忽略，合法其他范围与显式视图仍可使用 |
+| QGIS `qgswmscapabilities.h`的`QStringList`及[Qt隐式共享](https://doc.qt.io/qt-6/implicit-sharing.html) | 继承赋值不必等于每层深拷贝；写入和部分非const访问可能分离，源码赋值本身不能推出运行内存 | 借鉴共享不可变数据的思路，用标准C++14拥有块而不是引入Qt；账本、实际物化、复制和最后释放仍需自身验证 |
+| [GDAL WMS元数据源](https://github.com/OSGeo/gdal/blob/v3.13.3/frmts/wms/wmsmetadataset.cpp)的`ExploreLayer`、`AddSubDataset` | 缺Title可用Name作子数据集描述；1.1.1误用CRS属性有明确兼容告警；沿父节点传递已选范围，而不是构造全GUI能力模型 | 借鉴小范围兼容加警告，不复用其进程级一次性告警，也不照搬首个CRS/范围选择或隐藏其他真实候选 |
+| [OpenLayers WMSCapabilities](https://github.com/openlayers/openlayers/blob/v10.11.0/src/ol/format/WMSCapabilities.js)及同版本`xsd.js` | 命名空间/local name分派、字段读取与结果对象分开；Style/CRS数组继承拼接，范围字段可得到未定义值；该读取器不等于请求就绪验证器 | 保留解析与可使用性分层；不把“读到对象”当可请求成功，不直接搬用同名样式拼接或整字段替换作为本项目继承规则 |
+| [ArcGIS Pro WMS说明](https://doc.esri.com/en/arcgis-pro/latest/help/data/services/use-wms-services.html)及[WmsLayerInfo API](https://developers.arcgis.com/net/api-reference/api/net/Esri.ArcGISRuntime/Esri.ArcGISRuntime.Ogc.WmsLayerInfo.html) | 文档区分请求Name和显示Title、按子层查看能力/CRS；API分别公开Name、Title、Extent及子层 | 借鉴身份/显示分层与按层提示；没有据此确认闭源解析器如何处理空标题、冲突样式或坏范围，也不复制其自动换服务CRS/重投影行为 |
+
+另以样本独立计算**保持顺序的有效CRS列表**：01为193,182个逐层条目、可共享列表5,854项；03为88,201个逐层条目、列表193项；13为6,728,735个逐层条目、列表7,963项，三者各只有一个相同有序列表块。这是结构计数，不是生产内存、耗时或全部CRS解释性能测量。由此修订[容错补充稿](superpowers/specs/2026-10-22-wms-capabilities-tolerance-design.md)：将同快照只读CRS列表共享及相应公开访问变化一并纳入，所有者已书面认可，避免仅把当前重复展开的代价归为服务过大或简单加预算。
+
+所有参考只提供候选方法。每个被采用的兼容规则都必须有本项目的输入、诊断、结果/不可用选择及安全反例测试；当前具体批准/实现/测试结果仍见项目状态。
+
 ## 4. 研究专题与产物入口
 
 | 专题 | 要回答的问题 | 预期产物 |

@@ -35,4 +35,8 @@ Result<std::shared_ptr<TaskHandle>> MapSession::ResolveCrs(const CrsDefinition& 
 {
     return runtime->ResolveCrs(record->value.sessionId, definition);
 }
+Result<std::shared_ptr<TaskHandle>> MapSession::DiscoverWms(const WmsConnectionSpec& connectionSpec)
+{
+    return runtime->DiscoverWms(record->value.sessionId, connectionSpec);
+}
 } // namespace mapweaver

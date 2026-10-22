@@ -316,6 +316,24 @@ Result<std::string> BuildReference(PJ_CONTEXT* context, const PJ* object, const 
 }
 } // namespace
 
+struct CrsBatch
+{
+    CrsBatch(AllocationLease lease, std::shared_ptr<const ResourceBundle> bundle, BudgetLedger ledger, std::shared_ptr<const void> ownerIdentity, const WorkContext& work, const BudgetLimits& limits)
+        : lease(std::move(lease)), bundle(std::move(bundle)), ledger(std::move(ledger)), ownerIdentity(std::move(ownerIdentity)), work(work), limits(limits), context(nullptr, proj_context_destroy)
+    {
+    }
+    // 租约先声明、最后析构；上下文先于它使用的私有VFS释放。
+    AllocationLease lease;
+    std::shared_ptr<const ResourceBundle> bundle;
+    BudgetLedger ledger;
+    std::shared_ptr<const void> ownerIdentity;
+    const WorkContext work;
+    const BudgetLimits limits;
+    std::unique_ptr<DatabaseVfs> databaseVfs;
+    ProjContext context;
+    std::size_t numResolved = 0;
+};
+
 Result<std::shared_ptr<const CrsSnapshot>> CrsResolver::Resolve(const CrsDefinition& definition, const ResourceLocations& locations, BudgetLedger ledger, std::shared_ptr<const void> ownerIdentity, const WorkContext& work, const BudgetLimits& limits)
 {
     const auto valid = ValidateInput(definition, limits);
@@ -332,32 +350,89 @@ Result<std::shared_ptr<const CrsSnapshot>> CrsResolver::Resolve(const CrsDefinit
     {
         return Result<std::shared_ptr<const CrsSnapshot>>::Failure(opened.GetStatus());
     }
-    // 本任务原生解析/SQLite缓存的保守工作预留；不是对任意后端分配的进程RSS保证。
-    const auto nativeReservation = ledger.TryReserve(64ULL * 1024 * 1024 + static_cast<std::uint64_t>(definition.text.size()) * 32);
+    return ResolvePrepared(definition, *opened.GetValue(), std::move(ledger), std::move(ownerIdentity), work, limits);
+}
+
+Result<std::shared_ptr<const CrsSnapshot>> CrsResolver::ResolvePrepared(const CrsDefinition& definition, const std::shared_ptr<const ResourceBundle>& bundle, BudgetLedger ledger, std::shared_ptr<const void> ownerIdentity, const WorkContext& work, const BudgetLimits& limits)
+{
+    const auto valid = ValidateInput(definition, limits);
+    if (!valid.IsSuccess())
+    {
+        return Result<std::shared_ptr<const CrsSnapshot>>::Failure(valid);
+    }
+    const auto batch = CreateBatch(bundle, std::move(ledger), std::move(ownerIdentity), work, limits);
+    return batch.IsSuccess() ? ResolveInBatch(definition, **batch.GetValue()) : Result<std::shared_ptr<const CrsSnapshot>>::Failure(batch.GetStatus());
+}
+
+Result<std::shared_ptr<CrsBatch>> CrsResolver::CreateBatch(const std::shared_ptr<const ResourceBundle>& bundle, BudgetLedger ledger, std::shared_ptr<const void> ownerIdentity, const WorkContext& work, const BudgetLimits& limits)
+{
+    using Output = Result<std::shared_ptr<CrsBatch>>;
+    if (work.IsStopRequested())
+    {
+        return Output::Failure(work.GetStopStatus());
+    }
+    if (!bundle)
+    {
+        return Output::Failure(CrsFailure(StatusCode::MissingResource, "Verified CRS database is required"));
+    }
+    // 上下文全部存活时间持有保守工作预留；不是对任意后端分配的进程RSS保证。
+    const auto nativeReservation = ledger.TryReserve(64ULL * 1024 * 1024 + sizeof(CrsBatch) + 4096);
     if (!nativeReservation.IsSuccess())
     {
-        return Result<std::shared_ptr<const CrsSnapshot>>::Failure(nativeReservation.GetStatus());
+        return Output::Failure(nativeReservation.GetStatus());
     }
-    const auto bundle = *opened.GetValue();
-    DatabaseVfs databaseVfs(bundle);
-    const ProjContext context(proj_context_create(), proj_context_destroy);
-    if (!context || !databaseVfs.IsRegistered())
+    return Output::Success(std::make_shared<CrsBatch>(*nativeReservation.GetValue(), bundle, std::move(ledger), std::move(ownerIdentity), work, limits));
+}
+
+Result<std::shared_ptr<const CrsSnapshot>> CrsResolver::ResolveInBatch(const CrsDefinition& definition, CrsBatch& batch)
+{
+    const auto& work = batch.work;
+    const auto& limits = batch.limits;
+    auto& ledger = batch.ledger;
+    const auto& bundle = batch.bundle;
+    const auto valid = ValidateInput(definition, limits);
+    if (!valid.IsSuccess())
     {
-        return Result<std::shared_ptr<const CrsSnapshot>>::Failure(CrsFailure(StatusCode::ResourceExhausted, "CRS backend context could not be created"));
+        return Result<std::shared_ptr<const CrsSnapshot>>::Failure(valid);
     }
-    proj_log_level(context.get(), PJ_LOG_NONE);
-    proj_context_set_enable_network(context.get(), 0);
-    proj_context_set_file_finder(context.get(), DenyResource, nullptr);
-    const PROJ_FILE_API fileApi{1, DenyOpen, DenyRead, DenyWrite, DenySeek, DenyTell, DenyClose, DenyExists, DenyMkdir, DenyUnlink, DenyRename};
-    if (!proj_context_set_fileapi(context.get(), &fileApi, nullptr))
+    if (work.IsStopRequested())
     {
-        return Result<std::shared_ptr<const CrsSnapshot>>::Failure(CrsFailure(StatusCode::InternalError, "Restricted CRS file API setup failed"));
+        return Result<std::shared_ptr<const CrsSnapshot>>::Failure(work.GetStopStatus());
     }
-    proj_context_set_sqlite3_vfs_name(context.get(), databaseVfs.GetName());
-    if (!proj_context_set_database_path(context.get(), "mapweaver-proj.db", nullptr, nullptr))
+    const auto inputReservation = ledger.TryReserve(static_cast<std::uint64_t>(definition.text.size()) * 32);
+    if (!inputReservation.IsSuccess())
     {
-        return Result<std::shared_ptr<const CrsSnapshot>>::Failure(CrsFailure(StatusCode::MissingResource, "Verified CRS database could not be opened"));
+        return Result<std::shared_ptr<const CrsSnapshot>>::Failure(inputReservation.GetStatus());
     }
+    if (!batch.context || batch.numResolved == 32)
+    {
+        batch.context.reset();
+        batch.databaseVfs.reset(new DatabaseVfs(bundle));
+        batch.context.reset(proj_context_create());
+        batch.numResolved = 0;
+        if (!batch.context || !batch.databaseVfs->IsRegistered())
+        {
+            batch.context.reset();
+            return Result<std::shared_ptr<const CrsSnapshot>>::Failure(CrsFailure(StatusCode::ResourceExhausted, "CRS backend context could not be created"));
+        }
+        proj_log_level(batch.context.get(), PJ_LOG_NONE);
+        proj_context_set_enable_network(batch.context.get(), 0);
+        proj_context_set_file_finder(batch.context.get(), DenyResource, nullptr);
+        const PROJ_FILE_API fileApi{1, DenyOpen, DenyRead, DenyWrite, DenySeek, DenyTell, DenyClose, DenyExists, DenyMkdir, DenyUnlink, DenyRename};
+        if (!proj_context_set_fileapi(batch.context.get(), &fileApi, nullptr))
+        {
+            batch.context.reset();
+            return Result<std::shared_ptr<const CrsSnapshot>>::Failure(CrsFailure(StatusCode::InternalError, "Restricted CRS file API setup failed"));
+        }
+        proj_context_set_sqlite3_vfs_name(batch.context.get(), batch.databaseVfs->GetName());
+        if (!proj_context_set_database_path(batch.context.get(), "mapweaver-proj.db", nullptr, nullptr))
+        {
+            batch.context.reset();
+            return Result<std::shared_ptr<const CrsSnapshot>>::Failure(CrsFailure(StatusCode::MissingResource, "Verified CRS database could not be opened"));
+        }
+    }
+    batch.numResolved++;
+    const auto& context = batch.context;
     ProjObject object(nullptr, proj_destroy);
     if (definition.dialect == CrsDialect::Authority)
     {
@@ -503,7 +578,7 @@ Result<std::shared_ptr<const CrsSnapshot>> CrsResolver::Resolve(const CrsDefinit
     }
     auto record = std::make_shared<CrsRecord>();
     record->lease = *reservation.GetValue();
-    record->ownerIdentity = std::move(ownerIdentity);
+    record->ownerIdentity = batch.ownerIdentity;
     record->definition = definition;
     record->kind = kind;
     record->axes = std::move(axes);

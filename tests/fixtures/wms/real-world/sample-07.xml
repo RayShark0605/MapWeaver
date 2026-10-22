@@ -1,0 +1,1788 @@
+<?xml version='1.0' encoding="UTF-8" standalone="no" ?>
+<WMS_Capabilities version="1.3.0" updateSequence="2024-11-10T17:00+0200"  xmlns="http://www.opengis.net/wms"   xmlns:sld="http://www.opengis.net/sld"   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"   xmlns:ms="http://mapserver.gis.umn.edu/mapserver"   xsi:schemaLocation="http://www.opengis.net/wms http://schemas.opengis.net/wms/1.3.0/capabilities_1_3_0.xsd  http://www.opengis.net/sld http://schemas.opengis.net/sld/1.1.0/sld_capabilities.xsd  http://mapserver.gis.umn.edu/mapserver https://kaart.maaamet.ee/wms/alus?service=WMS&amp;version=1.3.0&amp;request=GetSchemaExtension">
+<Service>
+  <Name>WMS</Name>
+  <Title>Maa- ja Ruumiameti aluskaardid / Estonian Land and Spatial Development Board Basemaps</Title>
+  <Abstract>WMS sisaldab järgmisi andmekihte: haldus- ja asustusjaotus, värviline ja mustvalge Eesti põhikaart, ajakohane ortofoto, ajakohane metsanduslik ortofoto, mullakaart, baaskaardi maakatte kihid, Corine maakatte kihid, kaardilehtede kartogrammid.   /   WMS contains following layers: administrative and settlement units, colored and grayscale Estonian Basic Map, ortophoto, CIR-NGR ortophoto, soil  map, land cover layers (Basemap and Corine), cartogram grid.</Abstract>
+        <KeywordList>
+          <Keyword>halduspiirid</Keyword>
+          <Keyword>põhikaart</Keyword>
+          <Keyword>ortofoto</Keyword>
+          <Keyword>mullakaart</Keyword>
+          <Keyword>baaskaart</Keyword>
+          <Keyword>Corine</Keyword>
+          <Keyword>kaardilehed</Keyword>
+          <Keyword>administrative borders</Keyword>
+          <Keyword>basemap</Keyword>
+          <Keyword>ortophoto</Keyword>
+          <Keyword>soil map</Keyword>
+          <Keyword>Corine</Keyword>
+        </KeywordList>
+  <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://kaart.maaamet.ee/wms/alus?"/>
+  
+  <Fees>tasuta / none</Fees>
+  <AccessConstraints>none</AccessConstraints>
+  <MaxWidth>4096</MaxWidth>
+  <MaxHeight>4096</MaxHeight>
+</Service>
+
+<Capability>
+  <Request>
+    <GetCapabilities>
+      <Format>text/xml</Format>
+      <DCPType>
+        <HTTP>
+          <Get><OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://kaart.maaamet.ee/wms/alus?"/></Get>
+          <Post><OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://kaart.maaamet.ee/wms/alus?"/></Post>
+        </HTTP>
+      </DCPType>
+    </GetCapabilities>
+    <GetMap>
+      <Format>image/png</Format>
+      <Format>image/jpeg</Format>
+      <Format>image/gif</Format>
+      <DCPType>
+        <HTTP>
+          <Get><OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://kaart.maaamet.ee/wms/alus?"/></Get>
+          <Post><OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://kaart.maaamet.ee/wms/alus?"/></Post>
+        </HTTP>
+      </DCPType>
+    </GetMap>
+    <GetFeatureInfo>
+      <Format>text/plain</Format>
+      <Format>application/vnd.ogc.gml</Format>
+      <DCPType>
+        <HTTP>
+          <Get><OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://kaart.maaamet.ee/wms/alus?"/></Get>
+          <Post><OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://kaart.maaamet.ee/wms/alus?"/></Post>
+        </HTTP>
+      </DCPType>
+    </GetFeatureInfo>
+  </Request>
+  <Exception>
+    <Format>XML</Format>
+    <Format>INIMAGE</Format>
+    <Format>BLANK</Format>
+  </Exception>
+  <Layer>
+    <Name>MA-ALUS</Name>
+    <Title>Maa- ja Ruumiameti aluskaardid</Title>
+    <Abstract>haldus- ja asustusjaotus, värviline ja mustvalge Eesti põhikaart, ajakohane ortofoto, ajakohane metsanduslik ortofoto, mullakaart, baaskaardi maakatte kihid, Corine maakatte kihid, kaardilehtede kartogrammid</Abstract>
+    <KeywordList>
+     <Keyword>halduspiirid</Keyword>
+     <Keyword>põhikaart</Keyword>
+     <Keyword>ortofoto</Keyword>
+     <Keyword>mullakaart</Keyword>
+     <Keyword>baaskaart</Keyword>
+     <Keyword>Corine</Keyword>
+     <Keyword>kaardilehed</Keyword>
+     <Keyword>administrative borders</Keyword>
+     <Keyword>basemap</Keyword>
+     <Keyword>ortophoto</Keyword>
+     <Keyword>soil map</Keyword>
+     <Keyword>Corine</Keyword>
+    </KeywordList>
+    <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>20.373</westBoundLongitude>
+        <eastBoundLongitude>29.4338</eastBoundLongitude>
+        <southBoundLatitude>56.7458</southBoundLatitude>
+        <northBoundLatitude>60.4349</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+    <BoundingBox CRS="EPSG:3301"
+                minx="6.3e+06" miny="300000" maxx="6.7e+06" maxy="800000" />
+    <Attribution>
+        <Title>Maa- ja Ruumiamet / Estonian Land and Spatial Development Board</Title>
+        <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://maaaruum.ee"/>
+    </Attribution>
+    <MaxScaleDenominator>3.3e+06</MaxScaleDenominator>
+    <Layer>
+    <Title>Põhikaardid</Title>
+    <Layer queryable="0" opaque="1" cascaded="0">
+        <Name>pohi_vr2</Name>
+        <Title>Põhikaart</Title>
+        <Abstract>Värviline rasteriseeritud Eesti Põhikaart 1:10 000</Abstract>
+        <KeywordList>
+          <Keyword>põhikaart</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.5928</westBoundLongitude>
+        <eastBoundLongitude>28.2755</eastBoundLongitude>
+        <southBoundLatitude>57.4533</southBoundLatitude>
+        <northBoundLatitude>59.8517</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.375e+06" miny="365000" maxx="6.635e+06" maxy="740000" />
+        <MaxScaleDenominator>24010</MaxScaleDenominator>
+    </Layer>
+    <Layer queryable="0" opaque="1" cascaded="0">
+        <Name>pohi_vv</Name>
+        <Title>Reljeefvarjutusega põhikaart</Title>
+        <Abstract>Reljeefvarjutusega rasteriseeritud värviline Eesti Põhikaart 1:10 000</Abstract>
+        <KeywordList>
+          <Keyword>põhikaart</Keyword>
+          <Keyword> reljeef</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.5928</westBoundLongitude>
+        <eastBoundLongitude>28.2755</eastBoundLongitude>
+        <southBoundLatitude>57.4533</southBoundLatitude>
+        <northBoundLatitude>59.8517</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.375e+06" miny="365000" maxx="6.635e+06" maxy="740000" />
+        <MaxScaleDenominator>24010</MaxScaleDenominator>
+    </Layer>
+    <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>pohi_mvr2</Name>
+        <Title>Mustvalge põhikaart</Title>
+        <Abstract>Mustvalge rasteriseeritud Eesti Põhikaart 1:10 000</Abstract>
+        <KeywordList>
+          <Keyword>põhikaart</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.5928</westBoundLongitude>
+        <eastBoundLongitude>28.2755</eastBoundLongitude>
+        <southBoundLatitude>57.4533</southBoundLatitude>
+        <northBoundLatitude>59.8517</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.375e+06" miny="365000" maxx="6.635e+06" maxy="740000" />
+        <MaxScaleDenominator>24010</MaxScaleDenominator>
+    </Layer>
+    </Layer>
+    <Layer>
+    <Title>Ortofotod</Title>
+    <Layer queryable="0" opaque="1" cascaded="0">
+        <Name>of10000</Name>
+        <Title>Ortofoto</Title>
+        <Abstract>Eesti topokaardistuse tarbeks toodetud ortofotod katavad kogu riigi territooriumi (va Vene piiri äärsed alad Kagu-Eestis) ja vastavad mõõtkavale 1:5 000- 1:10 000 ehk on piksli suurusega 25-50 cm. Tiheasustusega alade ortofotod toodetakse piksli suurusega 10-16 cm.</Abstract>
+        <KeywordList>
+          <Keyword>ortofoto</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.5928</westBoundLongitude>
+        <eastBoundLongitude>28.2755</eastBoundLongitude>
+        <southBoundLatitude>57.4533</southBoundLatitude>
+        <northBoundLatitude>59.8517</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.375e+06" miny="365000" maxx="6.635e+06" maxy="740000" />
+        <MaxScaleDenominator>24010</MaxScaleDenominator>
+    </Layer>
+    <Layer queryable="0" opaque="1" cascaded="0">
+        <Name>cir_ngr</Name>
+        <Title>Metsanduslik ortofoto</Title>
+        <Abstract>Valevärvi (CIR-NGR) metsanduslikud ortofotod.</Abstract>
+        <KeywordList>
+          <Keyword>ortofoto</Keyword>
+          <Keyword>cir</Keyword>
+          <Keyword>ngr</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.5928</westBoundLongitude>
+        <eastBoundLongitude>28.3643</eastBoundLongitude>
+        <southBoundLatitude>57.4506</southBoundLatitude>
+        <northBoundLatitude>59.8517</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.375e+06" miny="365000" maxx="6.635e+06" maxy="745000" />
+        <MaxScaleDenominator>24010</MaxScaleDenominator>
+    </Layer>
+    </Layer>
+    <Layer>
+    <Title>Mullakaart</Title>
+    <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>mullaraster</Name>
+        <Title>Rasteriseeritud mullakaart</Title>
+        <Abstract>Andmed Eesti mullastiku kohta 1:10 000. Katab peaaegu kogu Eesti territooriumi. Andmed puuduvad linnade, veealade ja mullastikuta laidude kohal.</Abstract>
+        <KeywordList>
+          <Keyword>mullakaart</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.5928</westBoundLongitude>
+        <eastBoundLongitude>28.2755</eastBoundLongitude>
+        <southBoundLatitude>57.4533</southBoundLatitude>
+        <northBoundLatitude>59.8517</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.375e+06" miny="365000" maxx="6.635e+06" maxy="740000" />
+        <MaxScaleDenominator>10100</MaxScaleDenominator>
+    </Layer>
+    </Layer>
+    <Layer>
+      <Name>CORINE</Name>
+      <Title>Topo250</Title>
+      <Abstract>Eesti topograafia andmekogu üldistatud andmed 1:250 000.</Abstract>
+        <Style>
+          <Name>default</Name>
+          <Title>default</Title>
+          <LegendURL width="138" height="165">
+             <Format>PNG</Format>
+             <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://kaart.maaamet.ee/wms/alus?version=1.3.0&amp;service=WMS&amp;request=GetLegendGraphic&amp;sld_version=1.1.0&amp;layer=CORINE&amp;format=PNG&amp;STYLE=default"/>
+          </LegendURL>
+        </Style>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>topo250_mets_poosastik</Name>
+        <Title>mets/põõsastik</Title>
+        <Abstract>Metsad ja põõsastikud (1:250 000)</Abstract>
+        <KeywordList>
+          <Keyword>mets</Keyword>
+          <Keyword> põõsastik</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <Style>
+          <Name>default</Name>
+          <Title>default</Title>
+          <LegendURL width="130" height="25">
+             <Format>image/png</Format>
+             <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://kaart.maaamet.ee/wms/alus?version=1.3.0&amp;service=WMS&amp;request=GetLegendGraphic&amp;sld_version=1.1.0&amp;layer=topo250_mets_poosastik&amp;format=image/png&amp;STYLE=default"/>
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>120000</MinScaleDenominator>
+        <MaxScaleDenominator>420000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>topo250_margala</Name>
+        <Title>märgala</Title>
+        <Abstract>Märgalad (1:250 000)</Abstract>
+        <KeywordList>
+          <Keyword>märgala</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <Style>
+          <Name>default</Name>
+          <Title>default</Title>
+          <LegendURL width="90" height="25">
+             <Format>image/png</Format>
+             <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://kaart.maaamet.ee/wms/alus?version=1.3.0&amp;service=WMS&amp;request=GetLegendGraphic&amp;sld_version=1.1.0&amp;layer=topo250_margala&amp;format=image/png&amp;STYLE=default"/>
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>120000</MinScaleDenominator>
+        <MaxScaleDenominator>420000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>topo250_lage</Name>
+        <Title>lage ala</Title>
+        <Abstract>Lagedad alad (1:250 000)</Abstract>
+        <KeywordList>
+          <Keyword>lage</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <Style>
+          <Name>default</Name>
+          <Title>default</Title>
+          <LegendURL width="90" height="25">
+             <Format>image/png</Format>
+             <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://kaart.maaamet.ee/wms/alus?version=1.3.0&amp;service=WMS&amp;request=GetLegendGraphic&amp;sld_version=1.1.0&amp;layer=topo250_lage&amp;format=image/png&amp;STYLE=default"/>
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>120000</MinScaleDenominator>
+        <MaxScaleDenominator>420000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>topo250_meri</Name>
+        <Title>meri</Title>
+        <Abstract>Meri (1:250 000)</Abstract>
+        <KeywordList>
+          <Keyword>meri</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <Style>
+          <Name>default</Name>
+          <Title>default</Title>
+          <LegendURL width="65" height="25">
+             <Format>image/png</Format>
+             <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://kaart.maaamet.ee/wms/alus?version=1.3.0&amp;service=WMS&amp;request=GetLegendGraphic&amp;sld_version=1.1.0&amp;layer=topo250_meri&amp;format=image/png&amp;STYLE=default"/>
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>120000</MinScaleDenominator>
+        <MaxScaleDenominator>420000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>topo250_asustus</Name>
+        <Title>asustus</Title>
+        <Abstract>Asustus (1:250 000)</Abstract>
+        <KeywordList>
+          <Keyword>asustus</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <Style>
+          <Name>default</Name>
+          <Title>default</Title>
+          <LegendURL width="85" height="25">
+             <Format>image/png</Format>
+             <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://kaart.maaamet.ee/wms/alus?version=1.3.0&amp;service=WMS&amp;request=GetLegendGraphic&amp;sld_version=1.1.0&amp;layer=topo250_asustus&amp;format=image/png&amp;STYLE=default"/>
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>120000</MinScaleDenominator>
+        <MaxScaleDenominator>420000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>topo250_valismaa</Name>
+        <Title>välismaa</Title>
+        <Abstract>Välismaa</Abstract>
+        <KeywordList>
+          <Keyword>välismaa</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <Style>
+          <Name>default</Name>
+          <Title>default</Title>
+          <LegendURL width="138" height="25">
+             <Format>image/png</Format>
+             <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://kaart.maaamet.ee/wms/alus?version=1.3.0&amp;service=WMS&amp;request=GetLegendGraphic&amp;sld_version=1.1.0&amp;layer=topo250_valismaa&amp;format=image/png&amp;STYLE=default"/>
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>120000</MinScaleDenominator>
+        <MaxScaleDenominator>420000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>COR_NEST</Name>
+        <Title>piiritagune maakasutus</Title>
+        <Abstract>Piiritagune maakasutus (1:120 000)</Abstract>
+        <KeywordList>
+          <Keyword>maakasutus</Keyword>
+          <Keyword> naaberriigid</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <MinScaleDenominator>120000</MinScaleDenominator>
+        <MaxScaleDenominator>420000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>COR_NEST_TEKST</Name>
+        <Title>piiritagune kohanimi</Title>
+        <Abstract>Piiritagused kohanimed (1:120 000)</Abstract>
+        <KeywordList>
+          <Keyword>kohanimi</Keyword>
+          <Keyword> kohanimed</Keyword>
+          <Keyword> naaberriigid</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <MinScaleDenominator>120000</MinScaleDenominator>
+        <MaxScaleDenominator>420000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>topo250_vooluvesi</Name>
+        <Title>vooluvesi</Title>
+        <Abstract>Jõed, kanalid (1:250 000)</Abstract>
+        <KeywordList>
+          <Keyword>jõgi</Keyword>
+          <Keyword> jõed</Keyword>
+          <Keyword> vooluveekogu</Keyword>
+          <Keyword> kanal</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <MinScaleDenominator>120000</MinScaleDenominator>
+        <MaxScaleDenominator>420000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>topo250_seisuveekogu</Name>
+        <Title>seisuveekogu</Title>
+        <Abstract>Seisuveekogud (1:250 000)</Abstract>
+        <KeywordList>
+          <Keyword>seisuveekogu</Keyword>
+          <Keyword> järv</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <Style>
+          <Name>default</Name>
+          <Title>default</Title>
+          <LegendURL width="123" height="25">
+             <Format>image/png</Format>
+             <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://kaart.maaamet.ee/wms/alus?version=1.3.0&amp;service=WMS&amp;request=GetLegendGraphic&amp;sld_version=1.1.0&amp;layer=topo250_seisuveekogu&amp;format=image/png&amp;STYLE=default"/>
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>120000</MinScaleDenominator>
+        <MaxScaleDenominator>420000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>topo250_vooluveekogu</Name>
+        <Title>vooluveekogu</Title>
+        <Abstract>Vooluveekogud (1:250 000)</Abstract>
+        <KeywordList>
+          <Keyword>vooluveekogu</Keyword>
+          <Keyword> jõgi</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <Style>
+          <Name>default</Name>
+          <Title>default</Title>
+          <LegendURL width="122" height="25">
+             <Format>image/png</Format>
+             <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://kaart.maaamet.ee/wms/alus?version=1.3.0&amp;service=WMS&amp;request=GetLegendGraphic&amp;sld_version=1.1.0&amp;layer=topo250_vooluveekogu&amp;format=image/png&amp;STYLE=default"/>
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>120000</MinScaleDenominator>
+        <MaxScaleDenominator>420000</MaxScaleDenominator>
+      </Layer>
+    </Layer>
+    <Layer>
+      <Name>BAASKAART</Name>
+      <Title>Baaskaart</Title>
+      <Abstract>Eesti Baaskaart 1:50000</Abstract>
+        <Style>
+          <Name>default</Name>
+          <Title>default</Title>
+          <LegendURL width="162" height="305">
+             <Format>PNG</Format>
+             <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://kaart.maaamet.ee/wms/alus?version=1.3.0&amp;service=WMS&amp;request=GetLegendGraphic&amp;sld_version=1.1.0&amp;layer=BAASKAART&amp;format=PNG&amp;STYLE=default"/>
+          </LegendURL>
+        </Style>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>BK_NEST</Name>
+        <Title>piiritagune maakasutus</Title>
+        <Abstract>Piiritagune maakasutus (1:24 000), Baaskaart.</Abstract>
+        <KeywordList>
+          <Keyword>naaberriigid</Keyword>
+          <Keyword> maakasutus</Keyword>
+          <Keyword> baaskaart</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <MinScaleDenominator>24000</MinScaleDenominator>
+        <MaxScaleDenominator>120000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>BK_NEST_VEED</Name>
+        <Title>piiritagune vetevõrk</Title>
+        <Abstract>Piiritagune vetevõrk (1:24 000), Baaskaart.</Abstract>
+        <KeywordList>
+          <Keyword>naaberriigid</Keyword>
+          <Keyword> vetevõrk</Keyword>
+          <Keyword> baaskaart</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <MinScaleDenominator>24000</MinScaleDenominator>
+        <MaxScaleDenominator>120000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>BK_NEST_TEKST</Name>
+        <Title>piiritagune kohanimi</Title>
+        <Abstract>Piiritagused kohanimed (1:24 000), Baaskaart.</Abstract>
+        <KeywordList>
+          <Keyword>naaberriigid</Keyword>
+          <Keyword> kohanimi</Keyword>
+          <Keyword> kohanimed</Keyword>
+          <Keyword> baaskaart</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <MinScaleDenominator>24000</MinScaleDenominator>
+        <MaxScaleDenominator>120000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>BK_MERI</Name>
+        <Title>meri</Title>
+        <Abstract>Meri (1:24 000), Baaskaart.</Abstract>
+        <KeywordList>
+          <Keyword>meri</Keyword>
+          <Keyword> seisuveekogu</Keyword>
+          <Keyword> baaskaart</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <MinScaleDenominator>24000</MinScaleDenominator>
+        <MaxScaleDenominator>120000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>BK_LAGE</Name>
+        <Title>rohumaa/lage ala</Title>
+        <Abstract>Lage ala (1:24 000), Baaskaart.</Abstract>
+        <KeywordList>
+          <Keyword>rohumaa</Keyword>
+          <Keyword> lage ala</Keyword>
+          <Keyword> baaskaart</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <MinScaleDenominator>24000</MinScaleDenominator>
+        <MaxScaleDenominator>120000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>BK_SOO</Name>
+        <Title>soo</Title>
+        <Abstract>Sood (1:24 000), Baaskaart.</Abstract>
+        <KeywordList>
+          <Keyword>soo</Keyword>
+          <Keyword> märgala</Keyword>
+          <Keyword> soovik</Keyword>
+          <Keyword> baaskaart</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <Style>
+          <Name>default</Name>
+          <Title>default</Title>
+          <LegendURL width="130" height="45">
+             <Format>image/png</Format>
+             <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://kaart.maaamet.ee/wms/alus?version=1.3.0&amp;service=WMS&amp;request=GetLegendGraphic&amp;sld_version=1.1.0&amp;layer=BK_SOO&amp;format=image/png&amp;STYLE=default"/>
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>24000</MinScaleDenominator>
+        <MaxScaleDenominator>120000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>BK_RABA</Name>
+        <Title>raba</Title>
+        <Abstract>Rabad (1:24 000), Baaskaart.</Abstract>
+        <KeywordList>
+          <Keyword>raba</Keyword>
+          <Keyword> märgala</Keyword>
+          <Keyword> baaskaart</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <Style>
+          <Name>default</Name>
+          <Title>default</Title>
+          <LegendURL width="137" height="45">
+             <Format>image/png</Format>
+             <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://kaart.maaamet.ee/wms/alus?version=1.3.0&amp;service=WMS&amp;request=GetLegendGraphic&amp;sld_version=1.1.0&amp;layer=BK_RABA&amp;format=image/png&amp;STYLE=default"/>
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>24000</MinScaleDenominator>
+        <MaxScaleDenominator>120000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>BK_PRUGIMAGI</Name>
+        <Title>prügimägi</Title>
+        <Abstract>Prügimäed (1:24 000), Baaskaart.</Abstract>
+        <KeywordList>
+          <Keyword>prügimägi</Keyword>
+          <Keyword> jäätmaa</Keyword>
+          <Keyword> baaskaart</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <Style>
+          <Name>default</Name>
+          <Title>default</Title>
+          <LegendURL width="99" height="25">
+             <Format>image/png</Format>
+             <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://kaart.maaamet.ee/wms/alus?version=1.3.0&amp;service=WMS&amp;request=GetLegendGraphic&amp;sld_version=1.1.0&amp;layer=BK_PRUGIMAGI&amp;format=image/png&amp;STYLE=default"/>
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>24000</MinScaleDenominator>
+        <MaxScaleDenominator>120000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>BK_POLD</Name>
+        <Title>põld/aianduslik maa</Title>
+        <Abstract>Põllumajanduslik maa (1:24 000), Baaskaart.</Abstract>
+        <KeywordList>
+          <Keyword>põld</Keyword>
+          <Keyword> aianduslik</Keyword>
+          <Keyword> põllumajanduslik</Keyword>
+          <Keyword> baaskaart</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <Style>
+          <Name>default</Name>
+          <Title>default</Title>
+          <LegendURL width="162" height="25">
+             <Format>image/png</Format>
+             <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://kaart.maaamet.ee/wms/alus?version=1.3.0&amp;service=WMS&amp;request=GetLegendGraphic&amp;sld_version=1.1.0&amp;layer=BK_POLD&amp;format=image/png&amp;STYLE=default"/>
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>24000</MinScaleDenominator>
+        <MaxScaleDenominator>120000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>BK_TURBAVALI</Name>
+        <Title>turbaväli</Title>
+        <Abstract>Turbaväljad (1:24 000), Baaskaart.</Abstract>
+        <KeywordList>
+          <Keyword>turbaväli</Keyword>
+          <Keyword> turbaväljad</Keyword>
+          <Keyword> baaskaart</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <Style>
+          <Name>default</Name>
+          <Title>default</Title>
+          <LegendURL width="90" height="25">
+             <Format>image/png</Format>
+             <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://kaart.maaamet.ee/wms/alus?version=1.3.0&amp;service=WMS&amp;request=GetLegendGraphic&amp;sld_version=1.1.0&amp;layer=BK_TURBAVALI&amp;format=image/png&amp;STYLE=default"/>
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>24000</MinScaleDenominator>
+        <MaxScaleDenominator>120000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>BK_METS</Name>
+        <Title>mets</Title>
+        <Abstract>Metsad (1:24 000), Baaskaart.</Abstract>
+        <KeywordList>
+          <Keyword>mets</Keyword>
+          <Keyword> baaskaart</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <Style>
+          <Name>default</Name>
+          <Title>default</Title>
+          <LegendURL width="68" height="25">
+             <Format>image/png</Format>
+             <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://kaart.maaamet.ee/wms/alus?version=1.3.0&amp;service=WMS&amp;request=GetLegendGraphic&amp;sld_version=1.1.0&amp;layer=BK_METS&amp;format=image/png&amp;STYLE=default"/>
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>24000</MinScaleDenominator>
+        <MaxScaleDenominator>120000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>BK_POOSASTIK</Name>
+        <Title>põõsastik</Title>
+        <Abstract>Põõsastikud (1:24 000), Baaskaart.</Abstract>
+        <KeywordList>
+          <Keyword>põõsastik</Keyword>
+          <Keyword> baaskaart</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <Style>
+          <Name>default</Name>
+          <Title>default</Title>
+          <LegendURL width="97" height="25">
+             <Format>image/png</Format>
+             <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://kaart.maaamet.ee/wms/alus?version=1.3.0&amp;service=WMS&amp;request=GetLegendGraphic&amp;sld_version=1.1.0&amp;layer=BK_POOSASTIK&amp;format=image/png&amp;STYLE=default"/>
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>24000</MinScaleDenominator>
+        <MaxScaleDenominator>120000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>BK_ASUSTUS</Name>
+        <Title>hoonestatud ala</Title>
+        <Abstract>Hoonestatud alad (1:24 000), Baaskaart.</Abstract>
+        <KeywordList>
+          <Keyword>hoonestus</Keyword>
+          <Keyword> hoonestatud</Keyword>
+          <Keyword> baaskaart</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <Style>
+          <Name>default</Name>
+          <Title>default</Title>
+          <LegendURL width="135" height="45">
+             <Format>image/png</Format>
+             <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://kaart.maaamet.ee/wms/alus?version=1.3.0&amp;service=WMS&amp;request=GetLegendGraphic&amp;sld_version=1.1.0&amp;layer=BK_ASUSTUS&amp;format=image/png&amp;STYLE=default"/>
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>24000</MinScaleDenominator>
+        <MaxScaleDenominator>120000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>BK_KARJAAR</Name>
+        <Title>karjäär</Title>
+        <Abstract>Karjäärid (1:24 000), Baaskaart.</Abstract>
+        <KeywordList>
+          <Keyword>karjäär</Keyword>
+          <Keyword> baaskaart</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <Style>
+          <Name>default</Name>
+          <Title>default</Title>
+          <LegendURL width="83" height="25">
+             <Format>image/png</Format>
+             <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://kaart.maaamet.ee/wms/alus?version=1.3.0&amp;service=WMS&amp;request=GetLegendGraphic&amp;sld_version=1.1.0&amp;layer=BK_KARJAAR&amp;format=image/png&amp;STYLE=default"/>
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>24000</MinScaleDenominator>
+        <MaxScaleDenominator>120000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>BK_HALJASALA</Name>
+        <Title>haljasala</Title>
+        <Abstract>Haljasalad (1:24 000), Baaskaart.</Abstract>
+        <KeywordList>
+          <Keyword>haljasala</Keyword>
+          <Keyword> baaskaart</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <Style>
+          <Name>default</Name>
+          <Title>default</Title>
+          <LegendURL width="95" height="25">
+             <Format>image/png</Format>
+             <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://kaart.maaamet.ee/wms/alus?version=1.3.0&amp;service=WMS&amp;request=GetLegendGraphic&amp;sld_version=1.1.0&amp;layer=BK_HALJASALA&amp;format=image/png&amp;STYLE=default"/>
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>24000</MinScaleDenominator>
+        <MaxScaleDenominator>120000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>BK_JAATMAA</Name>
+        <Title>jäätmaa</Title>
+        <Abstract>Jäätmaad (1:24 000), Baaskaart.</Abstract>
+        <KeywordList>
+          <Keyword>jäätmaa</Keyword>
+          <Keyword> baaskaart</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <Style>
+          <Name>default</Name>
+          <Title>default</Title>
+          <LegendURL width="90" height="25">
+             <Format>image/png</Format>
+             <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://kaart.maaamet.ee/wms/alus?version=1.3.0&amp;service=WMS&amp;request=GetLegendGraphic&amp;sld_version=1.1.0&amp;layer=BK_JAATMAA&amp;format=image/png&amp;STYLE=default"/>
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>24000</MinScaleDenominator>
+        <MaxScaleDenominator>120000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>BK_KRAAV</Name>
+        <Title>kraav</Title>
+        <Abstract>Kraavid (1:24 000), Baaskaart.</Abstract>
+        <KeywordList>
+          <Keyword>kraav</Keyword>
+          <Keyword> baaskaart</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <MinScaleDenominator>24000</MinScaleDenominator>
+        <MaxScaleDenominator>50000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>BK_VOOLUVESI</Name>
+        <Title>jõgi/oja/kanal/peakraav</Title>
+        <Abstract>Jõed, ojad, kanalid, peakraavid (1:24 000), Baaskaart.</Abstract>
+        <KeywordList>
+          <Keyword>kraav</Keyword>
+          <Keyword> kanal</Keyword>
+          <Keyword> oja</Keyword>
+          <Keyword> jõgi</Keyword>
+          <Keyword> baaskaart</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <MinScaleDenominator>24000</MinScaleDenominator>
+        <MaxScaleDenominator>120000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>BK_VESI</Name>
+        <Title>seisuvesi/lai vooluveekogu</Title>
+        <Abstract>Seisuveed, laiad jõed (1:24 000), Baaskaart.</Abstract>
+        <KeywordList>
+          <Keyword>seisuvesi</Keyword>
+          <Keyword> seisuveed</Keyword>
+          <Keyword> jõgi</Keyword>
+          <Keyword> jõed</Keyword>
+          <Keyword> baaskaart</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <MinScaleDenominator>24000</MinScaleDenominator>
+        <MaxScaleDenominator>120000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>BK_KLINT_line_8470_2</Name>
+        <Title>klint</Title>
+        <Abstract>Klindid (1:24 000), Baaskaart.</Abstract>
+        <KeywordList>
+          <Keyword>klint</Keyword>
+          <Keyword> klindid</Keyword>
+          <Keyword> järsak</Keyword>
+          <Keyword> astang</Keyword>
+          <Keyword> baaskaart</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <Style>
+          <Name>default</Name>
+          <Title>default</Title>
+          <LegendURL width="78" height="25">
+             <Format>image/png</Format>
+             <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://kaart.maaamet.ee/wms/alus?version=1.3.0&amp;service=WMS&amp;request=GetLegendGraphic&amp;sld_version=1.1.0&amp;layer=BK_KLINT_line_8470_2&amp;format=image/png&amp;STYLE=default"/>
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>24000</MinScaleDenominator>
+        <MaxScaleDenominator>70000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>bk_loodusnimed50T_1</Name>
+        <Title>loodusnimi (1:24 000)</Title>
+        <Abstract>Loodusnimed (1:50 000).</Abstract>
+        <KeywordList>
+          <Keyword>loodusnimi</Keyword>
+          <Keyword> loodusnimed</Keyword>
+          <Keyword> põhikaart</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <MinScaleDenominator>24000</MinScaleDenominator>
+        <MaxScaleDenominator>150000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>bk_vetenimed50T_1</Name>
+        <Title>veekogu nimi (1:24 000)</Title>
+        <Abstract>Veekogude ja märgalade nimed (1:50 000).</Abstract>
+        <KeywordList>
+          <Keyword>vetenimed</Keyword>
+          <Keyword> nimi</Keyword>
+          <Keyword> põhikaart</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <MinScaleDenominator>24000</MinScaleDenominator>
+        <MaxScaleDenominator>150000</MaxScaleDenominator>
+      </Layer>
+    </Layer>
+    <Layer>
+      <Name>HALDUSPIIRID</Name>
+      <Title>Halduspiirid</Title>
+      <Abstract>Haldusüksused, esmase aluskaardi kihid</Abstract>
+        <Style>
+          <Name>default</Name>
+          <Title>default</Title>
+          <LegendURL width="236" height="165">
+             <Format>PNG</Format>
+             <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://kaart.maaamet.ee/wms/alus?version=1.3.0&amp;service=WMS&amp;request=GetLegendGraphic&amp;sld_version=1.1.0&amp;layer=HALDUSPIIRID&amp;format=PNG&amp;STYLE=default"/>
+          </LegendURL>
+        </Style>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>suur_maismaa</Name>
+        <Title>suur maismaa (1:420 000)</Title>
+        <Abstract>Maismaa, Eesti ja naaberriigid.</Abstract>
+        <KeywordList>
+          <Keyword>maamask</Keyword>
+          <Keyword> maismaa</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>14.9319</westBoundLongitude>
+        <eastBoundLongitude>35.106</eastBoundLongitude>
+        <southBoundLatitude>53.7682</southBoundLatitude>
+        <northBoundLatitude>63.2748</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="5.993e+06" miny="40500" maxx="7.017e+06" maxy="1.0645e+06" />
+        <MinScaleDenominator>420000</MinScaleDenominator>
+        <MaxScaleDenominator>6e+07</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>eesti_ala</Name>
+        <Title>Eesti ala (1:420 000)</Title>
+        <Abstract>Eesti maamask</Abstract>
+        <KeywordList>
+          <Keyword>maamask</Keyword>
+          <Keyword> maismaa</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <MinScaleDenominator>420000</MinScaleDenominator>
+        <MaxScaleDenominator>6e+07</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>mets_1</Name>
+        <Title>mets (1:420 000)</Title>
+        <Abstract>Generaliseeritud Corine rohealad (1:420 000).</Abstract>
+        <KeywordList>
+          <Keyword>Corine</Keyword>
+          <Keyword> rohealad</Keyword>
+          <Keyword> mets</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <Style>
+          <Name>default</Name>
+          <Title>default</Title>
+          <LegendURL width="159" height="25">
+             <Format>image/png</Format>
+             <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://kaart.maaamet.ee/wms/alus?version=1.3.0&amp;service=WMS&amp;request=GetLegendGraphic&amp;sld_version=1.1.0&amp;layer=mets_1&amp;format=image/png&amp;STYLE=default"/>
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>420000</MinScaleDenominator>
+        <MaxScaleDenominator>5e+06</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>meri_1</Name>
+        <Title>meri (1:420 000)</Title>
+        <Abstract>Mereala (1:420 000).</Abstract>
+        <KeywordList>
+          <Keyword>meri</Keyword>
+          <Keyword> mereala</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>14.9319</westBoundLongitude>
+        <eastBoundLongitude>35.106</eastBoundLongitude>
+        <southBoundLatitude>53.7682</southBoundLatitude>
+        <northBoundLatitude>63.2748</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="5.993e+06" miny="40500" maxx="7.017e+06" maxy="1.0645e+06" />
+        <MinScaleDenominator>420000</MinScaleDenominator>
+        <MaxScaleDenominator>6e+07</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>valismaa_linnaalad_1</Name>
+        <Title>välismaa linnaalad (1:420 000)</Title>
+        <Abstract>Välismaa linnade pinnad (1:420 000).</Abstract>
+        <KeywordList>
+          <Keyword>linnad</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>14.9319</westBoundLongitude>
+        <eastBoundLongitude>35.106</eastBoundLongitude>
+        <southBoundLatitude>53.7682</southBoundLatitude>
+        <northBoundLatitude>63.2748</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="5.993e+06" miny="40500" maxx="7.017e+06" maxy="1.0645e+06" />
+        <MinScaleDenominator>420000</MinScaleDenominator>
+        <MaxScaleDenominator>2e+06</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>linnaalad_1</Name>
+        <Title>linnaalad (1:420 000)</Title>
+        <Abstract>Eesti linnade pinnad.</Abstract>
+        <KeywordList>
+          <Keyword>linnad</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <Style>
+          <Name>default</Name>
+          <Title>default</Title>
+          <LegendURL width="75" height="25">
+             <Format>image/png</Format>
+             <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://kaart.maaamet.ee/wms/alus?version=1.3.0&amp;service=WMS&amp;request=GetLegendGraphic&amp;sld_version=1.1.0&amp;layer=linnaalad_1&amp;format=image/png&amp;STYLE=default"/>
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>420000</MinScaleDenominator>
+        <MaxScaleDenominator>2e+06</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>joed_1</Name>
+        <Title>joed (1:420 000)</Title>
+        <Abstract>Suuremad jõed</Abstract>
+        <KeywordList>
+          <Keyword>jõgi</Keyword>
+          <Keyword> jõed</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>14.9319</westBoundLongitude>
+        <eastBoundLongitude>35.106</eastBoundLongitude>
+        <southBoundLatitude>53.7682</southBoundLatitude>
+        <northBoundLatitude>63.2748</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="5.993e+06" miny="40500" maxx="7.017e+06" maxy="1.0645e+06" />
+        <MinScaleDenominator>420000</MinScaleDenominator>
+        <MaxScaleDenominator>5e+06</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>jarved_1</Name>
+        <Title>jarved (1:2 000 000)</Title>
+        <Abstract>Suuremad järved (1:2 000 000).</Abstract>
+        <KeywordList>
+          <Keyword>järv</Keyword>
+          <Keyword> järved</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>14.9319</westBoundLongitude>
+        <eastBoundLongitude>35.106</eastBoundLongitude>
+        <southBoundLatitude>53.7682</southBoundLatitude>
+        <northBoundLatitude>63.2748</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="5.993e+06" miny="40500" maxx="7.017e+06" maxy="1.0645e+06" />
+        <MinScaleDenominator>2e+06</MinScaleDenominator>
+        <MaxScaleDenominator>6e+07</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>jarved_2</Name>
+        <Title>jarved (1:420 000)</Title>
+        <Abstract>Suuremad järved (1:420 000).</Abstract>
+        <KeywordList>
+          <Keyword>järv</Keyword>
+          <Keyword> järved</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>14.9319</westBoundLongitude>
+        <eastBoundLongitude>35.106</eastBoundLongitude>
+        <southBoundLatitude>53.7682</southBoundLatitude>
+        <northBoundLatitude>63.2748</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="5.993e+06" miny="40500" maxx="7.017e+06" maxy="1.0645e+06" />
+        <MinScaleDenominator>420000</MinScaleDenominator>
+        <MaxScaleDenominator>2e+06</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>vetenimed_1</Name>
+        <Title>veekogu nimi (1:150 000)</Title>
+        <Abstract>Suuremate Eesti veekogude nimed.</Abstract>
+        <KeywordList>
+          <Keyword>vetenimed</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <MinScaleDenominator>150000</MinScaleDenominator>
+        <MaxScaleDenominator>4e+06</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>loodusnimed_1</Name>
+        <Title>loodusnimi (1:150 000)</Title>
+        <Abstract>Suuremate Eesti saarte ja poolsaarte nimed.</Abstract>
+        <KeywordList>
+          <Keyword>loodusnimed</Keyword>
+          <Keyword> saar</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <MinScaleDenominator>150000</MinScaleDenominator>
+        <MaxScaleDenominator>4e+06</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>KV_HARJUTUSALA</Name>
+        <Title>kaitseväe harjutusväljad</Title>
+        <Abstract>Eesti kaitseväe harjutusväljad (1:120 000)</Abstract>
+        <KeywordList>
+          <Keyword>kaitsevägi</Keyword>
+          <Keyword> harjutusväli</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <Style>
+          <Name>default</Name>
+          <Title>default</Title>
+          <LegendURL width="201" height="25">
+             <Format>image/png</Format>
+             <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://kaart.maaamet.ee/wms/alus?version=1.3.0&amp;service=WMS&amp;request=GetLegendGraphic&amp;sld_version=1.1.0&amp;layer=KV_HARJUTUSALA&amp;format=image/png&amp;STYLE=default"/>
+          </LegendURL>
+        </Style>
+        <MaxScaleDenominator>120000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>HALDUSPIIR_1</Name>
+        <Title>halduspiir (1:600 000)</Title>
+        <Abstract>Riigipiir ja kontrolljoon.</Abstract>
+        <KeywordList>
+          <Keyword>riigipiir</Keyword>
+          <Keyword>kontrolljoon</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <Style>
+          <Name>default</Name>
+          <Title>default</Title>
+          <LegendURL width="236" height="65">
+             <Format>image/png</Format>
+             <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://kaart.maaamet.ee/wms/alus?version=1.3.0&amp;service=WMS&amp;request=GetLegendGraphic&amp;sld_version=1.1.0&amp;layer=HALDUSPIIR_1&amp;format=image/png&amp;STYLE=default"/>
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>600000</MinScaleDenominator>
+        <MaxScaleDenominator>6e+07</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>HALDUSPIIR_2</Name>
+        <Title>halduspiir (1:120 000)</Title>
+        <Abstract>Riigipiir, kontrolljoon, maakonnapiir</Abstract>
+        <KeywordList>
+          <Keyword>riigipiir</Keyword>
+          <Keyword>kontrolljoon</Keyword>
+          <Keyword>maakonnapiir</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <MinScaleDenominator>420000</MinScaleDenominator>
+        <MaxScaleDenominator>600000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>HALDUSPIIR_3</Name>
+        <Title>halduspiir (1:50 000)</Title>
+        <Abstract>Riigipiir, kontrolljoon, maakond, omavalitsus</Abstract>
+        <KeywordList>
+          <Keyword>riigipiir</Keyword>
+          <Keyword>kontrolljoon</Keyword>
+          <Keyword>maakond</Keyword>
+          <Keyword>omavalitsus</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <Style>
+          <Name>default</Name>
+          <Title>default</Title>
+          <LegendURL width="110" height="25">
+             <Format>image/png</Format>
+             <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://kaart.maaamet.ee/wms/alus?version=1.3.0&amp;service=WMS&amp;request=GetLegendGraphic&amp;sld_version=1.1.0&amp;layer=HALDUSPIIR_3&amp;format=image/png&amp;STYLE=default"/>
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>50000</MinScaleDenominator>
+        <MaxScaleDenominator>420000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>HALDUSPIIR_4</Name>
+        <Title>Riigipiir (1:2000)</Title>
+        <Abstract>Riigipiir ja kontrolljoon.</Abstract>
+        <KeywordList>
+          <Keyword>riigipiir</Keyword>
+          <Keyword>kontrolljoon</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <MinScaleDenominator>2000</MinScaleDenominator>
+        <MaxScaleDenominator>50000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>HALDUSPIIR_5</Name>
+        <Title>Riigipiir</Title>
+        <Abstract>Riigipiir ja kontrolljoon.</Abstract>
+        <KeywordList>
+          <Keyword>riigipiir</Keyword>
+          <Keyword>kontrolljoon</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <MaxScaleDenominator>2000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>venepiir_1</Name>
+        <Title>Eesti-Vene kontrolljoon</Title>
+        <Abstract>Eesti-Vene kontrolljoon.</Abstract>
+        <KeywordList>
+          <Keyword>vene</Keyword>
+          <Keyword>kontrolljoon</Keyword>
+          <Keyword>riigipiir</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <MaxScaleDenominator>6e+07</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>riigipiirid_1</Name>
+        <Title>välisriikide piirid</Title>
+        <Abstract>Naaberriikide riigipiirid</Abstract>
+        <KeywordList>
+          <Keyword>riigipiir</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>14.9319</westBoundLongitude>
+        <eastBoundLongitude>35.106</eastBoundLongitude>
+        <southBoundLatitude>53.7682</southBoundLatitude>
+        <northBoundLatitude>63.2748</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="5.993e+06" miny="40500" maxx="7.017e+06" maxy="1.0645e+06" />
+        <Style>
+          <Name>default</Name>
+          <Title>default</Title>
+          <LegendURL width="151" height="25">
+             <Format>image/png</Format>
+             <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://kaart.maaamet.ee/wms/alus?version=1.3.0&amp;service=WMS&amp;request=GetLegendGraphic&amp;sld_version=1.1.0&amp;layer=riigipiirid_1&amp;format=image/png&amp;STYLE=default"/>
+          </LegendURL>
+        </Style>
+        <MaxScaleDenominator>6e+07</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>valislinnad_1</Name>
+        <Title>välisriigi linna nimi (1:420 000)</Title>
+        <Abstract>Lähisriikide linnade nimed.</Abstract>
+        <KeywordList>
+          <Keyword>linna nimi</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>14.9319</westBoundLongitude>
+        <eastBoundLongitude>35.106</eastBoundLongitude>
+        <southBoundLatitude>53.7682</southBoundLatitude>
+        <northBoundLatitude>63.2748</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="5.993e+06" miny="40500" maxx="7.017e+06" maxy="1.0645e+06" />
+        <MinScaleDenominator>420000</MinScaleDenominator>
+        <MaxScaleDenominator>5e+06</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>alevid_1</Name>
+        <Title>alevi nimi</Title>
+        <Abstract>Alevite nimed.</Abstract>
+        <KeywordList>
+          <Keyword>alev</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <MaxScaleDenominator>2e+06</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>alevikud_1</Name>
+        <Title>aleviku nimi</Title>
+        <Abstract>Alevike nimed.</Abstract>
+        <KeywordList>
+          <Keyword>alevik</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <MaxScaleDenominator>2e+06</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>linnaosadeNimed_1</Name>
+        <Title>linnaosa nimi</Title>
+        <Abstract>Linnaosade nimed.</Abstract>
+        <KeywordList>
+          <Keyword>linnaosa</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <MinScaleDenominator>12000</MinScaleDenominator>
+        <MaxScaleDenominator>100000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>linnaNimed_1</Name>
+        <Title>linna nimi</Title>
+        <Abstract>Linnade nimed.</Abstract>
+        <KeywordList>
+          <Keyword>linn</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <MaxScaleDenominator>2e+06</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>linnaNimed_0</Name>
+        <Title>linna nimi (1:2 000 000)</Title>
+        <Abstract>Linnade nimed.</Abstract>
+        <KeywordList>
+          <Keyword>linna nimi</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>14.9319</westBoundLongitude>
+        <eastBoundLongitude>35.106</eastBoundLongitude>
+        <southBoundLatitude>53.7682</southBoundLatitude>
+        <northBoundLatitude>63.2748</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="5.993e+06" miny="40500" maxx="7.017e+06" maxy="1.0645e+06" />
+        <MinScaleDenominator>2e+06</MinScaleDenominator>
+        <MaxScaleDenominator>5e+06</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>HaldusNimi_1</Name>
+        <Title>omavalitsuse nimi</Title>
+        <Abstract>Omavalitsuste nimed.</Abstract>
+        <KeywordList>
+          <Keyword>omavalitsus</Keyword>
+          <Keyword> vald</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <MinScaleDenominator>75000</MinScaleDenominator>
+        <MaxScaleDenominator>420000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>MaakondNimi_1</Name>
+        <Title>maakonna nimi</Title>
+        <Abstract>Maakondade nimed.</Abstract>
+        <KeywordList>
+          <Keyword>maakond</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <MinScaleDenominator>420000</MinScaleDenominator>
+        <MaxScaleDenominator>1e+06</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>valisriigid_1</Name>
+        <Title>riigi nimi</Title>
+        <Abstract>Lähisriikide nimed.</Abstract>
+        <KeywordList>
+          <Keyword>riigid</Keyword>
+          <Keyword> nimed</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>14.9319</westBoundLongitude>
+        <eastBoundLongitude>35.106</eastBoundLongitude>
+        <southBoundLatitude>53.7682</southBoundLatitude>
+        <northBoundLatitude>63.2748</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="5.993e+06" miny="40500" maxx="7.017e+06" maxy="1.0645e+06" />
+        <MinScaleDenominator>2e+06</MinScaleDenominator>
+        <MaxScaleDenominator>1e+07</MaxScaleDenominator>
+      </Layer>
+    </Layer>
+    <Layer queryable="0" opaque="0" cascaded="1">
+        <Name>MAANTEED</Name>
+        <Title>Teed</Title>
+        <CRS>EPSG:3301</CRS>
+        
+        <MinScaleDenominator>24000</MinScaleDenominator>
+    </Layer>
+    <Layer>
+      <Name>KYLAD</Name>
+      <Title>Asustusüksused</Title>
+      <Abstract>Asustusüksuste piirid ja külanimed.</Abstract>
+        <Style>
+          <Name>default</Name>
+          <Title>default</Title>
+          <LegendURL width="107" height="25">
+             <Format>PNG</Format>
+             <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://kaart.maaamet.ee/wms/alus?version=1.3.0&amp;service=WMS&amp;request=GetLegendGraphic&amp;sld_version=1.1.0&amp;layer=KYLAD&amp;format=PNG&amp;STYLE=default"/>
+          </LegendURL>
+        </Style>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>ASUSTUSPIIR_1</Name>
+        <Title>asustusüksuse piir</Title>
+        <Abstract>Asustusüksuste lahkmejooned, Maaregister.</Abstract>
+        <KeywordList>
+          <Keyword>asustusüksus</Keyword>
+          <Keyword> küla</Keyword>
+          <Keyword> maaregister</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <Style>
+          <Name>default</Name>
+          <Title>default</Title>
+          <LegendURL width="107" height="25">
+             <Format>image/png</Format>
+             <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://kaart.maaamet.ee/wms/alus?version=1.3.0&amp;service=WMS&amp;request=GetLegendGraphic&amp;sld_version=1.1.0&amp;layer=ASUSTUSPIIR_1&amp;format=image/png&amp;STYLE=default"/>
+          </LegendURL>
+        </Style>
+        <MinScaleDenominator>50000</MinScaleDenominator>
+        <MaxScaleDenominator>100000</MaxScaleDenominator>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>kylanimed_1</Name>
+        <Title>küla nimi</Title>
+        <Abstract>Külanimed, Maaregister.</Abstract>
+        <KeywordList>
+          <Keyword>asustusüksuse nimi</Keyword>
+          <Keyword> küla</Keyword>
+          <Keyword> maaregister</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>21.3974</westBoundLongitude>
+        <eastBoundLongitude>28.5544</eastBoundLongitude>
+        <southBoundLatitude>57.3112</southBoundLatitude>
+        <northBoundLatitude>60.076</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.36e+06" miny="355000" maxx="6.66e+06" maxy="754000" />
+        <MaxScaleDenominator>300000</MaxScaleDenominator>
+      </Layer>
+    </Layer>
+    <Layer>
+    <Title>Kaardilehed</Title>
+    <Layer queryable="1" opaque="0" cascaded="0">
+        <Name>metainfo</Name>
+        <Title>Metainfo</Title>
+        <Abstract>Metainfo ortofotode ja põhikaardi kohta (kartogrammid, kaardistuse aasta ja ülelennu aeg).</Abstract>
+        <KeywordList>
+          <Keyword>metainfo</Keyword>
+        </KeywordList>
+        <CRS>EPSG:3301</CRS>
+    <EX_GeographicBoundingBox>
+        <westBoundLongitude>20.373</westBoundLongitude>
+        <eastBoundLongitude>29.4338</eastBoundLongitude>
+        <southBoundLatitude>56.7458</southBoundLatitude>
+        <northBoundLatitude>60.4349</northBoundLatitude>
+    </EX_GeographicBoundingBox>
+        <BoundingBox CRS="EPSG:3301"
+                    minx="6.3e+06" miny="300000" maxx="6.7e+06" maxy="800000" />
+        <MaxScaleDenominator>300010</MaxScaleDenominator>
+    </Layer>
+    </Layer>
+  </Layer>
+</Capability>
+</WMS_Capabilities>

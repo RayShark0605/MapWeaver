@@ -7,7 +7,7 @@ from pathlib import Path
 import ssl
 from socketserver import BaseRequestHandler, ThreadingTCPServer
 import threading
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlsplit
 
 
 class FixtureServers:
@@ -42,7 +42,7 @@ class FixtureServers:
                     owner.counts[route] = owner.counts.get(route, 0) + 1
                     count = owner.counts[route]
                     with (directory / "requests.jsonl").open("a", encoding="utf-8") as output:
-                        output.write(json.dumps({"route": route, "ordinal": count}) + "\n")
+                        output.write(json.dumps({"route": route, "ordinal": count, "query": parse_qsl(urlsplit(self.path).query, keep_blank_values=True)}) + "\n")
                 try:
                     self.handle_route(route, count)
                 except (BrokenPipeError, ConnectionError, ssl.SSLError):
@@ -54,6 +54,42 @@ class FixtureServers:
                 self.close_connection = True
 
             def handle_route(self, route, count):
+                if route == "/wms/warnings":
+                    content = (Path(__file__).parent / "wms/capabilities-130.xml").read_bytes()
+                    content = content.replace(b"<Name>WMS</Name>", b"<Name>Fixture dataset</Name>")
+                    content = content.replace(b"<Title>Named parent</Title>", b"")
+                    content = content.replace(b"<Name>parent</Name>", b"<Name>parent</Name><Style><Name>paint &amp; blue+green</Name><Title>Nearest style</Title></Style>")
+                    content = content.replace(b"<Name>child</Name>", b"<Name>child</Name><Name>ambiguous</Name>", 1)
+                    self.respond(200, content)
+                    return
+                if route == "/wms/redirect":
+                    self.respond(302, b"", {"Location": "/wms/sub/capabilities130"})
+                    return
+                if route in ("/wms/sub/capabilities130", "/wms/capabilities130", "/wms/capabilities111"):
+                    version = "111" if route.endswith("111") else "130"
+                    content = (Path(__file__).parent / "wms" / f"capabilities-{version}.xml").read_bytes()
+                    content = content.replace(b"https://schemas.opengis.net/wms/1.1.1/WMS_MS_Capabilities.dtd", (owner.urls["valid"] + "/wms/external-dtd").encode())
+                    self.respond(200, content)
+                    return
+                if route == "/wms/slow-capabilities":
+                    content = (Path(__file__).parent / "wms/capabilities-130.xml").read_bytes()
+                    self.send_response(200)
+                    self.send_header("Content-Length", str(len(content)))
+                    self.end_headers()
+                    self.wfile.write(content[:1])
+                    self.wfile.flush()
+                    owner.stop_event.wait(3)
+                    self.wfile.write(content[1:])
+                    return
+                if route == "/wms/exception":
+                    self.respond(200, b"<ServiceExceptionReport><ServiceException>secret-sentinel</ServiceException></ServiceExceptionReport>")
+                    return
+                if route == "/wms/html":
+                    self.respond(200, b"<html>secret-sentinel</html>")
+                    return
+                if route == "/wms/malformed":
+                    self.respond(200, b"<WMS_Capabilities")
+                    return
                 if route == "/drop":
                     self.close_connection = True
                     return

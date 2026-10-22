@@ -36,4 +36,8 @@ std::shared_ptr<CloseHandle> Runtime::Close()
 {
     return state->Close();
 }
+Result<std::shared_ptr<const LayerSource>> Runtime::CreateLayerSource(const WmsLayerSelection& selection)
+{
+    return state->CreateLayerSource(selection);
+}
 } // namespace mapweaver

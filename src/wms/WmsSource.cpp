@@ -1,0 +1,481 @@
+#include "WmsSource.h"
+#include "WmsCrsPool.h"
+#include "../crs/CrsResolver.h"
+#include "../http/UrlPolicy.h"
+#include <algorithm>
+#include <set>
+#include <sstream>
+#include <locale>
+#include <cmath>
+
+namespace mapweaver
+{
+WmsSourceSnapshot::WmsSourceSnapshot(std::shared_ptr<const detail::WmsSourceRecord> record)
+    : record(std::move(record))
+{
+}
+std::uint64_t WmsSourceSnapshot::GetSourceId() const noexcept
+{
+    return record->sourceId;
+}
+WmsVersion WmsSourceSnapshot::GetVersion() const noexcept
+{
+    return record->document->version;
+}
+const WmsConnectionSpec& WmsSourceSnapshot::GetConnectionSpec() const noexcept
+{
+    return record->connection;
+}
+const std::string& WmsSourceSnapshot::GetMapUrl() const noexcept
+{
+    return record->mapUrl;
+}
+const std::vector<WmsLayerInfo>& WmsSourceSnapshot::GetLayers() const noexcept
+{
+    return record->document->layers;
+}
+const std::vector<std::string>& WmsSourceSnapshot::GetFormats() const noexcept
+{
+    return record->document->formats;
+}
+const std::vector<WmsCrsCandidate>& WmsSourceSnapshot::GetCrsCandidates() const noexcept
+{
+    return record->candidates;
+}
+const std::vector<WmsDiagnostic>& WmsSourceSnapshot::GetDiagnostics() const noexcept
+{
+    return record->document->diagnostics;
+}
+LayerSource::LayerSource(std::shared_ptr<const detail::LayerSourceRecord> record)
+    : record(std::move(record))
+{
+}
+std::uint64_t LayerSource::GetInstanceId() const noexcept
+{
+    return record->instanceId;
+}
+const WmsLayerSelection& LayerSource::GetSelection() const noexcept
+{
+    return record->selection;
+}
+const std::shared_ptr<const CrsSnapshot>& LayerSource::GetCrs() const noexcept
+{
+    return record->crs;
+}
+
+namespace detail
+{
+namespace
+{
+Status WmsFailure(const StatusCode code = StatusCode::InvalidArgument)
+{
+    return Status::Error(code, OperationStage::Validation, "WMS source or request does not satisfy its explicit selection contract");
+}
+std::string Lower(std::string value)
+{
+    for (auto& character : value)
+    {
+        if (character >= 'A' && character <= 'Z')
+        {
+            character = static_cast<char>(character + ('a' - 'A'));
+        }
+    }
+    return value;
+}
+std::string Decode(const std::string& value)
+{
+    const auto digit = [](const char character)
+    {
+        return character >= '0' && character <= '9' ? character - '0' : (character >= 'a' ? character - 'a' : character - 'A') + 10;
+    };
+    std::string decoded;
+    for (std::size_t index = 0; index < value.size(); index++)
+    {
+        if (value[index] == '%')
+        {
+            decoded.push_back(static_cast<char>(digit(value[index + 1]) * 16 + digit(value[index + 2])));
+            index += 2;
+        }
+        else
+        {
+            decoded.push_back(value[index] == '+' ? ' ' : value[index]);
+        }
+    }
+    return decoded;
+}
+std::string Encode(const std::string& value, const bool commaList = false)
+{
+    static const char digits[] = "0123456789ABCDEF";
+    std::string encoded;
+    for (const unsigned char character : value)
+    {
+        if ((character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z') || (character >= '0' && character <= '9') || character == '-' || character == '_' || character == '.' || character == '~' || (commaList && character == ','))
+        {
+            encoded.push_back(static_cast<char>(character));
+        }
+        else
+        {
+            encoded.push_back('%');
+            encoded.push_back(digits[character >> 4]);
+            encoded.push_back(digits[character & 15]);
+        }
+    }
+    return encoded;
+}
+bool IsProtocolKey(const std::string& key)
+{
+    const std::set<std::string> keys{"service", "request", "version", "wmtver", "updatesequence", "layers", "styles", "format", "crs", "srs", "bbox", "width", "height", "transparent", "bgcolor", "exceptions", "time", "elevation", "query_layers", "info_format", "feature_count", "i", "j", "x", "y"};
+    return keys.count(key) != 0 || key.compare(0, 4, "dim_") == 0;
+}
+bool IsFatalCrsStatus(const StatusCode code)
+{
+    return code == StatusCode::ResourceExhausted || code == StatusCode::Canceled || code == StatusCode::DeadlineExceeded || code == StatusCode::MissingResource || code == StatusCode::ResourceIntegrityMismatch || code == StatusCode::InternalError;
+}
+std::string StandardIdentifier(const std::string& identifier)
+{
+    // WMS规范附录定义的别名，不构成允许CRS集合的白名单。
+    if (identifier == "CRS:84")
+    {
+        return "OGC:CRS84";
+    }
+    if (identifier == "CRS:83")
+    {
+        return "OGC:CRS83";
+    }
+    if (identifier == "CRS:27")
+    {
+        return "OGC:CRS27";
+    }
+    return identifier;
+}
+} // namespace
+
+Result<std::string> MergeWmsQuery(const std::string& url, const bool allowHttp, const std::vector<std::pair<std::string, std::string>>& parameters, const bool endpointOnly)
+{
+    const auto validated = ValidateUrl(url, allowHttp);
+    if (!validated.IsSuccess())
+    {
+        return Result<std::string>::Failure(validated.GetStatus());
+    }
+    const auto& actual = validated.GetValue()->value;
+    const auto queryStart = actual.find('?');
+    std::string result = actual.substr(0, queryStart);
+    std::vector<std::string> preserved;
+    std::set<std::string> seen;
+    if (queryStart != std::string::npos)
+    {
+        std::size_t offset = queryStart + 1;
+        while (offset < actual.size())
+        {
+            const auto separator = actual.find_first_of("&;", offset);
+            const auto part = actual.substr(offset, separator == std::string::npos ? std::string::npos : separator - offset);
+            const auto equal = part.find('=');
+            const auto key = Lower(Decode(part.substr(0, equal)));
+            const auto value = equal == std::string::npos ? std::string() : Decode(part.substr(equal + 1));
+            const auto parameter = std::find_if(parameters.begin(), parameters.end(), [&](const std::pair<std::string, std::string>& entry)
+                                                {
+                                                    return Lower(entry.first) == key;
+                                                });
+            if (IsProtocolKey(key) || parameter != parameters.end())
+            {
+                if (!seen.insert(key).second || parameter == parameters.end() || parameter->second != value)
+                {
+                    return Result<std::string>::Failure(WmsFailure());
+                }
+                if (endpointOnly)
+                {
+                    preserved.push_back(part);
+                }
+            }
+            else
+            {
+                preserved.push_back(part);
+            }
+            if (separator == std::string::npos)
+            {
+                break;
+            }
+            offset = separator + 1;
+        }
+    }
+    if (!endpointOnly)
+    {
+        std::set<std::string> unique;
+        for (const auto& parameter : parameters)
+        {
+            if (!unique.insert(Lower(parameter.first)).second)
+            {
+                return Result<std::string>::Failure(WmsFailure());
+            }
+            preserved.push_back(Encode(parameter.first) + "=" + Encode(parameter.second, parameter.first == "BBOX"));
+        }
+    }
+    for (std::size_t index = 0; index < preserved.size(); index++)
+    {
+        result += (index == 0 ? "?" : "&") + preserved[index];
+    }
+    const auto checked = ValidateUrl(result, allowHttp);
+    return checked.IsSuccess() ? Result<std::string>::Success(checked.GetValue()->value) : Result<std::string>::Failure(checked.GetStatus());
+}
+Result<std::string> BuildCapabilitiesUrl(const WmsConnectionSpec& connection)
+{
+    if (connection.preferredVersion != WmsVersion::V111 && connection.preferredVersion != WmsVersion::V130)
+    {
+        return Result<std::string>::Failure(WmsFailure());
+    }
+    return MergeWmsQuery(connection.url, connection.allowHttp, {{"SERVICE", "WMS"}, {"REQUEST", "GetCapabilities"}, {"VERSION", connection.preferredVersion == WmsVersion::V130 ? "1.3.0" : "1.1.1"}});
+}
+Status ValidateWmsConnection(const WmsConnectionSpec& connection, const BudgetLimits& limits)
+{
+    if (connection.crsAliases.size() > limits.numPlanUnits)
+    {
+        return WmsFailure(StatusCode::ResourceExhausted);
+    }
+    const auto url = BuildCapabilitiesUrl(connection);
+    if (!url.IsSuccess())
+    {
+        return url.GetStatus();
+    }
+    std::uint64_t bytes = connection.url.size();
+    std::set<std::string> aliases;
+    for (const auto& alias : connection.crsAliases)
+    {
+        if (alias.identifier.empty() || alias.identifier.size() > 65536 || alias.definition.text.empty() || alias.definition.text.size() > 65536 || !aliases.insert(alias.identifier).second)
+        {
+            return WmsFailure();
+        }
+        bytes += alias.identifier.size() + alias.definition.text.size();
+        if (bytes > limits.numMetadataBytes)
+        {
+            return WmsFailure(StatusCode::ResourceExhausted);
+        }
+    }
+    return bytes <= limits.numMetadataBytes ? Status::Ok() : WmsFailure(StatusCode::ResourceExhausted);
+}
+std::string GetDimensionParameterName(const std::string& name)
+{
+    const auto normalized = Lower(name);
+    return normalized == "time" ? "TIME" : normalized == "elevation" ? "ELEVATION"
+                                                                     : "DIM_" + name;
+}
+
+Result<std::shared_ptr<const WmsSourceSnapshot>> WmsSourceFactory::Build(const WmsConnectionSpec& connection, std::shared_ptr<const WmsDocument> document, const std::string& effectiveUrl, const std::uint64_t sourceId, const ResourceLocations& locations, std::shared_ptr<const HttpTrustStore> trust, BudgetLedger ledger, std::shared_ptr<const void> identity, const WorkContext& context, const BudgetLimits& limits)
+{
+    using Output = Result<std::shared_ptr<const WmsSourceSnapshot>>;
+    const auto base = ValidateUrl(effectiveUrl, connection.allowHttp);
+    if (!base.IsSuccess())
+    {
+        return Output::Failure(base.GetStatus());
+    }
+    if (!document || !identity || sourceId == 0)
+    {
+        return Output::Failure(WmsFailure());
+    }
+    std::uint64_t allowance = 262144 + 4 * connection.url.size();
+    for (const auto& alias : connection.crsAliases)
+    {
+        allowance += 4096 + 4 * (alias.identifier.size() + alias.definition.text.size());
+    }
+    for (const auto& list : document->crsLists)
+    {
+        for (const auto& crs : list->identifiers)
+        {
+            allowance += 4096 + crs.size() * 4;
+        }
+    }
+    const auto reserved = ledger.TryReserve(allowance);
+    if (!reserved.IsSuccess())
+    {
+        return Output::Failure(reserved.GetStatus());
+    }
+    const auto record = std::make_shared<WmsSourceRecord>(ledger);
+    record->lease = *reserved.GetValue();
+    record->connection = connection;
+    record->document = std::move(document);
+    record->sourceId = sourceId;
+    record->ownerIdentity = std::move(identity);
+    record->trust = std::move(trust);
+    record->limits = limits;
+    for (const auto& address : record->document->mapAddresses)
+    {
+        const auto resolved = ResolveRedirect(*base.GetValue(), address, connection.allowHttp);
+        if (!resolved.IsSuccess())
+        {
+            return Output::Failure(resolved.GetStatus());
+        }
+        const auto checked = MergeWmsQuery(resolved.GetValue()->value, connection.allowHttp, {{"SERVICE", "WMS"}, {"REQUEST", "GetMap"}, {"VERSION", record->document->version == WmsVersion::V130 ? "1.3.0" : "1.1.1"}}, true);
+        if (!checked.IsSuccess())
+        {
+            return Output::Failure(checked.GetStatus());
+        }
+        if (!record->mapUrl.empty() && record->mapUrl != *checked.GetValue())
+        {
+            return Output::Failure(WmsFailure(StatusCode::InvalidCapabilities));
+        }
+        record->mapUrl = *checked.GetValue();
+    }
+    if (record->mapUrl.empty())
+    {
+        return Output::Failure(WmsFailure(StatusCode::InvalidCapabilities));
+    }
+    std::set<std::string> seen;
+    std::shared_ptr<CrsBatch> batch;
+    for (const auto& list : record->document->crsLists)
+    {
+        for (const auto& identifier : list->identifiers)
+        {
+            if (context.IsStopRequested())
+            {
+                return Output::Failure(context.GetStopStatus());
+            }
+            if (!seen.insert(identifier).second)
+            {
+                continue;
+            }
+            if (!batch)
+            {
+                const auto opened = ResourceBundle::Open(locations, ledger, &context);
+                if (!opened.IsSuccess())
+                {
+                    return Output::Failure(opened.GetStatus());
+                }
+                const auto created = CrsResolver::CreateBatch(*opened.GetValue(), ledger, record->ownerIdentity, context, limits);
+                if (!created.IsSuccess())
+                {
+                    return Output::Failure(created.GetStatus());
+                }
+                batch = *created.GetValue();
+            }
+            const auto standard = CrsResolver::ResolveInBatch({CrsDialect::Authority, StandardIdentifier(identifier)}, *batch);
+            if (!standard.IsSuccess() && IsFatalCrsStatus(standard.GetStatus().GetCode()))
+            {
+                return Output::Failure(standard.GetStatus());
+            }
+            const auto alias = std::find_if(connection.crsAliases.begin(), connection.crsAliases.end(), [&](const CrsAliasBinding& value)
+                                            {
+                                                return value.identifier == identifier;
+                                            });
+            auto resolved = standard;
+            if (alias != connection.crsAliases.end())
+            {
+                // 已识别但缺分量/历元或当前不支持的标准CRS，不等于可任意解释的未知标识。
+                if (!standard.IsSuccess() && standard.GetStatus().GetCode() != StatusCode::InvalidCrs)
+                {
+                    return Output::Failure(standard.GetStatus());
+                }
+                resolved = CrsResolver::ResolveInBatch(alias->definition, *batch);
+                if (!resolved.IsSuccess())
+                {
+                    return Output::Failure(resolved.GetStatus());
+                }
+                if (standard.IsSuccess() && (*resolved.GetValue())->GetCanonicalWkt() != (*standard.GetValue())->GetCanonicalWkt())
+                {
+                    return Output::Failure(WmsFailure(StatusCode::InvalidCrs));
+                }
+                if (standard.IsSuccess())
+                {
+                    resolved = standard;
+                }
+            }
+            WmsCrsCandidate candidate;
+            candidate.identifier = identifier;
+            candidate.status = resolved.GetStatus();
+            if (resolved.IsSuccess())
+            {
+                candidate.crs = *resolved.GetValue();
+            }
+            record->candidates.push_back(std::move(candidate));
+        }
+    }
+    return Output::Success(std::shared_ptr<const WmsSourceSnapshot>(new WmsSourceSnapshot(std::move(record))));
+}
+
+Result<std::shared_ptr<const LayerSource>> WmsSourceFactory::CreateLayer(const WmsLayerSelection& selection, const std::shared_ptr<const void>& identity, const std::uint64_t instanceId, BudgetLedger ledger)
+{
+    using Output = Result<std::shared_ptr<const LayerSource>>;
+    if (selection.styleName.size() > 65536 || selection.format.size() > 65536 || selection.crsIdentifier.size() > 65536)
+    {
+        return Output::Failure(WmsFailure());
+    }
+    if (!selection.source || selection.source->record->ownerIdentity != identity || !identity || instanceId == 0 || selection.layerId == 0 || selection.layerId > selection.source->GetLayers().size())
+    {
+        return Output::Failure(WmsFailure());
+    }
+    const auto& layer = selection.source->GetLayers()[static_cast<std::size_t>(selection.layerId - 1)];
+    if (!layer.metadataStatus.IsSuccess())
+    {
+        return Output::Failure(layer.metadataStatus);
+    }
+    if (layer.name.empty() || layer.name.find(',') != std::string::npos || selection.styleName.find(',') != std::string::npos || (selection.styleKind != WmsStyleKind::ServiceDefault && selection.styleKind != WmsStyleKind::Named) || (selection.styleKind == WmsStyleKind::ServiceDefault && !selection.styleName.empty()) || (selection.styleKind == WmsStyleKind::Named && selection.styleName.empty()))
+    {
+        return Output::Failure(WmsFailure());
+    }
+    if (selection.styleKind == WmsStyleKind::Named)
+    {
+        const auto style = std::find_if(layer.styles.begin(), layer.styles.end(), [&](const WmsStyle& candidate)
+                                        {
+                                            return candidate.name == selection.styleName;
+                                        });
+        if (style == layer.styles.end())
+        {
+            return Output::Failure(WmsFailure());
+        }
+        if (!style->metadataStatus.IsSuccess())
+        {
+            return Output::Failure(style->metadataStatus);
+        }
+    }
+    const auto& formats = selection.source->GetFormats();
+    if (std::find(formats.begin(), formats.end(), selection.format) == formats.end() || std::find(layer.GetCrsIdentifiers().begin(), layer.GetCrsIdentifiers().end(), selection.crsIdentifier) == layer.GetCrsIdentifiers().end())
+    {
+        return Output::Failure(WmsFailure());
+    }
+    if (selection.format != "image/png")
+    {
+        return Output::Failure(WmsFailure(StatusCode::UnsupportedInput));
+    }
+    if (layer.noSubsets && std::none_of(layer.boundingBoxes.begin(), layer.boundingBoxes.end(), [&](const WmsBoundingBox& box)
+                                       {
+                                           return box.crsIdentifier == selection.crsIdentifier;
+                                       }))
+    {
+        return Output::Failure(WmsFailure(StatusCode::UnsupportedInput));
+    }
+    for (const auto& dimension : layer.dimensions)
+    {
+        if (!HasUsableDimensionDefault(dimension))
+        {
+            return Output::Failure(WmsFailure(StatusCode::UnsupportedInput));
+        }
+    }
+    const auto& candidates = selection.source->GetCrsCandidates();
+    const auto found = std::find_if(candidates.begin(), candidates.end(), [&](const WmsCrsCandidate& candidate)
+                                    {
+                                        return candidate.identifier == selection.crsIdentifier;
+                                    });
+    if (found == candidates.end())
+    {
+        return Output::Failure(WmsFailure());
+    }
+    if (!found->status.IsSuccess())
+    {
+        return Output::Failure(found->status);
+    }
+    const auto reserved = ledger.TryReserve(4096 + 4 * (selection.styleName.size() + selection.format.size() + selection.crsIdentifier.size()));
+    if (!reserved.IsSuccess())
+    {
+        return Output::Failure(reserved.GetStatus());
+    }
+    const auto record = std::make_shared<LayerSourceRecord>();
+    record->lease = *reserved.GetValue();
+    record->selection = selection;
+    record->crs = found->crs;
+    record->instanceId = instanceId;
+    return Output::Success(std::shared_ptr<const LayerSource>(new LayerSource(std::move(record))));
+}
+const WmsSourceRecord& WmsSourceFactory::Read(const WmsSourceSnapshot& source)
+{
+    return *source.record;
+}
+} // namespace detail
+} // namespace mapweaver

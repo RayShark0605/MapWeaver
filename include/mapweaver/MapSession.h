@@ -5,6 +5,7 @@
 #include <mapweaver/INotificationContext.h>
 #include <mapweaver/TaskHandle.h>
 #include <mapweaver/CrsDefinition.h>
+#include <mapweaver/WmsConnectionSpec.h>
 
 namespace mapweaver
 {
@@ -47,6 +48,13 @@ public:
      * @details 使用Runtime配置的固定资源；必要高度/历元不自动补值，取消/关闭沿统一任务契约。
      */
     Result<std::shared_ptr<TaskHandle>> ResolveCrs(const CrsDefinition& definition);
+    /**
+     * @brief 异步获取并解释WMS能力及候选CRS；不改变地图代、不自动GetMap。
+     * @param connectionSpec 匿名入口及显式策略，成功入场后核心复制持有。
+     * @return 入场任务或同步拒绝；实际成功/失败由GetOutcome/GetWmsSource查询。
+     * @details 与其他发现独立；新快照不改写已加载来源。网络及CPU阶段沿同一总期限。
+     */
+    Result<std::shared_ptr<TaskHandle>> DiscoverWms(const WmsConnectionSpec& connectionSpec);
     std::shared_ptr<CloseHandle> Close(); ///< 幂等撤销并返回独立观察句柄。
 
 private:

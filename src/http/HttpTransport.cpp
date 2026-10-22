@@ -2,6 +2,7 @@
 #define NOMINMAX
 #endif
 #include "HttpTransport.h"
+#include "HttpDeadline.h"
 #include "NativeMemory.h"
 #include "UrlPolicy.h"
 #include "../runtime/RuntimeState.h"
@@ -377,7 +378,7 @@ struct HttpTransport::Impl
         {
             return HttpFailure(StatusCode::ResourceExhausted);
         }
-        const auto remaining = std::chrono::duration_cast<std::chrono::milliseconds>(transfer.request.deadline - std::chrono::steady_clock::now()).count();
+        const auto remaining = GetHttpTimeoutMilliseconds(transfer.request.deadline - std::chrono::steady_clock::now());
         if (remaining <= 0)
         {
             return HttpFailure(StatusCode::DeadlineExceeded);
@@ -629,9 +630,11 @@ struct HttpTransport::Impl
             else
             {
                 HttpResponse response;
+                response.metadataLease = transfer->lease;
                 response.statusCode = transfer->statusCode;
                 response.body = transfer->body;
                 response.contentType = transfer->contentType;
+                response.effectiveUrl = transfer->url.value;
                 response.noStore = transfer->noStore;
                 response.numAttempts = transfer->numAttempts;
                 response.numRedirects = transfer->numRedirects;

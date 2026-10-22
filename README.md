@@ -6,7 +6,7 @@ MapWeaver 是一个面向 GIS 地图服务接入、加载、刷新与显示的�
 
 ## 成熟度与能力边界
 
-本仓库已开始首个产品批次，当前核心提供`Status`/`Result<T>`、基础运行时/会话、类型化任务结果、可撤销通知、异步关闭及受控二维CRS解释/直通网格判断，并有安装后C++14接入验证，**尚未提供可运行地图程序或完整地图业务SDK**。下列内容是已确认目标，不是已有功能：
+本仓库已开始首个产品批次，当前核心提供基础结果/运行时/通知/关闭、受控二维CRS解释/直通网格判断，以及匿名WMS能力发现、不可变来源和内部GetMap构造，并有安装后C++14接入验证，**尚未提供GetMap执行、图像显示、可运行地图程序或完整地图业务SDK**。下列内容是已确认目标，不是已有功能：
 
 - 首版在线地图浏览，覆盖服务接入、地图加载与显示、平移缩放、图层管理和刷新。
 - WMS、WMTS、XYZ、ArcGIS REST 四类服务均达到约定范围。
@@ -34,13 +34,16 @@ MapWeaver 是一个面向 GIS 地图服务接入、加载、刷新与显示的�
 
 首个产品闭环的总目标见[M01方案](docs/superpowers/specs/2026-10-21-first-product-milestone-outline.md)，第一批边界见已批准的[M01-A技术设计](docs/superpowers/specs/2026-10-21-first-direct-product-loop-design.md)及[最小实施计划](docs/superpowers/plans/2026-10-21-first-direct-product-loop.md)。A完成也不等于重投影批次或完整M01完成。
 
+所有者提供的WMS材料按[真实能力样本说明](tests/fixtures/wms/real-world/README.md)保存为脱敏离线夹具，链接与摘要一一对应，不进入产品安装。[已批准的能力容错与诊断设计](docs/superpowers/specs/2026-10-22-wms-capabilities-tolerance-design.md)区分可恢复偏差、安全边界与需要保持不可用的选择；不以样本存在或设计稿代替兼容性验证。
+
 ## 基础核心构建入口
 
-以下入口构建核心、CRS与私有HTTP/TLS后端，不是地图程序启动方式。需要CMake 3.28及以上、Ninja及约定C++工具链；Windows在已加载MSVC 2022 x64开发环境的终端运行。首次显式准备锁定PROJ/SQLite和网络闭包；源包、原始/派生源码、构建和安装留在忽略目录。网络准备额外要求显式提供原生Perl、GNU nm及NASM的绝对工具路径，不自动安装工具、不改系统PATH。下例尖括号是须由调用者填写的工具位置，不是隐含默认值：
+以下入口构建核心、CRS、HTTP/TLS及WMS能力后端，不是地图程序启动方式。需要CMake 3.28及以上、Ninja及约定C++工具链；Windows在已加载MSVC 2022 x64开发环境的终端运行。首次显式准备锁定PROJ/SQLite、网络闭包和Expat；源包、原始/派生源码、构建和安装留在忽略目录。网络准备额外要求显式提供原生Perl、GNU nm及NASM的绝对工具路径，不自动安装工具、不改系统PATH。下例尖括号是须由调用者填写的工具位置，不是隐含默认值：
 
 ```text
 cmake -DMAPWEAVER_DEPENDENCY_GROUP=crs -DMAPWEAVER_CONFIGURATION=Release -P dependencies/Prepare.cmake
 cmake -DMAPWEAVER_DEPENDENCY_GROUP=network -DMAPWEAVER_CONFIGURATION=Release "-DMAPWEAVER_PERL_EXECUTABLE=<native-perl-absolute-path>" "-DMAPWEAVER_NM_EXECUTABLE=<gnu-nm-absolute-path>" "-DMAPWEAVER_NASM_EXECUTABLE=<nasm-absolute-path>" -P dependencies/Prepare.cmake
+cmake -DMAPWEAVER_DEPENDENCY_GROUP=wms -DMAPWEAVER_CONFIGURATION=Release -P dependencies/Prepare.cmake
 cmake -S . -B build/core -G Ninja -DCMAKE_BUILD_TYPE=Release -DMAPWEAVER_DEPENDENCY_PREFIX="$PWD/.local/deps/product/Release" -DMAPWEAVER_BUILD_GUI=OFF -DMAPWEAVER_BUILD_TESTS=OFF -DMAPWEAVER_BUILD_EXAMPLES=OFF
 cmake --build build/core
 cmake --install build/core --prefix out/sdk --component CoreSdk
@@ -48,9 +51,11 @@ cmake --install build/core --prefix out/sdk --component CoreSdk
 
 普通配置/构建不下载依赖；关闭GUI/测试/示例后不需要Qt、Catch2、Python或Perl。Linux网络准备改为显式提供`MAPWEAVER_OPENSSL_TARGET`和`MAPWEAVER_OBJCOPY_EXECUTABLE`，不用Windows NASM参数；该入口保留但尚未实际验收，不据此声称Linux已可构建。
 
-安装后的调用者以`find_package(MapWeaver CONFIG REQUIRED)`和`MapWeaver::Core`接入，显式配置安装前缀；线程、PROJ/SQLite及私有curl/OpenSSL/zlib静态链接闭包随包导出。向`RuntimeOptions`提供`share/mapweaver/`的显式绝对UTF-8资源目录后，可在[MapSession](include/mapweaver/MapSession.h)调用`ResolveCrs()`，通过类型化结果取得可保留的[CrsSnapshot](include/mapweaver/CrsSnapshot.h)；不搜索其他GIS、用户目录或环境资源，不自动补高度/历元。未知局部参考不凭名称自动关联，不能证明直通与确定需要warp分别失败；当前没有客户端warp。
+安装后的调用者以`find_package(MapWeaver CONFIG REQUIRED)`和`MapWeaver::Core`接入，显式配置安装前缀；线程、PROJ/SQLite、私有curl/OpenSSL/zlib和Expat静态链接闭包随包导出。向`RuntimeOptions`提供`share/mapweaver/`的显式绝对UTF-8资源目录后，可在[MapSession](include/mapweaver/MapSession.h)调用`ResolveCrs()`，通过类型化结果取得可保留的[CrsSnapshot](include/mapweaver/CrsSnapshot.h)；不搜索其他GIS、用户目录或环境资源，不自动补高度/历元。未知局部参考不凭名称自动关联，不能证明直通与确定需要warp分别失败；当前没有客户端warp。
 
-空会话仍可异步关闭；没有场景时`Refresh()`明确返回`NoScene`，不伪造成功任务。通知接入及寿命前置条件见公开头文件；核心不拥有宿主事件循环。私有HTTP测试不是公共联网/服务发现API或地图、GUI可用的证明。
+同一会话可调用`DiscoverWms()`获取[WmsSourceSnapshot](include/mapweaver/WmsSourceSnapshot.h)，由[WmsLayerSelection](include/mapweaver/WmsLayerSelection.h)明确选择真实图层、缺省或命名样式、格式和请求CRS，再通过`Runtime::CreateLayerSource()`建立独立[LayerSource](include/mapweaver/LayerSource.h)。发现不改地图代，不自动发GetMap；同组合可建不同实例，新发现不改旧来源。保留全部真实格式候选，但A当前只接纳PNG来源。`GetDiagnostics()`提供有界类型化处理记录，`WmsLayerInfo::GetCrsIdentifiers()`读取有效继承的共享有序列表；任务成功不表示所有图层/样式/CRS组合可用，创建来源仍检查`metadataStatus`及必要维度/范围。缺必要维度缺省、矛盾地址、HTTPS降级及无法解释的CRS明确失败。已知但未实现的`xml:base`语义明确拒绝，不忽略后请求错误地址；完整地图执行仍待后续切片。
+
+空会话仍可异步关闭；没有场景时`Refresh()`明确返回`NoScene`，不伪造成功任务。通知接入及寿命前置条件见公开头文件；核心不拥有宿主事件循环。公共WMS发现已有受控HTTPS及移位SDK证据，但它不是地图、GUI或公开服务全范围兼容的证明。
 
 测试仍独立准备Catch2；网络测试还需显式选择正式网络准备留下的bootstrap，准备**未做产品适配的宿主参考库**与固定OpenSSL证书生成工具，它们不安装到CoreSdk。PowerShell示例：
 

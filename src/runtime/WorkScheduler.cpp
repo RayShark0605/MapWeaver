@@ -157,6 +157,21 @@ Result<WorkNode> WorkScheduler::TakeNext(const WorkDomain domain)
     return Result<WorkNode>::Success(*selected);
 }
 
+Status WorkScheduler::Requeue(const std::uint64_t workId, const WorkDomain domain)
+{
+    const auto node = std::find_if(nodes.begin(), nodes.end(), [workId](const WorkNode& value)
+    {
+        return value.workId == workId;
+    });
+    if (node == nodes.end() || !node->isRunning)
+    {
+        return Status::Error(StatusCode::InternalError, OperationStage::Processing, std::string());
+    }
+    node->domain = domain;
+    node->isRunning = false;
+    return Status::Ok();
+}
+
 void WorkScheduler::BeginCleanup(const std::uint64_t workId)
 {
     const auto node = std::find_if(nodes.begin(), nodes.end(), [workId](const WorkNode& value)

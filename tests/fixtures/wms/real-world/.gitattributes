@@ -1,0 +1,2 @@
+# Preserve declared encodings and original protocol whitespace on every platform.
+*.xml -text -whitespace

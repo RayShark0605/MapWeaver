@@ -778,17 +778,29 @@ void RuntimeState::RunWork(std::shared_ptr<TaskRecord> task) noexcept
         const WorkContext context{task->stop, task->stageDeadline};
         result = context.IsStopRequested() ? WorkResult::Failure(task->request.kind, context.GetStopStatus()) : execute(context);
     }
+    catch (const std::bad_alloc&)
+    {
+        result = WorkResult::Failure(task->request.kind, Failure(StatusCode::ResourceExhausted, OperationStage::Processing));
+    }
     catch (...)
     {
         result = WorkResult::Failure(task->request.kind, Failure(StatusCode::InternalError, OperationStage::Processing));
     }
     // 工作捕获也可能持有核心资源；先在工作域实际销毁，再结算节点/收束屏障。
     execute = {};
-    const std::lock_guard<std::mutex> lock(mutex);
+    std::unique_lock<std::mutex> lock(mutex);
     if (!task->terminal && std::chrono::steady_clock::now() >= task->stageDeadline)
     {
         StopTaskLocked(task, StatusCode::DeadlineExceeded);
     }
+    if (ContinueLocked(task, result))
+    {
+        return;
+    }
+    lock.unlock();
+    result.continueCpu = {};
+    result.continueNetwork = {};
+    lock.lock();
     FinishLocked(task, std::move(result));
     FinishCleanupLocked(task);
     NotifyLocked();
@@ -853,7 +865,7 @@ void RuntimeState::RunNetworkWork(std::shared_ptr<TaskRecord> task) noexcept
 }
 bool RuntimeState::CompleteNetworkOne()
 {
-    const std::lock_guard<std::mutex> lock(mutex);
+    std::unique_lock<std::mutex> lock(mutex);
     const bool nativeIdle = !httpTransport || httpTransport->IsIdle();
     const auto found = std::find_if(tasks.begin(), tasks.end(), [this, nativeIdle](const std::shared_ptr<TaskRecord>& task)
                                     {
@@ -867,8 +879,50 @@ bool RuntimeState::CompleteNetworkOne()
     task->networkActive = false;
     // 内部完成若抛出，控制域先关闭；只在所有真实传输/解析均已退休后收束遗留节点。
     auto result = task->networkResultReady ? std::move(task->networkResult) : WorkResult::Failure(task->request.kind, Failure(StatusCode::Canceled, OperationStage::Processing));
+    if (ContinueLocked(task, result))
+    {
+        return true;
+    }
+    lock.unlock();
+    result.continueCpu = {};
+    result.continueNetwork = {};
+    lock.lock();
     FinishLocked(task, std::move(result));
     FinishCleanupLocked(task);
+    NotifyLocked();
+    return true;
+}
+bool RuntimeState::ContinueLocked(const std::shared_ptr<TaskRecord>& task, WorkResult& result)
+{
+    if (task->terminal || (!result.continueCpu && !result.continueNetwork))
+    {
+        return false;
+    }
+    if (!result.completionStatus.IsSuccess() || result.kind != task->request.kind || (result.continueCpu && result.continueNetwork) || result.crs || result.wmsSource || result.frame)
+    {
+        result.completionStatus = Failure(StatusCode::InternalError, OperationStage::Processing);
+        return false;
+    }
+    if (std::chrono::steady_clock::now() >= task->deadline)
+    {
+        StopTaskLocked(task, StatusCode::DeadlineExceeded);
+        return false;
+    }
+    const auto domain = result.continueNetwork ? WorkDomain::Control : WorkDomain::Cpu;
+    const auto status = scheduler.Requeue(task->taskId, domain);
+    if (!status.IsSuccess())
+    {
+        result.completionStatus = status;
+        return false;
+    }
+    task->request.domain = domain;
+    task->request.execute = std::move(result.continueCpu);
+    task->request.startNetwork = std::move(result.continueNetwork);
+    task->running = false;
+    task->networkActive = false;
+    task->networkStartReturned = false;
+    task->networkResultReady = false;
+    task->stageDeadline = std::min(task->deadline, std::chrono::steady_clock::now() + options.budgetLimits.queueTimeout);
     NotifyLocked();
     return true;
 }

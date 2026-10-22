@@ -6,6 +6,9 @@
       "proj-9.9.0.tar.gz",
       "sqlite-amalgamation-3540100.zip"
     ],
+    "wms": [
+      "expat-2.9.0.tar.xz"
+    ],
     "network": [
       "curl-8.23.0.tar.xz",
       "openssl-3.5.9.tar.gz",
@@ -23,6 +26,14 @@
     }
   },
   "artifacts": [
+    {
+      "name": "expat-2.9.0.tar.xz",
+      "url": "https://github.com/libexpat/libexpat/releases/download/R_2_9_0/expat-2.9.0.tar.xz",
+      "bytes": 534052,
+      "sha256": "1e6371862cc31999b368c3b89b49994f0677e1bab5f1b2b85ae3741f5d803051",
+      "version": "2.9.0",
+      "verificationSource": "https://api.github.com/repos/libexpat/libexpat/releases/tags/R_2_9_0"
+    },
     {
       "name": "proj-9.9.0.tar.gz",
       "url": "https://github.com/OSGeo/PROJ/releases/download/9.9.0/proj-9.9.0.tar.gz",

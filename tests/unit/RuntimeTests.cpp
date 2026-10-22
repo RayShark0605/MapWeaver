@@ -11,6 +11,52 @@ using namespace mapweaver;
 using namespace mapweaver::detail;
 using namespace mapweaver_test;
 
+TEST_CASE("ContinuationKeepsLogicalTaskQuotaAndDeadline")
+{
+    RuntimeOptions options;
+    options.budgetLimits.numTasks = 1;
+    options.budgetLimits.numSessionTasks = 1;
+    options.budgetLimits.numWorkNodes = 1;
+    options.budgetLimits.numSessionWorkNodes = 1;
+    options.budgetLimits.cpuTimeout = std::chrono::seconds(15);
+    options.budgetLimits.metadataDeadline = std::chrono::seconds(10);
+    RuntimeFixture fixture(options);
+    Gate secondEntered;
+    Gate release;
+    const RuntimeCleanup cleanup(fixture, {&release});
+    auto request = FailureWork(false);
+    request.execute = [&](const WorkContext& firstContext)
+    {
+        WorkResult intermediate;
+        intermediate.kind = TaskOutcomeKind::Crs;
+        intermediate.completionStatus = Status::Ok();
+        intermediate.continueCpu = [&, firstDeadline = firstContext.deadline](const WorkContext& secondContext)
+        {
+            CHECK(secondContext.deadline <= firstDeadline);
+            secondEntered.Open();
+            release.Wait();
+            return WorkResult::Failure(TaskOutcomeKind::Crs, secondContext.GetStopStatus());
+        };
+        return intermediate;
+    };
+    const auto accepted = fixture.Submit(std::move(request));
+    REQUIRE(accepted.IsSuccess());
+    REQUIRE(secondEntered.Wait());
+    const auto task = *accepted.GetValue();
+    CHECK_FALSE(task->GetOutcome().IsSuccess());
+    CHECK(fixture.session->GetState().numActiveTasks == 1);
+    CHECK(fixture.Submit(FailureWork(false)).GetStatus().GetCode() == StatusCode::QueueFull);
+    CHECK(task->Cancel().IsSuccess());
+    const auto close = fixture.state->Close();
+    CHECK_FALSE(close->GetState().IsQuiescent());
+    release.Open();
+    REQUIRE(WaitFor([&]
+                    {
+                        return close->GetState().IsQuiescent();
+                    }));
+    CHECK(task->GetOutcome().GetValue()->GetCompletionStatus().GetCode() == StatusCode::Canceled);
+}
+
 TEST_CASE("QueueRejectKeepsOldIntent")
 {
     RuntimeOptions options;

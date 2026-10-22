@@ -1,0 +1,2123 @@
+<?xml version='1.0' encoding="UTF-8" standalone="no" ?>
+<!DOCTYPE WMT_MS_Capabilities SYSTEM "http://schemas.opengis.net/wms/1.1.1/WMS_MS_Capabilities.dtd"
+ [
+ <!ELEMENT VendorSpecificCapabilities EMPTY>
+ ]>  
+
+<WMT_MS_Capabilities version="1.1.1">
+<Service>
+  <Name>OGC:WMS</Name>
+  <Title>IEM WMS Service</Title>
+  <Abstract>IEM generated CONUS composite of NWS WSR-88D level III base reflectivity.</Abstract>
+  <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?"/>
+  
+  <AccessConstraints>None</AccessConstraints>
+</Service>
+
+<Capability>
+  <Request>
+    <GetCapabilities>
+      <Format>application/vnd.ogc.wms_xml</Format>
+      <DCPType>
+        <HTTP>
+          <Get><OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?"/></Get>
+          <Post><OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?"/></Post>
+        </HTTP>
+      </DCPType>
+    </GetCapabilities>
+    <GetMap>
+      <Format>image/png</Format>
+      <Format>image/jpeg</Format>
+      <Format>image/png; mode=8bit</Format>
+      <Format>image/vnd.jpeg-png</Format>
+      <Format>image/vnd.jpeg-png8</Format>
+      <Format>application/x-pdf</Format>
+      <Format>image/svg+xml</Format>
+      <Format>image/tiff</Format>
+      <Format>application/json</Format>
+      <DCPType>
+        <HTTP>
+          <Get><OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?"/></Get>
+          <Post><OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?"/></Post>
+        </HTTP>
+      </DCPType>
+    </GetMap>
+    <GetFeatureInfo>
+      <Format>text/plain</Format>
+      <Format>application/vnd.ogc.gml</Format>
+      <DCPType>
+        <HTTP>
+          <Get><OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?"/></Get>
+          <Post><OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?"/></Post>
+        </HTTP>
+      </DCPType>
+    </GetFeatureInfo>
+    <DescribeLayer>
+      <Format>text/xml</Format>
+      <DCPType>
+        <HTTP>
+          <Get><OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?"/></Get>
+          <Post><OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?"/></Post>
+        </HTTP>
+      </DCPType>
+    </DescribeLayer>
+    <GetLegendGraphic>
+      <Format>image/png</Format>
+      <Format>image/jpeg</Format>
+      <Format>image/png; mode=8bit</Format>
+      <Format>image/vnd.jpeg-png</Format>
+      <Format>image/vnd.jpeg-png8</Format>
+      <DCPType>
+        <HTTP>
+          <Get><OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?"/></Get>
+          <Post><OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?"/></Post>
+        </HTTP>
+      </DCPType>
+    </GetLegendGraphic>
+    <GetStyles>
+      <Format>text/xml</Format>
+      <DCPType>
+        <HTTP>
+          <Get><OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?"/></Get>
+          <Post><OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?"/></Post>
+        </HTTP>
+      </DCPType>
+    </GetStyles>
+  </Request>
+  <Exception>
+    <Format>application/vnd.ogc.se_xml</Format>
+    <Format>application/vnd.ogc.se_inimage</Format>
+    <Format>application/vnd.ogc.se_blank</Format>
+  </Exception>
+  <VendorSpecificCapabilities />
+  <UserDefinedSymbolization SupportSLD="1" UserLayer="0" UserStyle="1" RemoteWFS="0"/>
+  <Layer>
+    <Name>nexrad_base_reflect</Name>
+    <Title>IEM WMS Service</Title>
+    <Abstract>IEM generated CONUS composite of NWS WSR-88D level III base reflectivity.</Abstract>
+    <SRS>EPSG:4326</SRS>
+    <SRS>EPSG:900913</SRS>
+    <SRS>EPSG:102100</SRS>
+    <SRS>EPSG:3857</SRS>
+    <LatLonBoundingBox minx="-171.000000" miny="5.000000" maxx="170.000000" maxy="70.000000" />
+    <BoundingBox SRS="EPSG:4326"
+                minx="-171.000000" miny="5.000000" maxx="170.000000" maxy="70.000000" />
+    <Layer>
+      <Name>nexrad-n0q-900913</Name>
+
+      <Title>nexrad-n0q-900913</Title>
+      <Abstract>nexrad-n0q-900913</Abstract>
+    <Style>
+       <Name>default</Name>
+       <Title>default</Title>
+       <LegendURL width="35" height="5">
+          <Format>image/png</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?version=1.1.1&amp;service=WMS&amp;request=GetLegendGraphic&amp;layer=nexrad-n0q-900913&amp;format=image/png&amp;STYLE=default"/>
+       </LegendURL>
+    </Style>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-conus</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE)</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-conus"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-ak</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE)</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-ak"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-hi</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE)</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-hi"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-pr</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE)</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-pr"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-gu</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE)</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="0.001262" miny="0.000083" maxx="0.001338" maxy="0.000159" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="140.5" miny="9.2" maxx="149" maxy="17.7" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-gu"/>
+        </MetadataURL>
+      </Layer>
+    </Layer>
+    <Layer>
+      <Name>nexrad-n0q-900913-m05m</Name>
+
+      <Title>nexrad-n0q-900913-m05m</Title>
+      <Abstract>nexrad-n0q-900913-m05m</Abstract>
+    <Style>
+       <Name>default</Name>
+       <Title>default</Title>
+       <LegendURL width="35" height="5">
+          <Format>image/png</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?version=1.1.1&amp;service=WMS&amp;request=GetLegendGraphic&amp;layer=nexrad-n0q-900913-m05m&amp;format=image/png&amp;STYLE=default"/>
+       </LegendURL>
+    </Style>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m05m-conus</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M5 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m05m-conus"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m05m-hi</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M5 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m05m-hi"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m05m-ak</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M5 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m05m-ak"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m05m-pr</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M5 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m05m-pr"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m05m-gu</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M5 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="0.001262" miny="0.000083" maxx="0.001338" maxy="0.000159" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="140.5" miny="9.2" maxx="149" maxy="17.7" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m05m-gu"/>
+        </MetadataURL>
+      </Layer>
+    </Layer>
+    <Layer>
+      <Name>nexrad-n0q-900913-m10m</Name>
+
+      <Title>nexrad-n0q-900913-m10m</Title>
+      <Abstract>nexrad-n0q-900913-m10m</Abstract>
+    <Style>
+       <Name>default</Name>
+       <Title>default</Title>
+       <LegendURL width="35" height="5">
+          <Format>image/png</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?version=1.1.1&amp;service=WMS&amp;request=GetLegendGraphic&amp;layer=nexrad-n0q-900913-m10m&amp;format=image/png&amp;STYLE=default"/>
+       </LegendURL>
+    </Style>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m10m-conus</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M10 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m10m-conus"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m10m-ak</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M10 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m10m-ak"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m10m-hi</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M10 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m10m-hi"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m10m-pr</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M10 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m10m-pr"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m10m-gu</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M10 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="0.001262" miny="0.000083" maxx="0.001338" maxy="0.000159" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="140.5" miny="9.2" maxx="149" maxy="17.7" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m10m-gu"/>
+        </MetadataURL>
+      </Layer>
+    </Layer>
+    <Layer>
+      <Name>nexrad-n0q-900913-m15m</Name>
+
+      <Title>nexrad-n0q-900913-m15m</Title>
+      <Abstract>nexrad-n0q-900913-m15m</Abstract>
+    <Style>
+       <Name>default</Name>
+       <Title>default</Title>
+       <LegendURL width="35" height="5">
+          <Format>image/png</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?version=1.1.1&amp;service=WMS&amp;request=GetLegendGraphic&amp;layer=nexrad-n0q-900913-m15m&amp;format=image/png&amp;STYLE=default"/>
+       </LegendURL>
+    </Style>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m15m-conus</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M15 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m15m-conus"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m15m-ak</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M15 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m15m-ak"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m15m-hi</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M15 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m15m-hi"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m15m-pr</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M10 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m15m-pr"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m15m-gu</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M15 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="0.001262" miny="0.000083" maxx="0.001338" maxy="0.000159" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="140.5" miny="9.2" maxx="149" maxy="17.7" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m15m-gu"/>
+        </MetadataURL>
+      </Layer>
+    </Layer>
+    <Layer>
+      <Name>nexrad-n0q-900913-m20m</Name>
+
+      <Title>nexrad-n0q-900913-m20m</Title>
+      <Abstract>nexrad-n0q-900913-m20m</Abstract>
+    <Style>
+       <Name>default</Name>
+       <Title>default</Title>
+       <LegendURL width="35" height="5">
+          <Format>image/png</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?version=1.1.1&amp;service=WMS&amp;request=GetLegendGraphic&amp;layer=nexrad-n0q-900913-m20m&amp;format=image/png&amp;STYLE=default"/>
+       </LegendURL>
+    </Style>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m20m-conus</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M20 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m20m-conus"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m20m-hi</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M20 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m20m-hi"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m20m-ak</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M20 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m20m-ak"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m20m-pr</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M20 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m20m-pr"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m20m-gu</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M20 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="0.001262" miny="0.000083" maxx="0.001338" maxy="0.000159" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="140.5" miny="9.2" maxx="149" maxy="17.7" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m20m-gu"/>
+        </MetadataURL>
+      </Layer>
+    </Layer>
+    <Layer>
+      <Name>nexrad-n0q-900913-m25m</Name>
+
+      <Title>nexrad-n0q-900913-m25m</Title>
+      <Abstract>nexrad-n0q-900913-m25m</Abstract>
+    <Style>
+       <Name>default</Name>
+       <Title>default</Title>
+       <LegendURL width="35" height="5">
+          <Format>image/png</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?version=1.1.1&amp;service=WMS&amp;request=GetLegendGraphic&amp;layer=nexrad-n0q-900913-m25m&amp;format=image/png&amp;STYLE=default"/>
+       </LegendURL>
+    </Style>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m25m-conus</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M25 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m25m-conus"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m25m-hi</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M25 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m25m-hi"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m25m-ak</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M25 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m25m-ak"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m25m-pr</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M25 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m25m-pr"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m25m-gu</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M25 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="0.001262" miny="0.000083" maxx="0.001338" maxy="0.000159" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="140.5" miny="9.2" maxx="149" maxy="17.7" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m25m-gu"/>
+        </MetadataURL>
+      </Layer>
+    </Layer>
+    <Layer>
+      <Name>nexrad-n0q-900913-m30m</Name>
+
+      <Title>nexrad-n0q-900913-m30m</Title>
+      <Abstract>nexrad-n0q-900913-m30m</Abstract>
+    <Style>
+       <Name>default</Name>
+       <Title>default</Title>
+       <LegendURL width="35" height="5">
+          <Format>image/png</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?version=1.1.1&amp;service=WMS&amp;request=GetLegendGraphic&amp;layer=nexrad-n0q-900913-m30m&amp;format=image/png&amp;STYLE=default"/>
+       </LegendURL>
+    </Style>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m30m-conus</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M30 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m30m-conus"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m30m-hi</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M30 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m30m-hi"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m30m-ak</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M30 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m30m-ak"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m30m-pr</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M30 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m30m-pr"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m30m-gu</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M30 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="0.001262" miny="0.000083" maxx="0.001338" maxy="0.000159" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="140.5" miny="9.2" maxx="149" maxy="17.7" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m30m-gu"/>
+        </MetadataURL>
+      </Layer>
+    </Layer>
+    <Layer>
+      <Name>nexrad-n0q-900913-m35m</Name>
+
+      <Title>nexrad-n0q-900913-m35m</Title>
+      <Abstract>nexrad-n0q-900913-m35m</Abstract>
+    <Style>
+       <Name>default</Name>
+       <Title>default</Title>
+       <LegendURL width="35" height="5">
+          <Format>image/png</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?version=1.1.1&amp;service=WMS&amp;request=GetLegendGraphic&amp;layer=nexrad-n0q-900913-m35m&amp;format=image/png&amp;STYLE=default"/>
+       </LegendURL>
+    </Style>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m35m-conus</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M35 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m35m-conus"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m35m-hi</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M35 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m35m-hi"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m35m-ak</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M35 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m35m-ak"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m35m-pr</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M35 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m35m-pr"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m35m-gu</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M35 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="0.001262" miny="0.000083" maxx="0.001338" maxy="0.000159" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="140.5" miny="9.2" maxx="149" maxy="17.7" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m35m-gu"/>
+        </MetadataURL>
+      </Layer>
+    </Layer>
+    <Layer>
+      <Name>nexrad-n0q-900913-m40m</Name>
+
+      <Title>nexrad-n0q-900913-m40m</Title>
+      <Abstract>nexrad-n0q-900913-m40m</Abstract>
+    <Style>
+       <Name>default</Name>
+       <Title>default</Title>
+       <LegendURL width="35" height="5">
+          <Format>image/png</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?version=1.1.1&amp;service=WMS&amp;request=GetLegendGraphic&amp;layer=nexrad-n0q-900913-m40m&amp;format=image/png&amp;STYLE=default"/>
+       </LegendURL>
+    </Style>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m40m-conus</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M40 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m40m-conus"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m40m-hi</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M40 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m40m-hi"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m40m-ak</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M40 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m40m-ak"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m40m-pr</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M40 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m40m-pr"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m40m-gu</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M40 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="0.001262" miny="0.000083" maxx="0.001338" maxy="0.000159" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="140.5" miny="9.2" maxx="149" maxy="17.7" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m40m-gu"/>
+        </MetadataURL>
+      </Layer>
+    </Layer>
+    <Layer>
+      <Name>nexrad-n0q-900913-m45m</Name>
+
+      <Title>nexrad-n0q-900913-m45m</Title>
+      <Abstract>nexrad-n0q-900913-m45m</Abstract>
+    <Style>
+       <Name>default</Name>
+       <Title>default</Title>
+       <LegendURL width="35" height="5">
+          <Format>image/png</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?version=1.1.1&amp;service=WMS&amp;request=GetLegendGraphic&amp;layer=nexrad-n0q-900913-m45m&amp;format=image/png&amp;STYLE=default"/>
+       </LegendURL>
+    </Style>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m45m-conus</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M45 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m45m-conus"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m45m-hi</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M45 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m45m-hi"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m45m-ak</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M45 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m45m-ak"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m45m-pr</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M45 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m45m-pr"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m45m-gu</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M45 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="0.001262" miny="0.000083" maxx="0.001338" maxy="0.000159" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="140.5" miny="9.2" maxx="149" maxy="17.7" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m45m-gu"/>
+        </MetadataURL>
+      </Layer>
+    </Layer>
+    <Layer>
+      <Name>nexrad-n0q-900913-m50m</Name>
+
+      <Title>nexrad-n0q-900913-m50m</Title>
+      <Abstract>nexrad-n0q-900913-m50m</Abstract>
+    <Style>
+       <Name>default</Name>
+       <Title>default</Title>
+       <LegendURL width="35" height="5">
+          <Format>image/png</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?version=1.1.1&amp;service=WMS&amp;request=GetLegendGraphic&amp;layer=nexrad-n0q-900913-m50m&amp;format=image/png&amp;STYLE=default"/>
+       </LegendURL>
+    </Style>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m50m-conus</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M50 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m50m-conus"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m50m-ak</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M50 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m50m-ak"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m50m-hi</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M50 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m50m-hi"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m50m-pr</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M50 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m50m-pr"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m50m-gu</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M50 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="0.001262" miny="0.000083" maxx="0.001338" maxy="0.000159" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="140.5" miny="9.2" maxx="149" maxy="17.7" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m50m-gu"/>
+        </MetadataURL>
+      </Layer>
+    </Layer>
+    <Layer>
+      <Name>nexrad-n0q-900913-m55m</Name>
+
+      <Title>nexrad-n0q-900913-m55m</Title>
+      <Abstract>nexrad-n0q-900913-m55m</Abstract>
+    <Style>
+       <Name>default</Name>
+       <Title>default</Title>
+       <LegendURL width="35" height="5">
+          <Format>image/png</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?version=1.1.1&amp;service=WMS&amp;request=GetLegendGraphic&amp;layer=nexrad-n0q-900913-m55m&amp;format=image/png&amp;STYLE=default"/>
+       </LegendURL>
+    </Style>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m55m-conus</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M55 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m55m-conus"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m55m-ak</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M55 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m55m-ak"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m55m-hi</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M55 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m55m-hi"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m55m-pr</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M50 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="-0.001132" miny="0.000216" maxx="-0.000593" maxy="0.000449" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="-126" miny="24" maxx="-66" maxy="50" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m55m-pr"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-900913-m55m-gu</Name>
+        <Title>NEXRAD BASE REFLECT (GOOGLE) M55 MINS</Title>
+        <SRS>EPSG:900913</SRS>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:102100</SRS>
+        <SRS>EPSG:3857</SRS>
+        <LatLonBoundingBox minx="0.001262" miny="0.000083" maxx="0.001338" maxy="0.000159" />
+        <BoundingBox SRS="EPSG:900913"
+                    minx="140.5" miny="9.2" maxx="149" maxy="17.7" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-900913-m55m-gu"/>
+        </MetadataURL>
+      </Layer>
+    </Layer>
+    <Layer>
+      <Name>nexrad-n0q</Name>
+
+      <Title>nexrad-n0q</Title>
+      <Abstract>nexrad-n0q</Abstract>
+    <Style>
+       <Name>default</Name>
+       <Title>default</Title>
+       <LegendURL width="35" height="5">
+          <Format>image/png</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?version=1.1.1&amp;service=WMS&amp;request=GetLegendGraphic&amp;layer=nexrad-n0q&amp;format=image/png&amp;STYLE=default"/>
+       </LegendURL>
+    </Style>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-conus</Name>
+        <Title>NEXRAD BASE REFLECT CURRENT</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-conus"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-hi</Name>
+        <Title>NEXRAD BASE REFLECT CURRENT</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-hi"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-ak</Name>
+        <Title>NEXRAD BASE REFLECT CURRENT</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-ak"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-pr</Name>
+        <Title>NEXRAD BASE REFLECT CURRENT</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-pr"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-gu</Name>
+        <Title>NEXRAD BASE REFLECT CURRENT</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="140.500000" miny="9.200000" maxx="149.000000" maxy="17.700000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="140.500000" miny="9.200000" maxx="149.000000" maxy="17.700000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-gu"/>
+        </MetadataURL>
+      </Layer>
+    </Layer>
+    <Layer>
+      <Name>nexrad-n0q-m05m</Name>
+
+      <Title>nexrad-n0q-m05m</Title>
+      <Abstract>nexrad-n0q-m05m</Abstract>
+    <Style>
+       <Name>default</Name>
+       <Title>default</Title>
+       <LegendURL width="35" height="5">
+          <Format>image/png</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?version=1.1.1&amp;service=WMS&amp;request=GetLegendGraphic&amp;layer=nexrad-n0q-m05m&amp;format=image/png&amp;STYLE=default"/>
+       </LegendURL>
+    </Style>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m05m-conus</Name>
+        <Title>NEXRAD BASE REFLECT M5 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m05m-conus"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m05m-hi</Name>
+        <Title>NEXRAD BASE REFLECT M5 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m05m-hi"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m05m-ak</Name>
+        <Title>NEXRAD BASE REFLECT M5 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m05m-ak"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m05m-pr</Name>
+        <Title>NEXRAD BASE REFLECT M5 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m05m-pr"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m05m-gu</Name>
+        <Title>NEXRAD BASE REFLECT M5 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="140.500000" miny="9.200000" maxx="149.000000" maxy="17.700000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="140.500000" miny="9.200000" maxx="149.000000" maxy="17.700000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m05m-gu"/>
+        </MetadataURL>
+      </Layer>
+    </Layer>
+    <Layer>
+      <Name>nexrad-n0q-m10m</Name>
+
+      <Title>nexrad-n0q-m10m</Title>
+      <Abstract>nexrad-n0q-m10m</Abstract>
+    <Style>
+       <Name>default</Name>
+       <Title>default</Title>
+       <LegendURL width="35" height="5">
+          <Format>image/png</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?version=1.1.1&amp;service=WMS&amp;request=GetLegendGraphic&amp;layer=nexrad-n0q-m10m&amp;format=image/png&amp;STYLE=default"/>
+       </LegendURL>
+    </Style>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m10m-conus</Name>
+        <Title>NEXRAD BASE REFLECT M10 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m10m-conus"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m10m-hi</Name>
+        <Title>NEXRAD BASE REFLECT M10 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m10m-hi"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m10m-ak</Name>
+        <Title>NEXRAD BASE REFLECT M10 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m10m-ak"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m10m-pr</Name>
+        <Title>NEXRAD BASE REFLECT M10 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m10m-pr"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m10m-gu</Name>
+        <Title>NEXRAD BASE REFLECT M10 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="140.500000" miny="9.200000" maxx="149.000000" maxy="17.700000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="140.500000" miny="9.200000" maxx="149.000000" maxy="17.700000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m10m-gu"/>
+        </MetadataURL>
+      </Layer>
+    </Layer>
+    <Layer>
+      <Name>nexrad-n0q-m15m</Name>
+
+      <Title>nexrad-n0q-m15m</Title>
+      <Abstract>nexrad-n0q-m15m</Abstract>
+    <Style>
+       <Name>default</Name>
+       <Title>default</Title>
+       <LegendURL width="35" height="5">
+          <Format>image/png</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?version=1.1.1&amp;service=WMS&amp;request=GetLegendGraphic&amp;layer=nexrad-n0q-m15m&amp;format=image/png&amp;STYLE=default"/>
+       </LegendURL>
+    </Style>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m15m-conus</Name>
+        <Title>NEXRAD BASE REFLECT M15 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m15m-conus"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m15m-hi</Name>
+        <Title>NEXRAD BASE REFLECT M15 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m15m-hi"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m15m-ak</Name>
+        <Title>NEXRAD BASE REFLECT M15 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m15m-ak"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m15m-pr</Name>
+        <Title>NEXRAD BASE REFLECT M15 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m15m-pr"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m15m-gu</Name>
+        <Title>NEXRAD BASE REFLECT M15 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="140.500000" miny="9.200000" maxx="149.000000" maxy="17.700000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="140.500000" miny="9.200000" maxx="149.000000" maxy="17.700000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m15m-gu"/>
+        </MetadataURL>
+      </Layer>
+    </Layer>
+    <Layer>
+      <Name>nexrad-n0q-m20m</Name>
+
+      <Title>nexrad-n0q-m20m</Title>
+      <Abstract>nexrad-n0q-m20m</Abstract>
+    <Style>
+       <Name>default</Name>
+       <Title>default</Title>
+       <LegendURL width="35" height="5">
+          <Format>image/png</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?version=1.1.1&amp;service=WMS&amp;request=GetLegendGraphic&amp;layer=nexrad-n0q-m20m&amp;format=image/png&amp;STYLE=default"/>
+       </LegendURL>
+    </Style>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m20m-conus</Name>
+        <Title>NEXRAD BASE REFLECT M20 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m20m-conus"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m20m-hi</Name>
+        <Title>NEXRAD BASE REFLECT M20 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m20m-hi"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m20m-ak</Name>
+        <Title>NEXRAD BASE REFLECT M20 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m20m-ak"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m20m-pr</Name>
+        <Title>NEXRAD BASE REFLECT M20 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m20m-pr"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m20m-gu</Name>
+        <Title>NEXRAD BASE REFLECT M20 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="140.500000" miny="9.200000" maxx="149.000000" maxy="17.700000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="140.500000" miny="9.200000" maxx="149.000000" maxy="17.700000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m20m-gu"/>
+        </MetadataURL>
+      </Layer>
+    </Layer>
+    <Layer>
+      <Name>nexrad-n0q-m25m</Name>
+
+      <Title>nexrad-n0q-m25m</Title>
+      <Abstract>nexrad-n0q-m25m</Abstract>
+    <Style>
+       <Name>default</Name>
+       <Title>default</Title>
+       <LegendURL width="35" height="5">
+          <Format>image/png</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?version=1.1.1&amp;service=WMS&amp;request=GetLegendGraphic&amp;layer=nexrad-n0q-m25m&amp;format=image/png&amp;STYLE=default"/>
+       </LegendURL>
+    </Style>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m25m-conus</Name>
+        <Title>NEXRAD BASE REFLECT M25 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m25m-conus"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m25m-hi</Name>
+        <Title>NEXRAD BASE REFLECT M25 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m25m-hi"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m25m-ak</Name>
+        <Title>NEXRAD BASE REFLECT M25 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m25m-ak"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m25m-pr</Name>
+        <Title>NEXRAD BASE REFLECT M25 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m25m-pr"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m25m-gu</Name>
+        <Title>NEXRAD BASE REFLECT M25 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="140.500000" miny="9.200000" maxx="149.000000" maxy="17.700000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="140.500000" miny="9.200000" maxx="149.000000" maxy="17.700000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m25m-gu"/>
+        </MetadataURL>
+      </Layer>
+    </Layer>
+    <Layer>
+      <Name>nexrad-n0q-m30m</Name>
+
+      <Title>nexrad-n0q-m30m</Title>
+      <Abstract>nexrad-n0q-m30m</Abstract>
+    <Style>
+       <Name>default</Name>
+       <Title>default</Title>
+       <LegendURL width="35" height="5">
+          <Format>image/png</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?version=1.1.1&amp;service=WMS&amp;request=GetLegendGraphic&amp;layer=nexrad-n0q-m30m&amp;format=image/png&amp;STYLE=default"/>
+       </LegendURL>
+    </Style>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m30m-conus</Name>
+        <Title>NEXRAD BASE REFLECT M30 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m30m-conus"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m30m-hi</Name>
+        <Title>NEXRAD BASE REFLECT M30 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m30m-hi"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m30m-ak</Name>
+        <Title>NEXRAD BASE REFLECT M30 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m30m-ak"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m30m-pr</Name>
+        <Title>NEXRAD BASE REFLECT M30 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m30m-pr"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m30m-gu</Name>
+        <Title>NEXRAD BASE REFLECT M30 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="140.500000" miny="9.200000" maxx="149.000000" maxy="17.700000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="140.500000" miny="9.200000" maxx="149.000000" maxy="17.700000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m30m-gu"/>
+        </MetadataURL>
+      </Layer>
+    </Layer>
+    <Layer>
+      <Name>nexrad-n0q-m35m</Name>
+
+      <Title>nexrad-n0q-m35m</Title>
+      <Abstract>nexrad-n0q-m35m</Abstract>
+    <Style>
+       <Name>default</Name>
+       <Title>default</Title>
+       <LegendURL width="35" height="5">
+          <Format>image/png</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?version=1.1.1&amp;service=WMS&amp;request=GetLegendGraphic&amp;layer=nexrad-n0q-m35m&amp;format=image/png&amp;STYLE=default"/>
+       </LegendURL>
+    </Style>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m35m-conus</Name>
+        <Title>NEXRAD BASE REFLECT M35 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m35m-conus"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m35m-hi</Name>
+        <Title>NEXRAD BASE REFLECT M35 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m35m-hi"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m35m-ak</Name>
+        <Title>NEXRAD BASE REFLECT M35 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m35m-ak"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m35m-pr</Name>
+        <Title>NEXRAD BASE REFLECT M35 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m35m-pr"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m35m-gu</Name>
+        <Title>NEXRAD BASE REFLECT M35 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="140.500000" miny="9.200000" maxx="149.000000" maxy="17.700000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="140.500000" miny="9.200000" maxx="149.000000" maxy="17.700000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m35m-gu"/>
+        </MetadataURL>
+      </Layer>
+    </Layer>
+    <Layer>
+      <Name>nexrad-n0q-m40m</Name>
+
+      <Title>nexrad-n0q-m40m</Title>
+      <Abstract>nexrad-n0q-m40m</Abstract>
+    <Style>
+       <Name>default</Name>
+       <Title>default</Title>
+       <LegendURL width="35" height="5">
+          <Format>image/png</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?version=1.1.1&amp;service=WMS&amp;request=GetLegendGraphic&amp;layer=nexrad-n0q-m40m&amp;format=image/png&amp;STYLE=default"/>
+       </LegendURL>
+    </Style>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m40m-conus</Name>
+        <Title>NEXRAD BASE REFLECT M40 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m40m-conus"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m40m-ak</Name>
+        <Title>NEXRAD BASE REFLECT M40 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m40m-ak"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m40m-hi</Name>
+        <Title>NEXRAD BASE REFLECT M40 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m40m-hi"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m40m-pr</Name>
+        <Title>NEXRAD BASE REFLECT M40 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m40m-pr"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m40m-gu</Name>
+        <Title>NEXRAD BASE REFLECT M40 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="140.500000" miny="9.200000" maxx="149.000000" maxy="17.700000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="140.500000" miny="9.200000" maxx="149.000000" maxy="17.700000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m40m-gu"/>
+        </MetadataURL>
+      </Layer>
+    </Layer>
+    <Layer>
+      <Name>nexrad-n0q-m45m</Name>
+
+      <Title>nexrad-n0q-m45m</Title>
+      <Abstract>nexrad-n0q-m45m</Abstract>
+    <Style>
+       <Name>default</Name>
+       <Title>default</Title>
+       <LegendURL width="35" height="5">
+          <Format>image/png</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?version=1.1.1&amp;service=WMS&amp;request=GetLegendGraphic&amp;layer=nexrad-n0q-m45m&amp;format=image/png&amp;STYLE=default"/>
+       </LegendURL>
+    </Style>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m45m-conus</Name>
+        <Title>NEXRAD BASE REFLECT M45 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m45m-conus"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m45m-hi</Name>
+        <Title>NEXRAD BASE REFLECT M45 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m45m-hi"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m45m-ak</Name>
+        <Title>NEXRAD BASE REFLECT M45 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m45m-ak"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m45m-pr</Name>
+        <Title>NEXRAD BASE REFLECT M45 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m45m-pr"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m45m-gu</Name>
+        <Title>NEXRAD BASE REFLECT M45 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="140.500000" miny="9.200000" maxx="149.000000" maxy="17.700000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="140.500000" miny="9.200000" maxx="149.000000" maxy="17.700000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m45m-gu"/>
+        </MetadataURL>
+      </Layer>
+    </Layer>
+    <Layer>
+      <Name>nexrad-n0q-m50m</Name>
+
+      <Title>nexrad-n0q-m50m</Title>
+      <Abstract>nexrad-n0q-m50m</Abstract>
+    <Style>
+       <Name>default</Name>
+       <Title>default</Title>
+       <LegendURL width="35" height="5">
+          <Format>image/png</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?version=1.1.1&amp;service=WMS&amp;request=GetLegendGraphic&amp;layer=nexrad-n0q-m50m&amp;format=image/png&amp;STYLE=default"/>
+       </LegendURL>
+    </Style>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m50m-conus</Name>
+        <Title>NEXRAD BASE REFLECT M50 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m50m-conus"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m50m-ak</Name>
+        <Title>NEXRAD BASE REFLECT M50 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m50m-ak"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m50m-pr</Name>
+        <Title>NEXRAD BASE REFLECT M50 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m50m-pr"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m50m-gu</Name>
+        <Title>NEXRAD BASE REFLECT M50 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="140.500000" miny="9.200000" maxx="149.000000" maxy="17.700000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="140.500000" miny="9.200000" maxx="149.000000" maxy="17.700000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m50m-gu"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m50m-hi</Name>
+        <Title>NEXRAD BASE REFLECT M50 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m50m-hi"/>
+        </MetadataURL>
+      </Layer>
+    </Layer>
+    <Layer>
+      <Name>nexrad-n0q-m55m</Name>
+
+      <Title>nexrad-n0q-m55m</Title>
+      <Abstract>nexrad-n0q-m55m</Abstract>
+    <Style>
+       <Name>default</Name>
+       <Title>default</Title>
+       <LegendURL width="35" height="5">
+          <Format>image/png</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?version=1.1.1&amp;service=WMS&amp;request=GetLegendGraphic&amp;layer=nexrad-n0q-m55m&amp;format=image/png&amp;STYLE=default"/>
+       </LegendURL>
+    </Style>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m55m-conus</Name>
+        <Title>NEXRAD BASE REFLECT M55 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m55m-conus"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m55m-ak</Name>
+        <Title>NEXRAD BASE REFLECT M50 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m55m-ak"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m55m-pr</Name>
+        <Title>NEXRAD BASE REFLECT M55 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m55m-pr"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m55m-gu</Name>
+        <Title>NEXRAD BASE REFLECT M55 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="140.500000" miny="9.200000" maxx="149.000000" maxy="17.700000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="140.500000" miny="9.200000" maxx="149.000000" maxy="17.700000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m55m-gu"/>
+        </MetadataURL>
+      </Layer>
+      <Layer queryable="0" opaque="0" cascaded="0">
+        <Name>nexrad-n0q-m55m-hi</Name>
+        <Title>NEXRAD BASE REFLECT M55 MINS</Title>
+        <SRS>EPSG:4326</SRS>
+        <SRS>EPSG:26915</SRS>
+        <LatLonBoundingBox minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <BoundingBox SRS="EPSG:4326"
+                    minx="-126.000000" miny="24.000000" maxx="-66.000000" maxy="50.000000" />
+        <MetadataURL type="TC211">
+          <Format>text/xml</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?request=GetMetadata&amp;layer=nexrad-n0q-m55m-hi"/>
+        </MetadataURL>
+      </Layer>
+    </Layer>
+  </Layer>
+</Capability>
+</WMT_MS_Capabilities>

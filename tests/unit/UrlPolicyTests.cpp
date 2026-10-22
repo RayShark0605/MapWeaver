@@ -1,5 +1,6 @@
 #include <catch2/catch_amalgamated.hpp>
 #include "http/UrlPolicy.h"
+#include "http/HttpDeadline.h"
 #include <array>
 #include <vector>
 
@@ -59,4 +60,13 @@ TEST_CASE("UrlPolicyRejectsAmbiguousAndInvalidInputs")
         CHECK_FALSE(detail::ValidateUrl(text, true).IsSuccess());
     }
     CHECK_FALSE(detail::ValidateUrl(std::string(70000, 'x'), true).IsSuccess());
+}
+TEST_CASE("HttpDeadlineConversionDoesNotExpireEarly")
+{
+    using namespace std::chrono;
+    CHECK(mapweaver::detail::GetHttpTimeoutMilliseconds(microseconds(1)) == 1);
+    CHECK(mapweaver::detail::GetHttpTimeoutMilliseconds(microseconds(499999)) == 500);
+    CHECK(mapweaver::detail::GetHttpTimeoutMilliseconds(milliseconds(500)) == 500);
+    CHECK(mapweaver::detail::GetHttpTimeoutMilliseconds(microseconds(0)) == 0);
+    CHECK(mapweaver::detail::GetHttpTimeoutMilliseconds(microseconds(-1)) <= 0);
 }

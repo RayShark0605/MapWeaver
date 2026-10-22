@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<WMS_Capabilities version="1.3.0"
+  xmlns="http://www.opengis.net/wms"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:esri_wms="http://www.esri.com/wms"
+  xsi:schemaLocation="http://www.opengis.net/wms http://schemas.opengis.net/wms/1.3.0/capabilities_1_3_0.xsd http://www.esri.com/wms https://sampleserver6.arcgisonline.com:443/arcgis/services/911CallsHotspot/MapServer/WmsServer?version=1.3.0%26service=WMS%26request=GetSchemaExtension">
+  <Service>
+    <Name>WMS</Name>
+    <Title>WMS</Title>
+    <Abstract>WMS</Abstract>
+    <KeywordList><Keyword><![CDATA[]]></Keyword></KeywordList>
+    <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://sampleserver6.arcgisonline.com:443/arcgis/services/911CallsHotspot/MapServer/WmsServer?"/>
+    
+    <Fees><![CDATA[]]></Fees>
+    <AccessConstraints><![CDATA[]]></AccessConstraints>
+    <MaxWidth>4096</MaxWidth>
+    <MaxHeight>4096</MaxHeight>
+  </Service>
+  <Capability>
+    <Request>
+      <GetCapabilities>
+        <Format>application/vnd.ogc.wms_xml</Format>
+        <Format>text/xml</Format>
+        <DCPType>
+          <HTTP><Get><OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://sampleserver6.arcgisonline.com:443/arcgis/services/911CallsHotspot/MapServer/WmsServer?"/></Get></HTTP>
+        </DCPType>
+      </GetCapabilities>
+      <GetMap>
+        <Format>image/bmp</Format>
+        <Format>image/jpeg</Format>
+        <Format>image/tiff</Format>
+        <Format>image/png</Format>
+        <Format>image/png8</Format>
+        <Format>image/png24</Format>
+        <Format>image/png32</Format>
+        <Format>image/gif</Format>
+        <Format>image/svg+xml</Format>
+        <DCPType>
+          <HTTP><Get><OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://sampleserver6.arcgisonline.com:443/arcgis/services/911CallsHotspot/MapServer/WmsServer?"/></Get></HTTP>
+        </DCPType>
+      </GetMap>
+      <GetFeatureInfo>
+        <Format>application/vnd.esri.wms_raw_xml</Format>
+        <Format>application/vnd.esri.wms_featureinfo_xml</Format>
+        <Format>application/vnd.ogc.wms_xml</Format>
+        <Format>application/geo+json</Format>
+        <Format>text/xml</Format>
+        <Format>text/html</Format>
+        <Format>text/plain</Format>
+        <DCPType>
+          <HTTP><Get><OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://sampleserver6.arcgisonline.com:443/arcgis/services/911CallsHotspot/MapServer/WmsServer?"/></Get></HTTP>
+        </DCPType>
+      </GetFeatureInfo>
+      <esri_wms:GetStyles>
+        <Format>application/vnd.ogc.sld+xml</Format>
+        <DCPType>
+          <HTTP><Get><OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://sampleserver6.arcgisonline.com:443/arcgis/services/911CallsHotspot/MapServer/WmsServer?"/></Get></HTTP>
+        </DCPType>
+      </esri_wms:GetStyles>
+    </Request>
+    <Exception>
+      <Format>application/vnd.ogc.se_xml</Format>
+      <Format>application/vnd.ogc.se_inimage</Format>
+      <Format>application/vnd.ogc.se_blank</Format>
+      <Format>text/xml</Format>
+      <Format>XML</Format>
+    </Exception>
+    <Layer>
+      <Title><![CDATA[911CallsHotspot]]></Title>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:102726</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-122.894362</westBoundLongitude><eastBoundLongitude>-122.740256</eastBoundLongitude><southBoundLatitude>45.424295</southBoundLatitude><northBoundLatitude>45.518853</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-122.894362" miny="45.424295" maxx="-122.740256" maxy="45.518853"/>
+<BoundingBox CRS="EPSG:4326" minx="45.424295" miny="-122.894362" maxx="45.518853" maxy="-122.740256"/>
+<BoundingBox CRS="EPSG:102726" minx="7588427.769058" miny="649862.722707" maxx="7627018.742529" maxy="683245.917752"/>
+      <Layer queryable="1">
+        <Title><![CDATA[911 Calls Hotspot]]></Title>
+        <Abstract><![CDATA[]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:102726</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-122.894362</westBoundLongitude><eastBoundLongitude>-122.740256</eastBoundLongitude><southBoundLatitude>45.424295</southBoundLatitude><northBoundLatitude>45.518853</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-122.894362" miny="45.424295" maxx="-122.740256" maxy="45.518853"/>
+<BoundingBox CRS="EPSG:4326" minx="45.424295" miny="-122.894362" maxx="45.518853" maxy="-122.740256"/>
+<BoundingBox CRS="EPSG:102726" minx="7588427.769058" miny="649862.722707" maxx="7627018.742529" maxy="683245.917752"/>
+      <Layer queryable="1">
+        <Name>1</Name>
+        <Title><![CDATA[Hotspot Raster]]></Title>
+        <Abstract><![CDATA[]]></Abstract>
+<CRS>CRS:84</CRS>
+<CRS>EPSG:4326</CRS>
+<CRS>EPSG:102726</CRS>
+<EX_GeographicBoundingBox><westBoundLongitude>-122.894362</westBoundLongitude><eastBoundLongitude>-122.740256</eastBoundLongitude><southBoundLatitude>45.424295</southBoundLatitude><northBoundLatitude>45.518853</northBoundLatitude></EX_GeographicBoundingBox>
+<BoundingBox CRS="CRS:84" minx="-122.894362" miny="45.424295" maxx="-122.740256" maxy="45.518853"/>
+<BoundingBox CRS="EPSG:4326" minx="45.424295" miny="-122.894362" maxx="45.518853" maxy="-122.740256"/>
+<BoundingBox CRS="EPSG:102726" minx="7588427.769058" miny="649862.722707" maxx="7627018.742529" maxy="683245.917752"/>
+        <Style>
+          <Name>default</Name>
+          <Title><![CDATA[Hotspot Raster]]></Title>
+          <LegendURL width="30" height="144">
+            <Format>image/png</Format>
+            <OnlineResource xlink:href="https://sampleserver6.arcgisonline.com:443/arcgis/services/911CallsHotspot/MapServer/WmsServer?request=GetLegendGraphic%26version=1.3.0%26format=image/png%26layer=1" xlink:type="simple" xmlns:xlink="http://www.w3.org/1999/xlink" />
+          </LegendURL>
+        </Style>
+      </Layer>
+      </Layer>
+    </Layer>
+  </Capability>
+</WMS_Capabilities>
