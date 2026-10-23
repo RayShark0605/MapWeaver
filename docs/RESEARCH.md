@@ -197,7 +197,7 @@ Context7采用OSGeo GDAL索引补充核对，master文档/源码与3.13.3标签�
 
 ### 3.8 网络后端的准备工具与生命周期核对
 
-访问日2026-10-21。核对[curl发布页](https://curl.se/download.html)、[OpenSSL发布页](https://openssl-library.org/source/)、[zlib官方页](https://zlib.net/)及[CA提取页](https://curl.se/docs/caextract.html)：固定curl8.23.0、OpenSSL3.5.9、zlib1.3.2和2026-10-20 CA的长度/维护者SHA-256已进入[正式来源锁](../dependencies/sources.lock.json)，实际缓存重新核验、解包、构建及符号审计有本地证据。[显式网络准备器](../dependencies/network/Network.cmake)不在普通配置/构建时触发下载。CA PEM继承MPL-2.0，不携带浏览器的全部名称约束，不能把固定CA验证宣称为浏览器安全策略。
+访问日2026-10-21及2026-10-23。核对[curl发布页](https://curl.se/download.html)、[OpenSSL发布页](https://openssl-library.org/source/)、[zlib官方页](https://zlib.net/)及[CA提取页](https://curl.se/docs/caextract.html)：固定curl8.23.0、OpenSSL3.5.9、zlib1.3.2和2026-10-20 CA的长度/维护者SHA-256已进入[正式来源锁](../dependencies/sources.lock.json)，实际缓存重新核验、解包、构建及符号审计有本地证据。[显式网络准备器](../dependencies/network/Network.cmake)不在普通配置/构建时触发下载。CA PEM继承MPL-2.0，不携带浏览器的全部名称约束，不能把固定CA验证宣称为浏览器安全策略。
 
 | 一手资料 | 实现与实际核对的具体边界 |
 | --- | --- |
@@ -206,6 +206,7 @@ Context7采用OSGeo GDAL索引补充核对，master文档/源码与3.13.3标签�
 | 同一curl线程说明及Context7的维护者书籍索引；固定`lib/vdns/asyn-thrdd.c`、`thrdpool.c`和`thrdqueue.c` | NOSIGNAL不消灭解析线程；线程池启动失败可以留排队项，不能将其等待到期误报普通DNS超时。私有适配显式继承分配域、固定栈及真实join，并让每个解析项保留所属请求计数/租约至实际结果销毁；不能用全局idle门控阻塞无关已完成请求 |
 | [MS COFF结构说明](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format)、GNU nm/objcopy及固定MSVC静态对象 | 通用objcopy对实际COFF弱别名辅助记录的重写导致链接失败。私有名称适配保留符号顺序/数量、辅助记录和重定位索引及全部代码/段，只改外部名称/尾部字符串表并重新索引归档；拒绝未知布局或需要额外适配的拥有符号指令，不盲目覆盖。生成的普通COFF/bigobj及损坏结构回归与真实链接分别验证 |
 | [OpenSSL固定初始化/清理说明](https://github.com/openssl/openssl/blob/openssl-3.5.9/doc/man3/OPENSSL_init_crypto.pod)、[TLS初始化](https://docs.openssl.org/3.5/man3/OPENSSL_init_ssl/)及固定`crypto/init.c`/RCU路径 | 实际候选曾在断言全部通过后退出崩溃；CDB指向更早登记的OpenSSL atexit在无分配归属时清理，独立无hook/no-config探针正常退出，不能误判上游no-config本身有缺陷。使用受支持NO_ATEXIT/NO_LOAD_CONFIG及先于运行时收尾拥有者登记的私有进程拥有者，在原域内正常清理；C断言通过和真实进程退出码分别核对 |
+| [OpenSSL原生内存回调](https://docs.openssl.org/3.5/man3/OPENSSL_malloc/)、[初始化及清理限制](https://docs.openssl.org/3.5/man3/OPENSSL_init_crypto/)与同一固定`crypto/init.c` | 内存回调须在实际分配前设置；清理后不能把库当成可重新初始化的普通对象。独立预算边界用例证明，同时保有初始化预留并再次扣取实际块会在首次初始化中失去进展，不能只按源码预测成后续失败。实现改为从独占预留拆出真实块租约、余量退还、存活块继续归原账本；不重置部分初始化状态、不绕过计量，也不宣称任意系统内存耗尽可恢复 |
 | [CA缓存期限](https://curl.se/libcurl/c/CURLOPT_CA_CACHE_TIMEOUT.html)、[multi快速退出开关](https://curl.se/libcurl/c/CURLMOPT_QUICK_EXIT.html)及固定源码 | CA缓存显式为零，信任字节是已校验的不可变拥有数据；不用系统搜索、动态补链、配置文件或环境密钥日志。multi显式QUICK_EXIT=0并真实join，不能套用网页默认值或用快速退出掩盖后台工作。业务正文限额不能兼作证书链长度，TLS仍执行严格验证及原生分配计量 |
 
 所有者明确选择保留宿主既有HTTPS的共存目标。直接对未隔离OpenSSL/curl设置全局allocator的候选使两个初始化顺序测试失败；同版本静态依赖采用`MapWeaverPrivate_`命名空间后，宿主先/后初始化及未做产品适配的宿主参考curl的真实HTTPS均有测试证据。未增加DLL或接管宿主allocator；这不是任意版本/ABI/平台的兼容保证。GNU/ELF路径维护但未执行，具体执行组合与次数仍以项目状态为准。

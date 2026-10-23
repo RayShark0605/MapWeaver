@@ -42,7 +42,7 @@ public:
     ~MapController() override;
     /** @brief 设置实际逻辑尺寸及本窗口DPR；零尺寸只暂停提交，不发送图像任务。 */
     Status SetViewport(const QSize& logicalSize, double devicePixelRatio);
-    /** @brief 将明确显示平面范围按像素比例拟合当前物理视口；不做CRS变换或猜测范围。 */
+    /** @brief 将明确范围按像素比例拟合物理视口；必要时用较小网格居中留白，不扩地理域或裁掉输入范围。 */
     Result<ViewSpec> MakeView(std::shared_ptr<const CrsSnapshot> crs, const std::array<double, 4>& extent) const;
     Status AddLayer(const WmsLayerSelection& selection);
     Status ApplyView(const ViewSpec& view);

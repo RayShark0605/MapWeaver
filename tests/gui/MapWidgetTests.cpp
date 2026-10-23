@@ -62,6 +62,44 @@ class MapWidgetTests final : public QObject
 {
     Q_OBJECT
 private slots:
+    void GlobalExtentUsesCenteredPixelsAndRejectsMarginWheel()
+    {
+        GuiFixture fixture;
+        QVERIFY(fixture.session);
+        MapController controller(fixture.runtime, fixture.session);
+        MapWidget widget(&controller);
+        widget.resize(240, 240);
+        widget.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&widget));
+        QCOMPARE(widget.devicePixelRatioF(), 1.0);
+        const auto source = fixture.Discover(QStringLiteral("/scene/global/capabilities"));
+        QVERIFY(source);
+        QVERIFY(controller.AddLayer(GuiFixture::Select(source)).IsSuccess());
+        QVERIFY(WaitFrame(controller));
+        const auto presentation = widget.GetPresentation();
+        QVERIFY(presentation.isCurrent);
+        QVERIFY(!presentation.isNavigationPreview);
+        QCOMPARE(presentation.image.size(), QSize(240, 120));
+        QCOMPARE(presentation.imageToPhysical, QTransform::fromTranslate(0.0, 60.0));
+        const auto rendered = widget.grab().toImage();
+        QCOMPARE(rendered.pixelColor(120, 120), QColor(255, 187, 187, 255));
+        QCOMPARE(rendered.pixelColor(120, 220), widget.palette().base().color());
+        const auto generation = controller.GetGeneration();
+        Wheel(widget, QPointF(120.0, 220.0), 120);
+        QVERIFY(!controller.HasPendingNavigation());
+        QCOMPARE(controller.GetGeneration(), generation);
+        QCOMPARE(fixture.RequestCount(QStringLiteral("/scene/global/map")), 1u);
+        Wheel(widget, QPointF(120.0, 120.0), 120);
+        QVERIFY(controller.HasPendingNavigation());
+        QVERIFY(QTest::qWaitFor([&]
+                                {
+                                    return controller.GetGeneration() > generation && controller.IsFrameCurrent();
+                                },
+                                5000));
+        QCOMPARE(fixture.RequestCount(QStringLiteral("/scene/global/map")), 2u);
+        controller.PrepareClose();
+        QVERIFY(fixture.Close());
+    }
     void FormalFrameUsesWhitePlaneAndRetainsOwnership()
     {
         GuiFixture fixture;
@@ -366,7 +404,9 @@ private slots:
     }
     void RejectedResizeRetainsOnlyAnExplicitOldImage()
     {
-        GuiFixture fixture;
+        BudgetLimits limits;
+        limits.numImageSidePixels = 256;
+        GuiFixture fixture(limits);
         QVERIFY(fixture.session);
         MapController controller(fixture.runtime, fixture.session);
         MapWidget widget(&controller);
@@ -379,7 +419,7 @@ private slots:
         QVERIFY(WaitFrame(controller));
         const auto frame = controller.GetFrame();
         const auto rejected = controller.SetViewport(QSize(32768, 32768), 1.0);
-        QVERIFY(!rejected.IsSuccess());
+        QCOMPARE(rejected.GetCode(), StatusCode::ResourceExhausted);
         QCOMPARE(controller.GetFrame(), frame);
         QVERIFY(!controller.IsFrameCurrent());
         QVERIFY(controller.GetStatusText().contains(QStringLiteral("旧图")));

@@ -37,6 +37,74 @@ class MapControllerTests final : public QObject
 {
     Q_OBJECT
 private slots:
+    void GlobalGeographicExtentFitsViewport_data()
+    {
+        QTest::addColumn<QSize>("logicalSize");
+        QTest::addColumn<double>("ratio");
+        QTest::addColumn<QString>("crsIdentifier");
+        QTest::newRow("square") << QSize(240, 240) << 1.0 << QStringLiteral("CRS:84");
+        QTest::newRow("tall") << QSize(200, 300) << 1.0 << QStringLiteral("CRS:84");
+        QTest::newRow("wide") << QSize(360, 90) << 1.0 << QStringLiteral("CRS:84");
+        QTest::newRow("odd-axes") << QSize(241, 241) << 1.0 << QStringLiteral("EPSG:4326");
+        QTest::newRow("fractional-dpr") << QSize(241, 241) << 1.25 << QStringLiteral("CRS:84");
+    }
+    void GlobalGeographicExtentFitsViewport()
+    {
+        QFETCH(QSize, logicalSize);
+        QFETCH(double, ratio);
+        QFETCH(QString, crsIdentifier);
+        GuiFixture fixture;
+        QVERIFY(fixture.session);
+        const auto numPreviousRequests = fixture.Requests().size();
+        const auto numPreviousMaps = fixture.RequestCount(QStringLiteral("/scene/global/map"));
+        MapController controller(fixture.runtime, fixture.session);
+        QVERIFY(controller.SetViewport(logicalSize, ratio).IsSuccess());
+        const auto source = fixture.Discover(QStringLiteral("/scene/global/capabilities"));
+        QVERIFY(source);
+        const auto selection = GuiFixture::Select(source, crsIdentifier.toStdString());
+        const auto added = controller.AddLayer(selection);
+        QVERIFY2(added.IsSuccess(), added.GetDiagnostic().c_str());
+        QVERIFY(WaitFrame(controller));
+        QCOMPARE(controller.GetWorkState(), MapWorkState::Ready);
+        const auto explicitView = controller.MakeView(SelectedCrs(selection), {{-180.0, -90.0, 180.0, 90.0}});
+        QVERIFY(explicitView.IsSuccess());
+        QVERIFY(controller.ApplyView(*explicitView.GetValue()).IsSuccess());
+        QVERIFY(WaitFrame(controller));
+        QVERIFY(controller.FitLayer(controller.GetScene()->layers[0].source->GetInstanceId()).IsSuccess());
+        QVERIFY(WaitFrame(controller));
+        QVERIFY(controller.FitAllLayers().IsSuccess());
+        QVERIFY(WaitFrame(controller));
+        QVERIFY(controller.SetViewport(logicalSize + QSize(61, 43), ratio).IsSuccess());
+        QVERIFY(WaitFrame(controller));
+        QVERIFY(controller.SetViewport(logicalSize + QSize(61, 43), ratio * 2.0).IsSuccess());
+        QVERIFY(WaitFrame(controller));
+        const auto& grid = controller.GetScene()->view.grid;
+        QCOMPARE(grid.transform[0], -180.0);
+        QCOMPARE(grid.transform[3], 90.0);
+        QCOMPARE(grid.transform[0] + grid.numColumns * grid.transform[1], 180.0);
+        QCOMPARE(grid.transform[3] + grid.numRows * grid.transform[5], -90.0);
+        QCOMPARE(grid.transform[1], -grid.transform[5]);
+        QVERIFY(grid.numColumns <= static_cast<std::uint32_t>(controller.GetPhysicalSize().width()));
+        QVERIFY(grid.numRows <= static_cast<std::uint32_t>(controller.GetPhysicalSize().height()));
+        QCOMPARE(fixture.RequestCount(QStringLiteral("/scene/global/map")) - numPreviousMaps, 6u);
+        const auto requests = fixture.Requests();
+        for (auto requestIndex = numPreviousRequests; requestIndex < requests.size(); requestIndex++)
+        {
+            const auto& request = requests[requestIndex];
+            if (request.value(QStringLiteral("route")).toString() == QStringLiteral("/scene/global/map"))
+            {
+                QCOMPARE(GuiFixture::QueryValue(request, QStringLiteral("BBOX")), crsIdentifier == QStringLiteral("CRS:84") ? QStringLiteral("-180,-90,180,90") : QStringLiteral("-90,-180,90,180"));
+                QCOMPARE(GuiFixture::QueryValue(request, QStringLiteral("CRS")), crsIdentifier);
+            }
+        }
+        const auto generation = controller.GetGeneration();
+        const auto invalid = controller.MakeView(SelectedCrs(selection), {{-180.0, -91.0, 180.0, 91.0}});
+        const auto rejected = invalid.IsSuccess() ? controller.ApplyView(*invalid.GetValue()) : invalid.GetStatus();
+        QCOMPARE(rejected.GetCode(), StatusCode::OutsideDomain);
+        QCOMPARE(controller.GetGeneration(), generation);
+        controller.PrepareClose();
+        QVERIFY(fixture.Close());
+    }
     void FirstLayerSetsTargetOnlyWhenEmpty()
     {
         GuiFixture fixture;

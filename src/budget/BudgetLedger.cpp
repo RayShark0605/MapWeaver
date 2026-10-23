@@ -30,7 +30,7 @@ struct AllocationRecord
         ledger->numUsedBytes -= numBytes;
     }
     std::shared_ptr<LedgerState> ledger;
-    const std::uint64_t numBytes;
+    std::uint64_t numBytes;
 };
 
 AllocationLease::AllocationLease(std::shared_ptr<AllocationRecord> record)
@@ -64,6 +64,23 @@ std::uint64_t BudgetLedger::GetUsedBytes() const
 {
     const std::lock_guard<std::mutex> lock(state->mutex);
     return state->numUsedBytes;
+}
+
+Result<AllocationLease> BudgetLedger::TrySplit(AllocationLease& reservation, const std::uint64_t numBytes)
+{
+    if (!reservation.record || reservation.record.use_count() != 1 || reservation.record->ledger != state)
+    {
+        return Result<AllocationLease>::Failure(Status::Error(StatusCode::InvalidArgument, OperationStage::Admission, std::string()));
+    }
+    const std::lock_guard<std::mutex> lock(state->mutex);
+    if (numBytes > reservation.record->numBytes)
+    {
+        return Result<AllocationLease>::Failure(Status::Error(StatusCode::ResourceExhausted, OperationStage::Admission, std::string()));
+    }
+    // 子控制块先构造成功；这只是同一已入账预留的所有权划分，不再次增加总额度。
+    auto child = std::make_shared<AllocationRecord>(state, numBytes);
+    reservation.record->numBytes -= numBytes;
+    return Result<AllocationLease>::Success(AllocationLease(std::move(child)));
 }
 } // namespace detail
 } // namespace mapweaver

@@ -73,6 +73,9 @@ class FixtureServers:
                     return
                 if route.startswith("/scene/") and route.endswith("/capabilities"):
                     content = (Path(__file__).parent / "wms/capabilities-130.xml").read_bytes()
+                    if "/global/" in route:
+                        content = content.replace(b'<BoundingBox CRS="CRS:84" minx="10" miny="20" maxx="70" maxy="50"/>', b'<BoundingBox CRS="CRS:84" minx="-180" miny="-90" maxx="180" maxy="90"/>')
+                        content = content.replace(b'<BoundingBox CRS="EPSG:4326" minx="20" miny="10" maxx="50" maxy="70"/>', b'<BoundingBox CRS="EPSG:4326" minx="-90" miny="-180" maxx="90" maxy="180"/>')
                     if "/noextent/" in route:
                         content = re.sub(rb"<BoundingBox\b[^>]*/>", b"", content)
                         content = re.sub(rb"<EX_GeographicBoundingBox>.*?</EX_GeographicBoundingBox>", b"", content, flags=re.S)

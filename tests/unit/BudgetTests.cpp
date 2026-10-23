@@ -66,6 +66,45 @@ TEST_CASE("BudgetOverflowAndConcurrentReservation")
     CHECK(ledger.GetUsedBytes() == 0);
 }
 
+TEST_CASE("BudgetReservationSplitDoesNotDoubleChargeOrReleaseChildren")
+{
+    BudgetLedger ledger(64);
+    AllocationLease parent;
+    {
+        const auto reserved = ledger.TryReserve(64);
+        REQUIRE(reserved.IsSuccess());
+        parent = *reserved.GetValue();
+    }
+    AllocationLease retained;
+    {
+        const auto child = ledger.TrySplit(parent, 48);
+        REQUIRE(child.IsSuccess());
+        retained = *child.GetValue();
+        CHECK(child.GetValue()->GetNumBytes() == 48);
+        CHECK(parent.GetNumBytes() == 16);
+        CHECK(ledger.GetUsedBytes() == 64);
+        CHECK_FALSE(ledger.TryReserve(1).IsSuccess());
+        CHECK(ledger.TrySplit(parent, 17).GetStatus().GetCode() == StatusCode::ResourceExhausted);
+        {
+            const auto alias = parent;
+            CHECK(ledger.TrySplit(parent, 1).GetStatus().GetCode() == StatusCode::InvalidArgument);
+            CHECK(alias.GetNumBytes() == 16);
+        }
+        BudgetLedger unrelated(64);
+        CHECK(unrelated.TrySplit(parent, 1).GetStatus().GetCode() == StatusCode::InvalidArgument);
+        CHECK(unrelated.GetUsedBytes() == 0);
+        parent = AllocationLease();
+        CHECK(ledger.GetUsedBytes() == 48);
+    }
+    CHECK(ledger.GetUsedBytes() == 48);
+    std::thread release([lease = std::move(retained)]() mutable
+                        {
+                            lease = AllocationLease();
+                        });
+    release.join();
+    CHECK(ledger.GetUsedBytes() == 0);
+}
+
 TEST_CASE("BudgetLimitsRejectInvalidConfiguration")
 {
     RuntimeOptions options;

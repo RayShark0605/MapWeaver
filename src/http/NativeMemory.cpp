@@ -20,6 +20,26 @@ namespace detail
 namespace
 {
 thread_local NativeMemoryDomain* currentDomain = nullptr;
+thread_local AllocationLease* initializationReservation = nullptr;
+
+class InitializationAllocationScope
+{
+public:
+    explicit InitializationAllocationScope(AllocationLease& reservation) noexcept
+        : previous(initializationReservation)
+    {
+        initializationReservation = &reservation;
+    }
+    ~InitializationAllocationScope()
+    {
+        initializationReservation = previous;
+    }
+    InitializationAllocationScope(const InitializationAllocationScope&) = delete;
+    InitializationAllocationScope& operator=(const InitializationAllocationScope&) = delete;
+
+private:
+    AllocationLease* const previous;
+};
 
 // MSVC的max_align_t为8，但原生jmp_buf/SIMD成员需要16字节；块头不能破坏malloc对齐。
 struct alignas(std::max_align_t) alignas(16) NativeAllocation
@@ -38,7 +58,8 @@ void* NativeAllocate(const std::size_t numBytes) noexcept
     }
     try
     {
-        const auto reserved = currentDomain->ledger.TryReserve(static_cast<std::uint64_t>(numBytes) + sizeof(NativeAllocation) + 256);
+        const auto numChargedBytes = static_cast<std::uint64_t>(numBytes) + sizeof(NativeAllocation) + 256;
+        const auto reserved = initializationReservation ? currentDomain->ledger.TrySplit(*initializationReservation, numChargedBytes) : currentDomain->ledger.TryReserve(numChargedBytes);
         if (!reserved.IsSuccess())
         {
             currentDomain->exhausted.store(true);
@@ -191,12 +212,19 @@ Status InitializeNativeBackend(const std::shared_ptr<NativeMemoryDomain>& domain
     const std::lock_guard<std::mutex> lock(backend.mutex);
     if (!backend.attempted)
     {
-        const auto preflight = domain->ledger.TryReserve(8ULL * 1024 * 1024);
-        if (!preflight.IsSuccess())
+        AllocationLease reservation;
         {
-            return preflight.GetStatus();
+            const auto preflight = domain->ledger.TryReserve(8ULL * 1024 * 1024);
+            if (!preflight.IsSuccess())
+            {
+                return preflight.GetStatus();
+            }
+            reservation = *preflight.GetValue();
         }
         const NativeMemoryScope scope(domain);
+        // 初始化从独占预留拆出真实块租约，不在预留仍存活时再次扣额；余量在本调用结束后归还。
+        // 已拆出的进程级原生块继续归原账本，直到实际释放；不重置第三方的部分初始化状态。
+        const InitializationAllocationScope allocationScope(reservation);
         backend.attempted = true;
         backend.initialOwner = domain;
         if (CRYPTO_set_mem_functions(CryptoAllocate, CryptoReallocate, CryptoFree) != 1)

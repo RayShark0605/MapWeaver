@@ -42,6 +42,22 @@ Result<QSize> PhysicalSize(const QSize& logical, const double ratio)
     }
     return Result<QSize>::Success(QSize(static_cast<int>(width), static_cast<int>(height)));
 }
+Result<std::array<double, 2>> GeographicHalfExtents(const CrsSnapshot& crs, const DisplayAxisMapping& mapping)
+{
+    using Output = Result<std::array<double, 2>>;
+    const auto canonical = crs.GetDefaultDisplayMapping();
+    if (!canonical.IsSuccess())
+    {
+        return Output::Failure(canonical.GetStatus());
+    }
+    const auto& axes = crs.GetAxes();
+    if (axes.size() != 2 || mapping.xAxisIndex > 1 || mapping.yAxisIndex > 1 || mapping.xAxisIndex == mapping.yAxisIndex)
+    {
+        return Output::Failure(MapError(StatusCode::InvalidArgument, "地理显示轴映射无效"));
+    }
+    const auto pi = std::acos(-1.0);
+    return Output::Success({{(mapping.xAxisIndex == canonical.GetValue()->xAxisIndex ? pi : pi / 2.0) / axes[mapping.xAxisIndex].unitToSi, (mapping.yAxisIndex == canonical.GetValue()->xAxisIndex ? pi : pi / 2.0) / axes[mapping.yAxisIndex].unitToSi}});
+}
 Result<ViewSpec> ExtentView(const std::shared_ptr<const CrsSnapshot>& crs, const DisplayAxisMapping& mapping, const std::array<double, 4>& extent, const QSize& size)
 {
     if (!crs || !ValidExtent(extent))
@@ -52,16 +68,60 @@ Result<ViewSpec> ExtentView(const std::shared_ptr<const CrsSnapshot>& crs, const
     {
         return Result<ViewSpec>::Failure(MapError(StatusCode::NotReady, "地图视口尚无正的物理尺寸"));
     }
-    const auto step = std::max((extent[2] - extent[0]) / size.width(), (extent[3] - extent[1]) / size.height());
+    auto step = std::max((extent[2] - extent[0]) / size.width(), (extent[3] - extent[1]) / size.height());
     const auto centerX = extent[0] / 2.0 + extent[2] / 2.0;
     const auto centerY = extent[1] / 2.0 + extent[3] / 2.0;
+    if (!std::isfinite(step) || step <= 0.0)
+    {
+        return Result<ViewSpec>::Failure(MapError(StatusCode::InvalidArgument, "范围在当前物理网格下无法有限表达"));
+    }
     ViewSpec view;
     view.crs = crs;
     view.displayMapping = mapping;
     view.grid.numColumns = static_cast<std::uint32_t>(size.width());
     view.grid.numRows = static_cast<std::uint32_t>(size.height());
-    const auto originX = centerX - step * size.width() / 2.0;
-    const auto originY = centerY + step * size.height() / 2.0;
+    if (crs->GetKind() == CrsKind::Geographic)
+    {
+        const auto domain = GeographicHalfExtents(*crs, mapping);
+        if (!domain.IsSuccess())
+        {
+            return Result<ViewSpec>::Failure(domain.GetStatus());
+        }
+        const auto& halfExtents = *domain.GetValue();
+        if (extent[0] < -halfExtents[0] || extent[2] > halfExtents[0] || extent[1] < -halfExtents[1] || extent[3] > halfExtents[1])
+        {
+            return Result<ViewSpec>::Failure(MapError(StatusCode::OutsideDomain, "明确输入的范围超出地理坐标有效域"));
+        }
+        const auto availableX = 2.0 * std::min(halfExtents[0] - centerX, halfExtents[0] + centerX);
+        const auto availableY = 2.0 * std::min(halfExtents[1] - centerY, halfExtents[1] + centerY);
+        bool fitted = false;
+        // 只减少绘图物理矩形并由现有控件居中留白；不裁掉输入范围、不扩张合法地理域。
+        // 奇数视口可能要同时减少两轴像素数，才可用同一步长完整覆盖全球边界。
+        for (int attempt = 0; attempt < 64; attempt++)
+        {
+            const auto columns = std::min(static_cast<double>(view.grid.numColumns), std::floor(availableX / step));
+            const auto rows = std::min(static_cast<double>(view.grid.numRows), std::floor(availableY / step));
+            if (columns < 1.0 || rows < 1.0)
+            {
+                break;
+            }
+            view.grid.numColumns = static_cast<std::uint32_t>(columns);
+            view.grid.numRows = static_cast<std::uint32_t>(rows);
+            const auto requiredStep = std::max((extent[2] - extent[0]) / columns, (extent[3] - extent[1]) / rows);
+            if (requiredStep <= step)
+            {
+                fitted = true;
+                break;
+            }
+            step = requiredStep;
+        }
+        if (!fitted)
+        {
+            return Result<ViewSpec>::Failure(MapError(StatusCode::InvalidArgument, "当前像素视口无法在地理域内等比例完整容纳该范围"));
+        }
+    }
+    const auto originX = centerX - step * view.grid.numColumns / 2.0;
+    const auto originY = centerY + step * view.grid.numRows / 2.0;
     view.grid.transform = {{originX, detail::GetExpressibleStep(originX, step, view.grid.numColumns), 0.0, originY, 0.0, detail::GetExpressibleStep(originY, -step, view.grid.numRows)}};
     if (!std::isfinite(step) || step <= 0.0 || !std::all_of(view.grid.transform.begin(), view.grid.transform.end(), [](const double value)
                                                             {
@@ -275,6 +335,31 @@ Status MapController::SetViewport(const QSize& logicalSize, const double deviceP
     for (const auto index : {1, 2, 4, 5})
     {
         view.grid.transform[static_cast<std::size_t>(index)] *= factor;
+    }
+    if (view.crs->GetKind() == CrsKind::Geographic)
+    {
+        const auto domain = GeographicHalfExtents(*view.crs, view.displayMapping);
+        if (!domain.IsSuccess())
+        {
+            return Reject(domain.GetStatus());
+        }
+        const auto& halfExtents = *domain.GetValue();
+        const auto availableX = std::max(0.0, 2.0 * std::min(halfExtents[0] - centerX, halfExtents[0] + centerX));
+        const auto availableY = std::max(0.0, 2.0 * std::min(halfExtents[1] - centerY, halfExtents[1] + centerY));
+        const auto& affine = view.grid.transform;
+        const bool normal = affine[2] == 0.0 && affine[4] == 0.0;
+        const bool swapped = affine[1] == 0.0 && affine[5] == 0.0;
+        if (normal || swapped)
+        {
+            const auto columns = std::min(static_cast<double>(view.grid.numColumns), std::floor((normal ? availableX : availableY) / std::abs(normal ? affine[1] : affine[4])));
+            const auto rows = std::min(static_cast<double>(view.grid.numRows), std::floor((normal ? availableY : availableX) / std::abs(normal ? affine[5] : affine[2])));
+            if (columns < 1.0 || rows < 1.0)
+            {
+                return Reject(MapError(StatusCode::OutsideDomain, "当前中心与比例在地理域内没有可显示的完整像素"));
+            }
+            view.grid.numColumns = static_cast<std::uint32_t>(columns);
+            view.grid.numRows = static_cast<std::uint32_t>(rows);
+        }
     }
     view.grid.transform[0] = centerX - view.grid.numColumns * view.grid.transform[1] / 2.0 - view.grid.numRows * view.grid.transform[2] / 2.0;
     view.grid.transform[3] = centerY - view.grid.numColumns * view.grid.transform[4] / 2.0 - view.grid.numRows * view.grid.transform[5] / 2.0;

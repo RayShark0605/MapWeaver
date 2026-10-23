@@ -674,6 +674,34 @@ TEST_CASE("NativeInitializationAdmissionFailureDoesNotPoisonLaterRuntime")
     REQUIRE(client.Run(client.Request("valid", "/ok")).IsSuccess());
 }
 
+TEST_CASE("NativeInitializationPreflightBoundaryKeepsLaterRuntimeUsable")
+{
+    const BudgetLimits limits;
+    const auto numLimitBytes = 8ULL * 1024 * 1024 + 32768 + static_cast<std::uint64_t>(limits.numTasks) * 1024;
+    detail::BudgetLedger limited(numLimitBytes);
+    {
+        const auto first = detail::HttpTransport::Create(limited, limits);
+        INFO("first native initialization status=" << static_cast<int>(first.GetStatus().GetCode()));
+        CHECK((first.IsSuccess() || first.GetStatus().GetCode() == StatusCode::ResourceExhausted));
+        CHECK(limited.GetUsedBytes() <= numLimitBytes);
+        if (first.IsSuccess())
+        {
+            (*first.GetValue())->Close();
+            REQUIRE(WaitFor([&]
+                            {
+                                (*first.GetValue())->Poll();
+                                return (*first.GetValue())->IsIdle();
+                            }));
+        }
+    }
+    // CTest为本例建立独立进程；小预算尝试不能使后续足额域永久失去真实HTTPS能力。
+    FixtureClient client;
+    const auto response = client.Run(client.Request("valid", "/ok"));
+    REQUIRE(response.IsSuccess());
+    CHECK(FixtureClient::Body(*response.GetValue()) == "fixture-response");
+    CHECK(client.RequestCount("/ok") == 1);
+}
+
 TEST_CASE("HttpRecordAdmissionCoversWorstCaseRedirectMetadata")
 {
     FixtureClient client;

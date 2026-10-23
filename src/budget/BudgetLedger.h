@@ -29,6 +29,10 @@ class BudgetLedger
 public:
     explicit BudgetLedger(std::uint64_t numLimitBytes);
     Result<AllocationLease> TryReserve(std::uint64_t numBytes);
+    /** @brief 从本账本的独占预留拆出子租约；总计量不增加，父子按各自最后引用退额。
+     * @details 仅独占父租约可变更；有共享副本、外账本或空父租约时拒绝，失败不修改预留。
+     */
+    Result<AllocationLease> TrySplit(AllocationLease& reservation, std::uint64_t numBytes);
     std::uint64_t GetUsedBytes() const;
 
 private:
