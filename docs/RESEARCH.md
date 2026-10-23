@@ -156,7 +156,13 @@ Context7采用维护者Everything curl索引交叉核对TLS后端/信任来源�
 
 Context7采用OSGeo GDAL索引定位，master摘要回到固定原文核验；网页提取行号不等于源码行号，源码定位以归档原字节为准。六份具名原文已归档，不等于源包准备、构建、C++14接入、计量或运行兼容通过。不能用端点/中点、有限密化或`SAMPLE_STEPS=ALL`为任意非线性包络/曲边积分签发保守性证明；源窗口、局部缩小判定与完整目标面积积分仍须适用算法和独立真值。[gdalwarp说明](https://gdal.org/en/stable/programs/gdalwarp.html)的overview/默认采样也不代替原样本契约。[PROJ资源搜索说明](https://proj.org/en/stable/resource_files.html)中的环境/用户目录/联网来源不得自动继承。
 
-验证准备已核对原始`LICENSE.TXT`并随独立安装保留；实际配置为动态CRT、内部C++17/C99要求、静态库，仅启用MEM驱动及必要内部JSON-C/zlib/Shapelib。VRT的公开驱动虽关闭，库仍编译其必要支持及VSI；桥只注册MEM且不给文件/URL，不以关闭网络驱动冒称整个库没有外部访问路径。较宽配置、隐式绑定工具探测及额外内部JPEG12的失败回执分别保留；最终显式禁用，不静默下载替代依赖或抑制警告。C++14真实调用、几何、采样和总预算仍待本验证后续任务，准备成功不是其通过证据。
+验证准备已核对原始`LICENSE.TXT`并随独立安装保留；实际配置为动态CRT、内部C++17/C99要求、静态库，仅启用MEM驱动及必要内部JSON-C/zlib/Shapelib。VRT的公开驱动虽关闭，库仍编译其必要支持及VSI；桥只注册MEM且不给文件/URL，不以关闭网络驱动冒称整个库没有外部访问路径。较宽配置、隐式绑定工具探测及额外内部JPEG12的失败回执分别保留；最终显式禁用，不静默下载替代依赖或抑制警告。准备成功不代替后续真实调用、几何、采样或总预算证据；已执行范围分别按本节实测结果解释，总预算仍未证明。
+
+实际256×128具名分块验证中，便捷函数独立参数1与100000均形成1块；保持该参数不变、仅把options字段改为100000后形成16块。字段为1则后端明确拒绝。分块数来自固定版本实际pre-chunk路径，不是按公式猜测；该内部观察点不成为产品扩展API。内存选项因而不能冒充原账本或全部分配上限。
+
+唯一小适配仅修改`port/cpl_vsisimple.cpp`的具名VSI分配入口，Windows对齐入口亦纳入；原始4184文件及Baseline库身份保持，干净副本可按固定patch逐字节重放。测试连接现有`BudgetLedger`，已测预留拆分不双扣、实际最后free退额、跨域重分配原账本及失败保留原块。一次多Run观察为4297次分配/4214次释放，仍有初始化拥有块存活；这不是泄漏已定位或清理归零声明。索引、C++容器/对象、PROJ/SQLite初始化和系统内存未完整覆盖，完整计量严格检查保持失败/未证，不扩大估算或修改全局allocator掩盖。
+
+三个独立原生故障进程保留原始终态：该适配的注入点1与8完成且像素对照正确，点2出现访问违例，不能改写为可恢复ResourceExhausted。这里只确认注入条件下进程未安全返回，不凭退出码把根因确定归于上游或适配某一侧；进一步原生错误路径审计仍未完成。停止继续扩张本轮适配，保留No-Go/Unproven供完整B设计；不再修改第二套后端策略。
 
 本地固定QGIS的[GDAL工具适配](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/qgsgdalutils.cpp)、[栅格投影](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/raster/qgsrasterprojector.cpp)和[采样过滤](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/raster/qgsrasterresamplefilter.cpp)提供MEM步长、明确操作、清理、非线性漏检及halo的静态对照；不继承其QImage/编码色、默认采样、近似阈值、全局状态或fallback。没有运行/修改QGIS，没有复制其GPL实现。本项目后续适配必须保留既有HTTP/XML/PNG、严格操作资源、线性颜色、合成及P08生命周期/预算，不能以选用GDAL为由降低契约。
 

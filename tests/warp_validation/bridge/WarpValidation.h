@@ -42,6 +42,7 @@ typedef struct WarpValidationOptions
     uint32_t isAdapted; /**< 0为未适配，1为唯一派生；与链接库身份必须一致。 */
     WarpCheckpointCallback checkpoint;
     void* checkpointData;
+    uint64_t failAtNativeAllocation; /**< 独立故障子进程专用；0不注入。 */
 } WarpValidationOptions;
 
 /** @brief 线性sRGB预乘Float32 RGBA；validity是独立0/1平面，不是alpha。 */
@@ -90,6 +91,7 @@ typedef struct WarpObservation
     uint64_t numNativeAllocations;
     uint64_t numNativeFrees;
     uint64_t numProgressCalls;
+    uint64_t numKernelChunks; /**< 固定版本内部pre-chunk观测，不是产品稳定扩展点。 */
     uint32_t isQuiescent;
     uint32_t hasCompleteAllocationCoverage;
     uint32_t hasCompleteStopCoverage;

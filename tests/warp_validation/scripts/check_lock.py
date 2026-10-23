@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import uuid
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -96,6 +97,21 @@ class PreparationBoundaryTests(unittest.TestCase):
         changed = subprocess.run([sys.executable, "-B", str(checker), "--compare", str(snapshot)], cwd=ROOT, capture_output=True, text=True, timeout=30)
         self.assertNotEqual(changed.returncode, 0)
         self.assertIn("ProtectedContentChanged", changed.stdout + changed.stderr)
+
+    def test_InstrumentationRejectsWrongOriginalAndEscapingRoot(self):
+        derived_parent = ROOT / ".local/warp-validation/sources"
+        derived_parent.mkdir(parents=True, exist_ok=True)
+        derived = derived_parent / ("derived-guard_with_underscore-" + uuid.uuid4().hex)
+        derived.mkdir()
+        (derived / "port").mkdir()
+        original = derived / "port/cpl_vsisimple.cpp"
+        original.write_bytes(b"wrong-original")
+        applier = ROOT / "tests/warp_validation/dependencies/ApplyInstrumentation.cmake"
+        for directory, error in ((derived, "InstrumentationOriginalMismatch"), (ROOT / ".local/warp-validation-other", "InstrumentationDerivedRootRejected")):
+            result = subprocess.run(["cmake", "-DMAPWEAVER_DERIVED_SOURCE=" + str(directory), "-P", str(applier)], cwd=ROOT, capture_output=True, text=True, timeout=30)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(error, result.stdout + result.stderr)
+        self.assertEqual(original.read_bytes(), b"wrong-original")
 
 
 if __name__ == "__main__":

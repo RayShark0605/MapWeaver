@@ -1,6 +1,9 @@
 #include "bridge/WarpValidation.h"
 #include <mapweaver/Runtime.h>
 #include <chrono>
+#include <cstring>
+#include <cstdlib>
+#include <iostream>
 #include <thread>
 
 #if defined(_MSVC_LANG)
@@ -9,9 +12,10 @@ static_assert(_MSVC_LANG == 201402L, "Consumer must actually compile as C++14");
 static_assert(__cplusplus == 201402L, "Consumer must actually compile as C++14");
 #endif
 
-int main()
+int main(const int argc, char** argv)
 {
-    const WarpValidationOptions options{MAPWEAVER_VALIDATION_RESOURCES, 512ULL * 1024 * 1024, 0, nullptr, nullptr};
+    const uint64_t faultOrdinal = argc == 3 && std::strcmp(argv[1], "--fault-ordinal") == 0 ? std::strtoull(argv[2], nullptr, 10) : 0;
+    const WarpValidationOptions options{MAPWEAVER_VALIDATION_RESOURCES, 512ULL * 1024 * 1024, MAPWEAVER_WARP_ADAPTED, nullptr, nullptr, faultOrdinal};
     WarpValidationOperation* operation = nullptr;
     if (WarpValidationCreate(&options, &operation) != WarpOk)
     {
@@ -29,6 +33,11 @@ int main()
     WarpObservation observation{};
     const auto result = WarpValidationRun(operation, &spec, &source, &target, &observation);
     WarpValidationDestroy(operation);
+    if (faultOrdinal != 0)
+    {
+        std::cout << "WARP_FAULT {\"ordinal\":" << faultOrdinal << ",\"status\":" << result << ",\"allocations\":" << observation.numNativeAllocations << ",\"adapted\":" << options.isAdapted << "}\n";
+        return result == WarpOk && targetPixels[0] != 0.25f ? 7 : 0;
+    }
     if (result != WarpOk || targetPixels[0] != 0.25f || observation.numTransformerCalls == 0)
     {
         return 2;

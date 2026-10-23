@@ -2,6 +2,7 @@
 #include "budget/BudgetLedger.h"
 #include "resources/ResourceBundle.h"
 #include "resources/DatabaseVfs.h"
+#include "../support/AllocationProbe.h"
 #include <gdal.h>
 #include <gdal_frmts.h>
 #include <gdalwarper.h>
@@ -28,11 +29,13 @@ using mapweaver::detail::AllocationLease;
 struct WarpValidationOperation
 {
     explicit WarpValidationOperation(const WarpValidationOptions& options)
-        : options(options), ledger(options.numBudgetBytes), context(nullptr, proj_context_destroy)
+        : options(options), ledger(options.numBudgetBytes), probe(ledger), context(nullptr, proj_context_destroy)
     {
+        probe.SetFailAt(options.failAtNativeAllocation);
     }
     WarpValidationOptions options;
     BudgetLedger ledger;
+    warp_validation::AllocationProbe probe;
     std::shared_ptr<const ResourceBundle> bundle;
     std::unique_ptr<DatabaseVfs> databaseVfs;
     std::unique_ptr<PJ_CONTEXT, decltype(&proj_context_destroy)> context;
@@ -195,6 +198,11 @@ int Progress(double, const char*, void* userData)
     Checkpoint(state.operation, WarpProgressEntered);
     return StopStatus(state.operation) == WarpOk;
 }
+CPLErr BeforeChunk(void*, void* userData)
+{
+    static_cast<TransformState*>(userData)->observation.numKernelChunks++;
+    return CE_None;
+}
 struct DatasetCloser
 {
     void operator()(void* dataset) const
@@ -213,7 +221,7 @@ WarpValidationStatus RunBackend(WarpValidationOperation& operation, const WarpCa
         return WarpBackendFailure;
     }
     // 这里只预留具名图像/工作副本；CPL、STL、PROJ及初始化覆盖在后续任务单列，不能声称全量封顶。
-    const uint64_t numImageBytes = (static_cast<uint64_t>(source.width) * source.height + static_cast<uint64_t>(output.width) * output.height) * 5 * sizeof(float) * 2;
+    const uint64_t numImageBytes = (static_cast<uint64_t>(source.width) * source.height + static_cast<uint64_t>(output.width) * output.height) * 5 * sizeof(float) * (MAPWEAVER_WARP_ADAPTED ? 1 : 2);
     const auto reserved = operation.ledger.TryReserve(numImageBytes);
     if (!reserved.IsSuccess())
     {
@@ -294,19 +302,31 @@ WarpValidationStatus RunBackend(WarpValidationOperation& operation, const WarpCa
     options->pTransformerArg = &state;
     options->pfnProgress = Progress;
     options->pProgressArg = &state;
+    options->pfnPreWarpChunkProcessor = BeforeChunk;
+    options->pPreWarpProcessorArg = &state;
     options->papszWarpOptions = CSLSetNameValue(options->papszWarpOptions, "NUM_THREADS", "1");
     options->papszWarpOptions = CSLSetNameValue(options->papszWarpOptions, "INIT_DEST", "0");
     options->papszWarpOptions = CSLSetNameValue(options->papszWarpOptions, "SAMPLE_GRID", "YES");
-    const auto warp = std::unique_ptr<void, decltype(&GDALDestroyWarpOperation)>(GDALCreateWarpOperation(options.get()), GDALDestroyWarpOperation);
-    if (!warp)
+    if (spec.useConvenienceFunction)
     {
-        return WarpBackendFailure;
+        double transform[]{0.0, 1.0, 0.0, 0.0, 0.0, 1.0};
+        if (GDALSetGeoTransform(sourceDataset.get(), transform) != CE_None || GDALSetGeoTransform(targetDataset.get(), transform) != CE_None || GDALReprojectImage(sourceDataset.get(), "", targetDataset.get(), "", options->eResampleAlg, spec.convenienceMemoryArgument, 0.0, Progress, &state, options.get()) != CE_None)
+        {
+            return WarpBackendFailure;
+        }
     }
-    const auto actualOptions = static_cast<GDALWarpOperation*>(warp.get())->GetOptions();
-    observation.effectiveWarpMemoryBytes = actualOptions->dfWarpMemoryLimit;
-    if (GDALChunkAndWarpImage(warp.get(), 0, 0, static_cast<int>(output.width), static_cast<int>(output.height)) != CE_None)
+    else
     {
-        return StopStatus(operation) != WarpOk ? StopStatus(operation) : WarpBackendFailure;
+        const auto warp = std::unique_ptr<void, decltype(&GDALDestroyWarpOperation)>(GDALCreateWarpOperation(options.get()), GDALDestroyWarpOperation);
+        if (!warp)
+        {
+            return WarpBackendFailure;
+        }
+        observation.effectiveWarpMemoryBytes = static_cast<GDALWarpOperation*>(warp.get())->GetOptions()->dfWarpMemoryLimit;
+        if (GDALChunkAndWarpImage(warp.get(), 0, 0, static_cast<int>(output.width), static_cast<int>(output.height)) != CE_None)
+        {
+            return StopStatus(operation) != WarpOk ? StopStatus(operation) : WarpBackendFailure;
+        }
     }
     std::vector<float> result(static_cast<size_t>(output.width) * output.height * 5);
     for (int channel = 0; channel < 5; channel++)
@@ -338,7 +358,7 @@ extern "C" WarpValidationStatus WarpValidationCreate(const WarpValidationOptions
         return WarpInvalidInput;
     }
     *operation = nullptr;
-    if (options == nullptr || options->resourceDirectoryUtf8 == nullptr || options->numBudgetBytes == 0 || options->isAdapted != 0)
+    if (options == nullptr || options->resourceDirectoryUtf8 == nullptr || options->numBudgetBytes == 0 || options->isAdapted != MAPWEAVER_WARP_ADAPTED)
     {
         return WarpInvalidInput;
     }
@@ -386,7 +406,7 @@ extern "C" WarpValidationStatus WarpValidationCreate(const WarpValidationOptions
 }
 extern "C" WarpValidationStatus WarpValidationRun(WarpValidationOperation* operation, const WarpCaseSpec* spec, const WarpImageView* source, WarpOutputView* output, WarpObservation* observation)
 {
-    if (operation == nullptr || spec == nullptr || source == nullptr || output == nullptr || observation == nullptr || !ValidBuffer(source->rgba, source->width, source->height, source->strideBytes, source->capacityBytes) || !ValidBuffer(output->rgba, output->width, output->height, output->strideBytes, output->capacityBytes) || source->validity == nullptr || source->validityCapacity < static_cast<size_t>(source->width) * source->height || output->coverage == nullptr || reinterpret_cast<uintptr_t>(output->coverage) % alignof(float) != 0 || output->coverageCapacity < static_cast<size_t>(output->width) * output->height || !ValidSpec(*spec) || spec->useConvenienceFunction)
+    if (operation == nullptr || spec == nullptr || source == nullptr || output == nullptr || observation == nullptr || !ValidBuffer(source->rgba, source->width, source->height, source->strideBytes, source->capacityBytes) || !ValidBuffer(output->rgba, output->width, output->height, output->strideBytes, output->capacityBytes) || source->validity == nullptr || source->validityCapacity < static_cast<size_t>(source->width) * source->height || output->coverage == nullptr || reinterpret_cast<uintptr_t>(output->coverage) % alignof(float) != 0 || output->coverageCapacity < static_cast<size_t>(output->width) * output->height || !ValidSpec(*spec) || spec->useConvenienceFunction > 1 || (spec->useConvenienceFunction && (spec->geometry != WarpIdentity || !std::isfinite(spec->convenienceMemoryArgument) || spec->convenienceMemoryArgument < 0.0)))
     {
         return WarpInvalidInput;
     }
@@ -397,6 +417,7 @@ extern "C" WarpValidationStatus WarpValidationRun(WarpValidationOperation* opera
     }
     *observation = {};
     WarpValidationStatus result = StopStatus(*operation);
+    const warp_validation::AllocationScope allocationScope(operation->probe);
     try
     {
         if (result == WarpOk)
@@ -414,12 +435,15 @@ extern "C" WarpValidationStatus WarpValidationRun(WarpValidationOperation* opera
         result = WarpBackendFailure;
     }
     observation->numDeniedExternalAccesses = operation->numDenied;
+    observation->numNativeAllocations = operation->probe.GetNumAllocations();
+    observation->numNativeFrees = operation->probe.GetNumFrees();
+    observation->peakBytes = std::max(observation->peakBytes, operation->probe.GetPeakBytes());
     observation->afterCleanupBytes = operation->ledger.GetUsedBytes();
     observation->retainedBytes = operation->ledger.GetUsedBytes();
     observation->isQuiescent = 1;
     operation->running.store(false);
     const auto stopped = StopStatus(*operation);
-    return stopped == WarpOk ? result : stopped;
+    return stopped == WarpOk ? (operation->probe.WasDenied() && result != WarpOk ? WarpResourceExhausted : result) : stopped;
 }
 extern "C" void WarpValidationRequestStop(WarpValidationOperation* operation, const WarpStopReason reason)
 {

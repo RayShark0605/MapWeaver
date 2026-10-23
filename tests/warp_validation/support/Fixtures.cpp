@@ -29,7 +29,7 @@ WarpCaseSpec IdentityCase(const WarpSampling sampling)
 }
 WarpValidationOptions DefaultOptions()
 {
-    return {MAPWEAVER_VALIDATION_RESOURCES, 512ULL * 1024 * 1024, 0, nullptr, nullptr};
+    return {MAPWEAVER_VALIDATION_RESOURCES, 512ULL * 1024 * 1024, MAPWEAVER_WARP_ADAPTED, nullptr, nullptr, 0};
 }
 double WebMercatorX(const double longitude)
 {
