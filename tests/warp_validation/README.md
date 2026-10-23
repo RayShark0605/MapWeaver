@@ -1,0 +1,37 @@
+# 有界Warp后端验证
+
+这是独立测试工程，不是地图产品、公开SDK或另一套图像后端。范围由[批准设计](../../docs/superpowers/specs/2026-10-23-warp-backend-validation-design.md)和[实施计划](../../docs/superpowers/plans/2026-10-23-warp-backend-validation.md)约束；阶段、执行进度与未验范围仅见[项目状态](../../docs/STATUS.md)。
+
+## 隔离与显式输入
+
+测试入口不由正式顶层构建/CTest预设自动包含。验证源码、资源和脚本留本目录，原包、原始解压、派生、构建、安装及回执位于忽略的`.local/warp-validation/`，不回写已有产品或测试依赖前缀，不进入CoreSdk/Application。普通配置/构建不联网；只有明确调用`dependencies/Prepare.cmake`才可能获取固定源包。
+
+锁源使用官方发布资产的长度/SHA-256，不使用自动生成源码压缩包或下载后自产摘要作为可信预期。`CheckCache`只验证已有缓存，缺缓存明确失败，不下载；坏缓存在解压/构建前失败。准备入口拒绝验证根外路径及与显式依赖前缀相交的输出位置。
+
+准备子进程如需调用者已有代理，应由调用者显式传入该进程，不更改全局设置或正式Runtime网络策略；源URL、TLS验证和固定摘要不能因传输失败而改变。实际GDAL缓存中额外内部编解码库启用会在构建前拒绝；每次准备使用独立attempt回执，不覆盖先前失败日志。
+
+`scripts/check_lock.py --self-test`执行真实准备入口的副作用检查，并验证`check_isolation.py`对输入内容变更的检测。合成文件和失败记录保留在验证树的`self-tests/`，不接触真实用户配置。隔离清单只读取明确给出的仓库内前缀及正式源码，不扫描用户目录。
+
+## 命令
+
+在仓库根、已加载MSVC x64环境的终端运行。先将`$pythonExecutable`设为调用者选择的Python3.12及以上绝对路径；不得把某个本机位置写回共享文件。所有原生`-D`参数整体引用，避免PowerShell拆分路径值。
+
+```powershell
+$validationRoot = Join-Path $PWD '.local/warp-validation'
+$coreDependencyPrefix = Join-Path $PWD '.local/deps/product/Release'
+& $pythonExecutable -B tests/warp_validation/scripts/check_lock.py --self-test
+& $pythonExecutable -B tests/warp_validation/scripts/check_isolation.py --capture "$validationRoot/evidence/initial-inputs.json" --prefix $coreDependencyPrefix --prefix (Join-Path $PWD '.local/deps/tests/Release')
+cmake "-DMAPWEAVER_VALIDATION_ROOT=$validationRoot" "-DMAPWEAVER_CORE_DEPENDENCY_PREFIX=$coreDependencyPrefix" '-DMAPWEAVER_VALIDATION_VARIANT=Baseline' -P tests/warp_validation/dependencies/Prepare.cmake
+cmake -S tests/warp_validation -B "$validationRoot/build/baseline" -G Ninja '-DCMAKE_BUILD_TYPE=Release' "-DPython3_EXECUTABLE=$pythonExecutable" "-DMAPWEAVER_VALIDATION_ROOT=$validationRoot" "-DMAPWEAVER_CORE_DEPENDENCY_PREFIX=$coreDependencyPrefix" '-DMAPWEAVER_VALIDATION_VARIANT=Baseline'
+cmake --build "$validationRoot/build/baseline"
+ctest --test-dir "$validationRoot/build/baseline" -L characterization --output-on-failure --no-tests=error
+& $pythonExecutable -B tests/warp_validation/scripts/check_isolation.py --compare "$validationRoot/evidence/initial-inputs.json"
+```
+
+已有快照不能覆盖；新一轮验证使用新的明确回执文件名。原始日志、工具/配置、绝对路径、输入前缀身份等只留忽略目录。未适配和Adapted来源/构建/安装及证据分别保存，不能相互覆盖或串用。
+
+## 结果解释
+
+`characterization`只代表验证程序及具名行为观察，`contract`才对照本项目严格要求；两者不能混报。默认库行为符合源码预测也不等于目标像元面积、有效性或预算要求通过；数学真值与源码预测不能代填运行输出。正常透明、独立无效、源外边界、部分覆盖、失败和停止分别记录。
+
+已证明范围、未满足范围、未覆盖分配/不可中断区段必须分列。完整B的通用源窗口/曲边积分、公开接口和GUI接线不在本片，不因测试桥运行成功而宣称产品已支持客户端重投影。固定GDAL源码的原始许可和最小派生差异保留来源，不能复制QGIS GPL代码进入本工程。
