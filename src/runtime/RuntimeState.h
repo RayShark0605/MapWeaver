@@ -18,6 +18,8 @@ namespace detail
 {
 class RuntimeReaper;
 class HttpTransport;
+struct PreparedScene;
+struct SceneJob;
 
 struct CloseRecord
 {
@@ -95,6 +97,7 @@ struct WorkRequest
     bool replacesMapIntent = false;
     std::function<WorkResult(const WorkContext&)> execute;
     NetworkStart startNetwork; // 仅控制域启动；完成先排入本域，捕获/原生清理后才退还节点。
+    std::shared_ptr<SceneJob> sceneJob; // 仅入场期间绑定完整场景及真实任务/代身份。
 };
 
 struct EventRecord
@@ -116,6 +119,7 @@ struct SessionRecord
     bool registered = false;
     std::shared_ptr<CloseHandle> close;
     std::shared_ptr<CloseRecord> closeRecord;
+    std::shared_ptr<const PreparedScene> scene;
 };
 
 struct TaskRecord
@@ -189,6 +193,7 @@ public:
     Result<std::shared_ptr<TaskHandle>> Submit(std::uint64_t sessionId, WorkRequest request);
     Result<std::shared_ptr<TaskHandle>> ResolveCrs(std::uint64_t sessionId, const CrsDefinition& definition);
     Result<std::shared_ptr<TaskHandle>> DiscoverWms(std::uint64_t sessionId, const WmsConnectionSpec& connection);
+    Result<std::shared_ptr<TaskHandle>> ApplyScene(std::uint64_t sessionId, const SceneSpec& sceneSpec, bool refresh = false);
     Result<std::shared_ptr<const LayerSource>> CreateLayerSource(const WmsLayerSelection& selection);
     BudgetLedger GetBudgetLedger() const;
     Result<std::shared_ptr<NotificationBinding>> Bind(const std::shared_ptr<SessionRecord>& session, std::shared_ptr<INotificationContext> context, NotificationHandler handler);

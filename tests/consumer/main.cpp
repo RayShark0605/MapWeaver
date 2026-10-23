@@ -2,6 +2,8 @@
 #include <mapweaver/Runtime.h>
 #include <mapweaver/NotificationTicket.h>
 #include <mapweaver/CrsSnapshot.h>
+#include <mapweaver/FrameSnapshot.h>
+#include <cmath>
 
 #include <chrono>
 #include <thread>
@@ -15,6 +17,99 @@ static_assert(_MSVC_LANG == 201402L, "The consumer must actually compile as C++1
 #else
 static_assert(__cplusplus == 201402L, "The consumer must actually compile as C++14.");
 #endif
+
+int RunSceneConsumer(const std::string& resourceDirectory, const std::string& url)
+{
+    mapweaver::RuntimeOptions options;
+    options.resourceLocations.resourceDirectory = resourceDirectory;
+    const auto created = mapweaver::Runtime::Create(options);
+    if (!created.IsSuccess())
+    {
+        return 22;
+    }
+    const auto runtime = *created.GetValue();
+    const auto session = *runtime->CreateMapSession().GetValue();
+    const auto await = [](const std::shared_ptr<mapweaver::TaskHandle>& task)
+    {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        while (!task->GetOutcome().IsSuccess() && std::chrono::steady_clock::now() < deadline)
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        return task->GetOutcome();
+    };
+    mapweaver::WmsConnectionSpec connection;
+    connection.url = url;
+    const auto discovered = session->DiscoverWms(connection);
+    if (!discovered.IsSuccess())
+    {
+        return 23;
+    }
+    const auto outcome = await(*discovered.GetValue());
+    if (!outcome.IsSuccess() || !outcome.GetValue()->GetWmsSource().IsSuccess())
+    {
+        return 24;
+    }
+    mapweaver::WmsLayerSelection selection;
+    selection.source = *outcome.GetValue()->GetWmsSource().GetValue();
+    selection.layerId = 2;
+    selection.format = "image/png";
+    selection.crsIdentifier = "EPSG:4326";
+    const auto createdLayer = runtime->CreateLayerSource(selection);
+    if (!createdLayer.IsSuccess())
+    {
+        return 25;
+    }
+    mapweaver::SceneSpec scene;
+    scene.view.crs = (*createdLayer.GetValue())->GetCrs();
+    scene.view.displayMapping = *scene.view.crs->GetDefaultDisplayMapping().GetValue();
+    scene.view.grid.numColumns = 3;
+    scene.view.grid.numRows = 2;
+    scene.view.grid.transform = {{10.0, 20.0, 0.0, 50.0, 0.0, -15.0}};
+    scene.layers.push_back({*createdLayer.GetValue(), true});
+    scene.outputs.rgbaFloat32 = true;
+    scene.outputs.whiteBackground = true;
+    std::shared_ptr<const mapweaver::FrameSnapshot> retained;
+    for (unsigned index = 0; index < 2; index++)
+    {
+        const auto submitted = index == 0 ? session->ApplyScene(scene) : session->Refresh();
+        if (!submitted.IsSuccess())
+        {
+            return 26;
+        }
+        const auto rendered = await(*submitted.GetValue());
+        if (!rendered.IsSuccess() || !rendered.GetValue()->GetFrame().IsSuccess())
+        {
+            return 27;
+        }
+        const auto frame = *rendered.GetValue()->GetFrame().GetValue();
+        const auto rgba = frame->GetPixels(mapweaver::PixelFormat::Rgba8Srgb);
+        const auto linear = frame->GetPixels(mapweaver::PixelFormat::RgbaFloat32LinearPremultiplied);
+        const auto white = frame->GetWhiteBackgroundPixels();
+        if (!rgba.IsSuccess() || !linear.IsSuccess() || !white.IsSuccess())
+        {
+            return 28;
+        }
+        const auto* bytes = static_cast<const std::uint8_t*>(rgba.GetValue()->data);
+        const auto* floats = static_cast<const float*>(linear.GetValue()->data);
+        const auto* background = static_cast<const std::uint8_t*>(white.GetValue()->data);
+        if (bytes[0] != 255 || bytes[3] != 128 || std::abs(floats[0] - 128.0 / 255.0) >= 1e-6 || background[1] != 187 || background[3] != 255 || frame->GetMetadata().generation != index + 1 || rgba.GetValue()->numBytes != 24)
+        {
+            return 29;
+        }
+        if (index == 0)
+        {
+            retained = frame;
+        }
+    }
+    const auto close = runtime->Close();
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while (!close->GetState().IsQuiescent() && std::chrono::steady_clock::now() < deadline)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    return close->GetState().IsQuiescent() && retained->GetMetadata().generation == 1 && static_cast<const std::uint8_t*>(retained->GetPixels(mapweaver::PixelFormat::Rgba8Srgb).GetValue()->data)[3] == 128 ? 0 : 30;
+}
 
 int RunConsumer(const std::string& resourceDirectory, const std::string& wmsUrl = std::string())
 {
@@ -158,21 +253,21 @@ bool ReadArgument(const wchar_t* argument, std::string& value)
 }
 int wmain(const int numArguments, wchar_t* arguments[])
 {
-    if (numArguments != 2 && numArguments != 3)
+    if (numArguments != 2 && numArguments != 3 && numArguments != 4)
     {
         return 7;
     }
     std::string resourceDirectory;
     std::string url;
-    if (!ReadArgument(arguments[1], resourceDirectory) || (numArguments == 3 && !ReadArgument(arguments[2], url)))
+    if (!ReadArgument(arguments[1], resourceDirectory) || (numArguments >= 3 && !ReadArgument(arguments[2], url)))
     {
         return 12;
     }
-    return RunConsumer(resourceDirectory, url);
+    return numArguments == 4 ? RunSceneConsumer(resourceDirectory, url) : RunConsumer(resourceDirectory, url);
 }
 #else
 int main(const int numArguments, char* arguments[])
 {
-    return numArguments == 2 ? RunConsumer(arguments[1]) : numArguments == 3 ? RunConsumer(arguments[1], arguments[2]) : 7;
+    return numArguments == 2 ? RunConsumer(arguments[1]) : numArguments == 3 ? RunConsumer(arguments[1], arguments[2]) : numArguments == 4 ? RunSceneConsumer(arguments[1], arguments[2]) : 7;
 }
 #endif

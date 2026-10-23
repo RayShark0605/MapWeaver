@@ -20,6 +20,7 @@ def main():
     parser.add_argument("--case", required=True)
     parser.add_argument("--crs-resources", type=Path)
     parser.add_argument("--sdk-consumer", action="store_true")
+    parser.add_argument("--sdk-scene", action="store_true")
     arguments = parser.parse_args()
     fixture_source = Path(__file__).resolve().parent.parent / "fixtures"
     sys.path.insert(0, str(fixture_source))
@@ -52,7 +53,7 @@ def main():
         environment["SSLKEYLOGFILE"] = str(directory / "forbidden-keylog")
         environment["SSL_CERT_FILE"] = str(tls_directory / "trusted/ca.pem")
         environment["SSL_CERT_DIR"] = str(directory / "forbidden-ca-search")
-        program_arguments = [resources["trusted"], servers.urls["valid"] + "/wms/warnings-http"] if arguments.sdk_consumer else [arguments.case]
+        program_arguments = [resources["trusted"], servers.urls["valid"] + "/wms/warnings-http"] if arguments.sdk_consumer else [resources["trusted"], servers.urls["valid"] + "/scene/red/capabilities", "scene"] if arguments.sdk_scene else [arguments.case]
         result = subprocess.run([str(arguments.program.resolve()), *program_arguments], env=environment, timeout=35)
         (directory / "program-result.json").write_text(json.dumps({"exitCode": result.returncode, "case": arguments.case}), encoding="utf-8")
         if result.returncode:
@@ -64,6 +65,9 @@ def main():
         if arguments.sdk_consumer and result.returncode == 0:
             if servers.counts.get("/wms/warnings-http", 0) != 1 or servers.counts.get("/wms/http-map", 0):
                 raise RuntimeError("Installed consumer did not perform exactly the expected discovery")
+        if arguments.sdk_scene and result.returncode == 0:
+            if servers.counts.get("/scene/red/capabilities", 0) != 1 or servers.counts.get("/scene/red/map", 0) != 2:
+                raise RuntimeError("Installed consumer did not perform exactly the scene and refresh reads")
     finally:
         servers.close()
     if result.returncode == 0:

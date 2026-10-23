@@ -1,4 +1,5 @@
 #include "RuntimeState.h"
+#include "SceneExecution.h"
 #include "../crs/CrsResolver.h"
 #include "../http/NativeMemory.h"
 #include "../http/HttpTransport.h"
@@ -334,6 +335,21 @@ Result<std::shared_ptr<TaskHandle>> RuntimeState::Submit(const std::uint64_t ses
     task->event->notification.sessionId = sessionId;
     task->event->notification.taskId = task->taskId;
     task->event->notification.generation = session->value.generation + (task->request.replacesMapIntent ? 1 : 0);
+    if (task->request.sceneJob)
+    {
+        const auto& job = task->request.sceneJob;
+        if (job->isRefresh)
+        {
+            job->scene = session->scene;
+        }
+        if (!job->scene)
+        {
+            return Result<std::shared_ptr<TaskHandle>>::Failure(Failure(StatusCode::NoScene));
+        }
+        job->metadata.sessionId = sessionId;
+        job->metadata.taskId = task->taskId;
+        job->metadata.generation = task->event->notification.generation;
+    }
     task->admitted = std::chrono::steady_clock::now();
     task->deadline = task->admitted + (task->request.replacesMapIntent ? options.budgetLimits.viewDeadline : options.budgetLimits.metadataDeadline);
     task->stageDeadline = std::min(task->deadline, task->admitted + options.budgetLimits.queueTimeout);
@@ -347,6 +363,11 @@ Result<std::shared_ptr<TaskHandle>> RuntimeState::Submit(const std::uint64_t ses
     session->value.numActiveTasks++;
     if (task->request.replacesMapIntent)
     {
+        if (task->request.sceneJob)
+        {
+            session->scene = task->request.sceneJob->scene;
+            task->request.sceneJob.reset(); // 实际工作捕获继续拥有；不把可变工作缓冲留在任务门面。
+        }
         session->value.generation++;
         session->value.currentTaskId = task->taskId;
         for (const auto& old : tasks)
@@ -453,6 +474,7 @@ void RuntimeState::CloseSessionLocked(const std::shared_ptr<SessionRecord>& sess
 {
     session->closing = true;
     session->value.isOpen = false;
+    session->scene.reset(); // 撤销内部后续刷新状态；外部帧及运行中的捕获仍由原账本拥有。
     for (const auto& task : tasks)
     {
         if (task->session == session)
@@ -662,20 +684,21 @@ void RuntimeState::FinishLocked(const std::shared_ptr<TaskRecord>& task, WorkRes
         result = WorkResult::Failure(task->request.kind, Failure(StatusCode::InternalError, OperationStage::Processing));
     }
     const bool hasValue = (result.kind == TaskOutcomeKind::WmsSource && result.wmsSource) || (result.kind == TaskOutcomeKind::Crs && result.crs) || (result.kind == TaskOutcomeKind::Frame && result.frame);
-    if (result.completionStatus.IsSuccess() && !hasValue)
+    const bool partial = result.kind == TaskOutcomeKind::Frame && result.completionStatus.GetCode() == StatusCode::PartialResult && result.frame;
+    if ((result.completionStatus.IsSuccess() && !hasValue) || (result.completionStatus.GetCode() == StatusCode::PartialResult && !partial))
     {
         result = WorkResult::Failure(task->request.kind, Failure(StatusCode::InternalError, OperationStage::Processing));
     }
     task->outcome.kind = result.kind;
     task->outcome.completionStatus = std::move(result.completionStatus);
-    if (task->outcome.completionStatus.IsSuccess())
+    if (task->outcome.completionStatus.IsSuccess() || partial)
     {
         task->outcome.wmsSource = std::move(result.wmsSource);
         task->outcome.crs = std::move(result.crs);
         task->outcome.frame = std::move(result.frame);
     }
     const auto code = task->outcome.completionStatus.GetCode();
-    task->state = code == StatusCode::Ok ? TaskState::Succeeded : code == StatusCode::Canceled       ? TaskState::Canceled
+    task->state = code == StatusCode::Ok ? TaskState::Succeeded : partial ? TaskState::Partial : code == StatusCode::Canceled       ? TaskState::Canceled
                                                               : code == StatusCode::DeadlineExceeded ? TaskState::TimedOut
                                                                                                      : TaskState::Failed;
     task->terminal = true;

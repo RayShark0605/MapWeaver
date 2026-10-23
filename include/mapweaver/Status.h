@@ -38,7 +38,10 @@ enum class StatusCode
     RedirectRejected, ///< 重定向不满足逐跳规则、循环或超过五跳。
     InvalidCapabilities, ///< XML或WMS能力结构损坏、矛盾或歧义，不形成成功快照。
     ServiceException, ///< 服务返回协议异常；公开诊断不包含原始异常文本。
-    UnexpectedResponse ///< 收到HTML或非预期正文，不把登录页面当能力。
+    UnexpectedResponse, ///< 收到HTML或非预期正文，不把登录页面当能力。
+    InvalidImage, ///< 图像组织、校验、样本或实际尺寸损坏，不形成正常像素结果。
+    OutputNotGenerated, ///< 本快照没有生成请求的像素配置档，不临时重算或返回空成功。
+    PartialResult ///< 新帧含合法内容及独立来源失败；不等价于完整成功。
 };
 
 /** @brief 状态发生的操作阶段；None表示没有错误阶段。 */

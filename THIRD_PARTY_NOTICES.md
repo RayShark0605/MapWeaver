@@ -21,7 +21,7 @@
 | --- | --- | --- |
 | curl 8.23.0 | [维护者发布](https://github.com/curl/curl/releases/tag/curl-8_23_0)，预期长度/SHA-256见产品锁；静态、HTTP/HTTPS及HTTP/1.1、线程解析、固定OpenSSL，禁代理/认证/Cookie/netrc/DoH和隐式配置 | curl许可，包内完整文本见[curl-COPYING](dependencies/LICENSES/curl-COPYING.txt)。[私有适配](dependencies/network/PatchCurl.cmake)在单独派生树约束线程栈/真实join、逐请求DNS拥有者和环境密钥日志；随后仅改静态对象的私有符号名称，不冒充未修改上游二进制 |
 | OpenSSL 3.5.9 | [维护者发布](https://github.com/openssl/openssl/releases/tag/openssl-3.5.9)，静态、无DSO/模块/engine/legacy/自动配置，固定构建；库的私有全局初始化和分配状态通过静态符号隔离，不接管宿主未加前缀的OpenSSL | Apache-2.0，实际包内[完整文本](dependencies/LICENSES/OpenSSL-LICENSE.txt)。原始源码不改；[对象名称适配](dependencies/network/NamespaceArchives.pl)及Windows COFF辅助记录保留器随本仓库提供，不引入新DLL。不能据此保证任意宿主版本/工具链均已兼容 |
-| zlib 1.3.2 | [官方源包](https://zlib.net/)，静态、只在私有流式解码中使用，调用者提供分配回调；不启用curl自动正文解压 | zlib许可，实际包内[完整文本](dependencies/LICENSES/zlib-LICENSE.txt)；不修改源包，不安装其测试或命令行工具 |
+| zlib 1.3.2 | [官方源包](https://zlib.net/)，静态，用于私有HTTP流式解码及libpng像素解压，均通过受控分配回调；不启用curl自动正文解压 | zlib许可，实际包内[完整文本](dependencies/LICENSES/zlib-LICENSE.txt)；不修改源包，不安装其测试或命令行工具 |
 | Mozilla CA 2026-10-20 | [固定PEM](https://curl.se/ca/cacert-2026-10-20.pem)，原样随`ca.pem`交付，源包锁固定200116字节及SHA-256；旁置清单是内容完整性检查，不是防伪签名 | [CA来源及许可说明](https://curl.se/docs/caextract.html)、[MPL-2.0完整条款](dependencies/LICENSES/MPL-2.0.txt)。未修改的PEM本身就是随包提供的可读源形式；相同固定文件可从上述来源取得。不得删除其来源说明，也不能把这份CA集合等同于浏览器全部名称约束/撤销策略 |
 
 上述完整许可文本同样随CoreSdk安装；产品资源仅有具名PEM/清单，不安装OpenSSL命令行、便携Perl、NASM、binutils、测试证书/密钥或整个准备前缀。工具只用于显式准备，分别保留官方便携包内许可，不是SDK运行依赖。普通配置/构建不联网下载。
@@ -30,7 +30,13 @@
 
 Expat 2.9.0来自[维护者固定发布](https://github.com/libexpat/libexpat/releases/tag/R_2_9_0)，源包长度与发布者SHA-256在获取前固定于产品锁。采用C99静态库、动态MSVC CRT及UTF-8源码解释，开启命名空间与可控实体接口，关闭工具、示例、测试、文档构建及可选模糊测试；不修改上游源码。实际包内[MIT完整许可](dependencies/LICENSES/Expat-COPYING.txt)随CoreSdk安装，SDK导出静态链接闭包，不安装Expat工具或测试资料。
 
-XML语法/编码/命名空间由Expat处理，自有适配层负责WMS版本/继承/来源、项目预算和停止策略。采用解析器级分配回调，不替宿主设置库级allocator；外部DTD标识不授权读取外部资源，自定义实体/内部子集被拒绝。该配置及所执行Windows接入不等于完整XML/WMS规范认证或任意宿主版本兼容。
+XML语法/编码/命名空间由Expat处理，自有适配层负责WMS版本/继承/来源、项目预算和停止策略。采用解析器级分配回调，不替宿主设置库级allocator；外部DTD标识不授权读取外部资源。只接纳WMS1.1.1的`VendorSpecificCapabilities EMPTY`内部声明并记录诊断；自定义实体、其他内部模型、ATTLIST及notation仍拒绝。该配置及所执行Windows接入不等于完整XML/WMS规范认证或任意宿主版本兼容。
+
+## PNG像素依赖
+
+libpng 1.6.59来自[维护者发布](https://sourceforge.net/projects/libpng/files/libpng16/1.6.59/)，获取前按[官方发布页](https://www.libpng.org/pub/png/libpng.html)固定1074540字节及SHA-256，准确清单见`dependencies/sources.lock.json`。采用静态库、同配置动态MSVC CRT及既有固定zlib；关闭共享库、工具及上游测试，只从显式前缀链接，不借用GUI或宿主图片插件。源包不修改，包内[原始许可](dependencies/LICENSES/libpng-LICENSE.txt)与固定标签原文逐字节核对并随CoreSdk安装。
+
+PNG结构/CRC、过滤、Adam7和样本读取由libpng处理；自有C叶子通过其元数据/分配/错误接口保留主颜色解释、取消与预算，`longjmp`不越过C++拥有对象。当前只接静态8位RGB/RGBA及可解释sRGB，不表示任意PNG、ICC或其他格式已经实现。完整首版仍保留JPEG、WebP、GIF、TIFF/GeoTIFF和BMP目标，后续逐项接入及核验，不由本片选择替代它们的后端。
 
 ## 测试专用依赖
 
@@ -38,4 +44,4 @@ XML语法/编码/命名空间由Expat处理，自有适配层负责WMS版本/继
 | --- | --- | --- |
 | Catch2 3.16.1 | [维护者发布](https://github.com/catchorg/Catch2/releases/tag/v3.16.1)，两个amalgamated文件的预期长度/SHA-256见源码树`tests/dependencies/sources.lock.json`；标签解析到提交`08092139210881f01a34e60c5f2fd6afa0ea4024` | BSL-1.0，源码树`tests/dependencies/LICENSES/BSL-1.0.txt`核对[固定版本原文](https://github.com/catchorg/Catch2/blob/08092139210881f01a34e60c5f2fd6afa0ea4024/LICENSE.txt)；只进入独立测试依赖前缀，不安装到应用或CoreSdk |
 
-后续产品批次实际接入Qt、像素及其他库时，必须同步补全其实际配置、源码/资源来源和完整许可材料，不能用本表替代尚未进行的审查。
+后续产品批次实际接入Qt、其他图像格式及其他库时，必须同步补全其实际配置、源码/资源来源和完整许可材料，不能用本表替代尚未进行的审查。

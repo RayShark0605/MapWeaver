@@ -24,8 +24,11 @@ Result<std::shared_ptr<NotificationBinding>> MapSession::BindNotifications(std::
 }
 Result<std::shared_ptr<TaskHandle>> MapSession::Refresh()
 {
-    const auto current = GetState();
-    return Result<std::shared_ptr<TaskHandle>>::Failure(Status::Error(current.isOpen ? StatusCode::NoScene : StatusCode::Closed, OperationStage::Admission, std::string()));
+    return runtime->ApplyScene(record->value.sessionId, SceneSpec(), true);
+}
+Result<std::shared_ptr<TaskHandle>> MapSession::ApplyScene(const SceneSpec& sceneSpec)
+{
+    return runtime->ApplyScene(record->value.sessionId, sceneSpec);
 }
 std::shared_ptr<CloseHandle> MapSession::Close()
 {

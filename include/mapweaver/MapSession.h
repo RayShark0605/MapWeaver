@@ -6,6 +6,7 @@
 #include <mapweaver/TaskHandle.h>
 #include <mapweaver/CrsDefinition.h>
 #include <mapweaver/WmsConnectionSpec.h>
+#include <mapweaver/SceneSpec.h>
 
 namespace mapweaver
 {
@@ -39,8 +40,15 @@ public:
     SessionState GetState() const;
     /** @return 只接纳明确上下文和非空handler，不内联重放旧结果；故障不自动关会话。 */
     Result<std::shared_ptr<NotificationBinding>> BindNotifications(std::shared_ptr<INotificationContext> context, NotificationHandler handler);
-    /** @return 尚无已接收场景时NoScene；本基础切片不伪造图像或成功任务。 */
+    /** @return 为最后已接收完整场景建立新获取意图；尚无场景NoScene，关闭Closed。 */
     Result<std::shared_ptr<TaskHandle>> Refresh();
+    /**
+     * @brief 原子接收完整场景，逐可见实例获取/解释图像并生成只读终态帧。
+     * @param sceneSpec 本Runtime的目标与来源，向量从底到顶；成功入场后复制持有。
+     * @return 入场任务或同步拒绝；拒绝不换代、不取消旧意图，需warp时不暗改来源。
+     * @details 后台失败保持真实终态；Partial可取得合法新帧但不是完整成功，失败不回旧帧。
+     */
+    Result<std::shared_ptr<TaskHandle>> ApplyScene(const SceneSpec& sceneSpec);
     /**
      * @brief 有界入场后在后台解释显式二维CRS，不联网、不修改地图场景代。
      * @param definition 拥有完整方言/文本的输入；成功入场后由核心复制持有。

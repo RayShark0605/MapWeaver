@@ -503,7 +503,7 @@ struct HttpTransport::Impl
         {
             if (code != CURLE_OK)
             {
-                transfer.failure = code == CURLE_OUT_OF_MEMORY || code == CURLE_FILESIZE_EXCEEDED ? StatusCode::ResourceExhausted : code == CURLE_SSL_CONNECT_ERROR || code == CURLE_PEER_FAILED_VERIFICATION || code == CURLE_SSL_CACERT_BADFILE ? StatusCode::TlsValidationFailed : StatusCode::TransportError;
+                transfer.failure = code == CURLE_OPERATION_TIMEDOUT ? StatusCode::DeadlineExceeded : code == CURLE_OUT_OF_MEMORY || code == CURLE_FILESIZE_EXCEEDED ? StatusCode::ResourceExhausted : code == CURLE_SSL_CONNECT_ERROR || code == CURLE_PEER_FAILED_VERIFICATION || code == CURLE_SSL_CACERT_BADFILE ? StatusCode::TlsValidationFailed : StatusCode::TransportError;
             }
             else if (transfer.statusCode < 200 || transfer.statusCode >= 300)
             {

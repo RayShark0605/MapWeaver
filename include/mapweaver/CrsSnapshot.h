@@ -12,6 +12,7 @@ namespace detail
 {
 struct CrsRecord;
 class CrsResolver;
+class RuntimeState;
 struct DirectGridPlan;
 } // namespace detail
 
@@ -72,6 +73,7 @@ public:
 
 private:
     friend class detail::CrsResolver;
+    friend class detail::RuntimeState;
     friend struct detail::DirectGridPlan;
     explicit CrsSnapshot(std::shared_ptr<const detail::CrsRecord> record);
     std::shared_ptr<const detail::CrsRecord> record;

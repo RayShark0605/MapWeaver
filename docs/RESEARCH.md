@@ -267,6 +267,18 @@ Context7采用OSGeo GDAL索引补充核对，master文档/源码与3.13.3标签�
 
 所有参考只提供候选方法。每个被采用的兼容规则都必须有本项目的输入、诊断、结果/不可用选择及安全反例测试；当前具体批准/实现/测试结果仍见项目状态。
 
+### 3.12 PNG接入、线性合成与场景快照
+
+固定libpng1.6.59的[官方发布页](https://www.libpng.org/pub/png/libpng.html)及[发布归档](https://sourceforge.net/projects/libpng/files/libpng16/1.6.59/)共同核对源包身份；压缩包1074540字节，预期SHA-256为`d80dd2a38a37f803cb9b6ac7b14bd6e74ddc3b654780a8380bdf93523fdb4389`，获取前进入产品锁。固定版本的[公开头文件](https://github.com/pnggroup/libpng/blob/v1.6.59/png.h)、[手册](https://github.com/pnggroup/libpng/blob/v1.6.59/libpng-manual.txt)、[内存接口](https://github.com/pnggroup/libpng/blob/v1.6.59/pngmem.c)、[读取路径](https://github.com/pnggroup/libpng/blob/v1.6.59/pngread.c)和[CMake配置](https://github.com/pnggroup/libpng/blob/v1.6.59/CMakeLists.txt)作为接线依据。Context7配额不足未取得有效文档结果，实际以这些固定上游文本和源包为准；不拿滚动索引替代版本证据。
+
+[PNG第三版固定建议书](https://www.w3.org/TR/2025/REC-png-3-20250624/)的颜色块优先级是cICP、iCCP、sRGB、cHRM/gAMA，alpha不做gamma；低优先级兼容块的存在不等于冲突，也不授权忽略有效而未支持的主声明。本片通过libpng的受控元数据回调保留这些差别，通用结构读取/CRC/解压/Adam7仍交给libpng，不再自写另一套块结构解析器。无标记明确按sRGB解释；当前接纳的cICP是完整范围sRGB，其他主声明不伪装无标记成功，真正ICC转换及更广格式留在后续适用批次。
+
+[W3C合成公式](https://www.w3.org/TR/compositing-1/#porterduffcompositingoperators_srcover)用于核对source-over的预乘形式；[sRGB转换资料](https://www.w3.org/TR/css-color-4/#color-conversion-code)仅辅助核对传递函数，不继承浏览器默认合成空间、设备或色域策略。产品沿已批P06/P07在线性光sRGB预乘域计算，标准RGBA8、Float32和独立白底都来自同一结果；合成容差只用于批准的合成输入，无损直通隐藏色保持精确。常见多格式目标不改变，所有者再次确认先完成PNG闭环再补其他格式，不以libpng接入宣称图像家族全覆盖。
+
+本地QGIS固定提交的[WMS图像消费分支](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/providers/wms/qgswmsprovider.cpp#L5080-L5104)展示请求身份核对后使用QImage/QPainter的路径；这是静态行为对照，不复制GPL实现，也不将GUI绘制或其平滑默认值搬入本核心。实际实现仍用自有场景/直通网格和无Qt像素合成；没有启动QGIS作为验收。
+
+MSVC实测暴露原生分配块头破坏16字节jump-buffer对齐的问题：调试器定位到setjmp对齐访问，四种尺寸的独立分配用例得到RED后修复。错误跳转放入私有C99叶子以消除真实C++析构移植警告，不禁警告或让longjmp越过RAII。场景接收与保存共用统一控制点，刷新在该点选择最后已接收场景；工作沿同一TaskId、原总期限和原账本继续。局部测试、安装接入及完整回归分别记录于[项目状态](STATUS.md)，不把受控HTTP(S)图像闭环扩大为GUI、公开地图服务全范围、warp或Linux验收。
+
 ## 4. 研究专题与产物入口
 
 | 专题 | 要回答的问题 | 预期产物 |

@@ -21,7 +21,8 @@ namespace
 {
 thread_local NativeMemoryDomain* currentDomain = nullptr;
 
-struct alignas(std::max_align_t) NativeAllocation
+// MSVC的max_align_t为8，但原生jmp_buf/SIMD成员需要16字节；块头不能破坏malloc对齐。
+struct alignas(std::max_align_t) alignas(16) NativeAllocation
 {
     AllocationLease lease;
     std::shared_ptr<NativeMemoryDomain> domain;

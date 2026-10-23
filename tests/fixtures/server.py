@@ -15,6 +15,7 @@ class FixtureServers:
         self.directory = directory
         self.lock = threading.Lock()
         self.stop_event = threading.Event()
+        self.refresh_second = threading.Event()
         self.counts = {}
         self.servers = []
         self.threads = []
@@ -54,6 +55,40 @@ class FixtureServers:
                 self.close_connection = True
 
             def handle_route(self, route, count):
+                if route.startswith("/scene/") and route.endswith("/capabilities"):
+                    content = (Path(__file__).parent / "wms/capabilities-130.xml").read_bytes()
+                    self.respond(200, content, {"Content-Type": "application/xml"})
+                    return
+                if route.startswith("/scene/") and route.endswith("/map"):
+                    from generate_png import png
+                    parameters = dict(parse_qsl(urlsplit(self.path).query, keep_blank_values=True))
+                    width, height = int(parameters["WIDTH"]), int(parameters["HEIGHT"])
+                    kind = route.split("/")[2]
+                    if kind == "refresh":
+                        if count == 1:
+                            if not owner.refresh_second.wait(8):
+                                self.respond(500, b"barrier timeout")
+                                return
+                            owner.record("/scene/old-read-released")
+                            kind = "red"
+                        else:
+                            owner.refresh_second.set()
+                            kind = "blue"
+                    if kind == "held":
+                        owner.stop_event.wait(8)
+                    if kind == "slow-layer":
+                        owner.stop_event.wait(1)
+                    if kind == "bad":
+                        self.respond(200, b"broken PNG", {"Content-Type": "image/png"})
+                        return
+                    sample = {"black": [0, 0, 0, 255], "red": [255, 0, 0, 128], "blue": [0, 0, 255, 255], "transparent": [10, 20, 30, 0]}.get(kind, [255, 0, 0, 128])
+                    pixels = bytes(sample) * (width * height)
+                    if kind == "pattern":
+                        pixels = bytes([10, 0, 0, 255, 20, 0, 0, 255, 30, 0, 0, 255, 40, 0, 0, 255, 50, 0, 0, 255, 60, 0, 0, 255])
+                    content_type = "IMAGE/PNG ; profile=fixture" if kind == "mime" else "text/html" if kind == "wrong-mime" else "image/png"
+                    extra = [(b"vpAg", bytes(2048))] if kind == "large" else []
+                    self.respond(200, png(width, height, pixels, before=extra), {"Content-Type": content_type})
+                    return
                 if route in ("/wms/warnings", "/wms/warnings-http"):
                     content = (Path(__file__).parent / "wms/capabilities-130.xml").read_bytes()
                     content = content.replace(b"<Name>WMS</Name>", b"<Name>Fixture dataset</Name>")
@@ -188,10 +223,11 @@ class FixtureServers:
                 self.respond(200, b"fixture-response")
 
             def respond(self, status, content, headers=None):
+                headers = dict(headers or {})
                 self.send_response(status)
                 self.send_header("Content-Length", str(len(content)))
-                self.send_header("Content-Type", "application/octet-stream")
-                for key, value in (headers or {}).items():
+                self.send_header("Content-Type", headers.pop("Content-Type", "application/octet-stream"))
+                for key, value in headers.items():
                     self.send_header(key, value)
                 self.end_headers()
                 self.wfile.write(content)

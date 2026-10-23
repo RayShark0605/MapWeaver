@@ -1,5 +1,5 @@
 # 只导入随本SDK安装的固定静态库，不在宿主环境搜索GIS依赖。
-foreach(dependency IN ITEMS Proj Sqlite Curl Ssl Crypto Zlib Expat)
+foreach(dependency IN ITEMS Proj Sqlite Curl Ssl Crypto Zlib Expat Png)
     if(NOT TARGET MapWeaver::${dependency})
         add_library(MapWeaver::${dependency} STATIC IMPORTED)
     endif()
@@ -19,6 +19,10 @@ set_target_properties(MapWeaver::Curl PROPERTIES IMPORTED_LOCATION "${PACKAGE_PR
 set_target_properties(MapWeaver::Ssl PROPERTIES IMPORTED_LOCATION "${PACKAGE_PREFIX_DIR}/lib/@MAPWEAVER_SSL_LIBRARY_NAME@" INTERFACE_LINK_LIBRARIES "MapWeaver::Crypto")
 set_target_properties(MapWeaver::Crypto PROPERTIES IMPORTED_LOCATION "${PACKAGE_PREFIX_DIR}/lib/@MAPWEAVER_CRYPTO_LIBRARY_NAME@" INTERFACE_LINK_LIBRARIES "Threads::Threads;${CMAKE_DL_LIBS}")
 set_target_properties(MapWeaver::Zlib PROPERTIES IMPORTED_LOCATION "${PACKAGE_PREFIX_DIR}/lib/@MAPWEAVER_ZLIB_LIBRARY_NAME@")
+set_target_properties(MapWeaver::Png PROPERTIES IMPORTED_LOCATION "${PACKAGE_PREFIX_DIR}/lib/@MAPWEAVER_PNG_LIBRARY_NAME@" INTERFACE_LINK_LIBRARIES "MapWeaver::Zlib")
+if(UNIX)
+    set_property(TARGET MapWeaver::Png APPEND PROPERTY INTERFACE_LINK_LIBRARIES m)
+endif()
 if(WIN32)
     set_property(TARGET MapWeaver::Curl APPEND PROPERTY INTERFACE_LINK_LIBRARIES bcrypt advapi32 crypt32 ws2_32 iphlpapi)
     set_property(TARGET MapWeaver::Crypto APPEND PROPERTY INTERFACE_LINK_LIBRARIES ws2_32 gdi32 advapi32 crypt32 user32)
