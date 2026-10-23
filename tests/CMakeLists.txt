@@ -198,6 +198,8 @@ set_tests_properties(dependency_lock.LockMismatchStopsBeforeBuild PROPERTIES TIM
 add_test(NAME dependency_lock.ChangedPrefixCannotUseOldCachedLibraries COMMAND "${CMAKE_COMMAND}" "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}" "-DDEPENDENCY_PREFIX=${MAPWEAVER_DEPENDENCY_PREFIX}" "-DOUTPUT_ROOT=${CMAKE_CURRENT_BINARY_DIR}/prefix-cases" -P "${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_dependency_prefix.cmake")
 set_tests_properties(dependency_lock.ChangedPrefixCannotUseOldCachedLibraries PROPERTIES TIMEOUT 60)
 set_tests_properties(sdk.SdkCoreOnlyRelocates PROPERTIES TIMEOUT 120)
+add_test(NAME sdk.RelocatedSdkNoGuiNoTests COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_product.py" --build-root "${PROJECT_BINARY_DIR}" --work-root "${CMAKE_CURRENT_BINARY_DIR}/product-sdk-cases" --cmake "${CMAKE_COMMAND}" --openssl "${mapweaverTestOpenSsl}" --configuration "$<CONFIG>" --mode sdk)
+set_tests_properties(sdk.RelocatedSdkNoGuiNoTests PROPERTIES TIMEOUT 120)
 
 add_executable(mapweaver_runtime_tests unit/BudgetTests.cpp unit/RuntimeTests.cpp unit/NotificationTests.cpp unit/SceneTests.cpp support/FailingAllocation.cpp)
 target_compile_definitions(mapweaver_runtime_tests PRIVATE "MAPWEAVER_TEST_RESOURCES=\"${MAPWEAVER_DEPENDENCY_PREFIX}/share/mapweaver\"")

@@ -139,7 +139,7 @@ Context7采用维护者Everything curl索引交叉核对TLS后端/信任来源�
 | [GDAL构建](https://gdal.org/en/stable/development/building_from_source.html)、[Warp教程](https://gdal.org/en/stable/tutorials/warp_tut.html) | 内部需C++17，可关闭可选驱动并定向启用；warp工作内存限制不包含低层块缓存。不自动升核心标准、引入所有驱动或把一个选项当整个预算 |
 | [GDAL Warp选项](https://gdal.org/en/stable/api/gdalwarp_cpp.html) | 默认源窗口采样可能漏掉强非线性内部，提供内部采样/ALL等选项；average文档描述排除NODATA的贡献语义。与本项目目标像元面积、无效贡献/完整分母、线性预乘及无几何近似器契约须分别比较，不能直接宣布默认行为等价 |
 
-Context7采用OSGeo GDAL索引补充核对，master文档/源码与3.13.3标签分开。比较只支持候选路线与风险定位，不是C++14、颜色/几何精度、预算、线程或运行兼容证据；未复制参考代码。
+Context7采用OSGeo GDAL索引补充核对，master文档/源码与3.13.3标签分开。比较只支持候选路线与风险定位，不是C++14、颜色/几何精度、预算、线程或运行兼容证据；未复制参考代码。[gdalwarp重采样说明](https://gdal.org/en/stable/programs/gdalwarp.html)明确average对非NODATA贡献取加权平均，并说明默认可能选择已有overview；这不能直接证明目标像元完整面积分母或原样本精度满足本项目契约。[PROJ资源搜索说明](https://proj.org/en/stable/resource_files.html)列出环境、用户目录和自动联网来源，适配必须显式控制，而不是依赖宿主恰好找到资源。本地固定QGIS的[GDAL工具适配](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/qgsgdalutils.cpp)只作为warp选项、transformer和释放责任的静态对照；其调用方式不替代本项目的独立积分、预算和关闭证明。
 
 ### 3.5 QGIS参数树、数据项与实际加入链路
 
@@ -300,6 +300,10 @@ MSVC实测暴露原生分配块头破坏16字节jump-buffer对齐的问题：调
 [QMetaObject投递](https://doc.qt.io/qt-6/qmetaobject.html)、[QObject线程亲和与销毁](https://doc.qt.io/qt-6/qobject.html)、[QPointer](https://doc.qt.io/qt-6/qpointer.html)和[QCoreApplication退出语义](https://doc.qt.io/qt-6/qcoreapplication.html)用于落实显式QueuedConnection、专用dispatcher拥有期及非QObject上下文的清理；检查QPointer非空不提供跨线程寿命保证，disconnect也不撤回已经排队的描述。队列只持核心票据，进入GUI后才取弱接收状态；工作完成、GUI撤销呈现和资源静止分别判断。已经完成但尚未呈现的帧，取消后不能因终态查询仍成功就重新授予呈现资格。
 
 本部分保留十四份一手页面的原始字节/摘要、本地固定QGIS关键文件身份及Qt实际源文件核对回执；Context7滚动检索不代替锁定源码身份。实现中的自动化结果统一见[项目状态](STATUS.md)；[QtTest事件](https://doc.qt.io/qt-6/qtest.html)、分数DPR测试进程和可控时序不冒充原生鼠标/跨屏/字体/设备验收，没有运行QGIS、复制其GPL实现或新增公开地图服务探测。
+
+[Qt Windows部署说明](https://doc.qt.io/qt-6/windows-deployment.html)与[Qt配置选项](https://doc.qt.io/qt-6/configure-options.html)用于核对实际动态依赖、平台插件和显式构建配置。Core/Gui/Widgets文件齐全不代表其传递依赖已闭合；必须在不带开发前缀的独立环境检查加载并实际启动。固定源码中`winsdkicu`和外部`icu`是不同特性，前者使用平台SDK库；可选zstd会改变Qt内部资源压缩并引入外部链接。配置缓存、导入表和实际加载失败优先于宣称“只装三个Qt DLL”的清单，不能为通过验收临时补入未锁定开发库。
+
+[CMake 3.31可移位导出说明](https://cmake.org/cmake/help/v3.31/guide/importing-exporting/index.html#creating-relocatable-packages)用于核对安装包相对定位及具名依赖目标；仅复制到另一位置且保留旧前缀，不能排除意外回落。SDK与正式程序分别在实际移走原安装前缀后验证，运行库加载、生产控件、原生输入和设备验收分别记录。受控服务有独立寿命：遗留窗口在夹具到期后取图失败属于失去有效输入的验证，须保留回执并在新服务上重放，不用重试旧地址或修改产品错误处理伪造通过。
 
 ## 4. 研究专题与产物入口
 

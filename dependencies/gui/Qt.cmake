@@ -17,7 +17,7 @@ execute_process(COMMAND "${CMAKE_COMMAND}" -S "${sourceDirectory}" -B "${buildDi
     -DFEATURE_concurrent=OFF -DFEATURE_dbus=OFF -DFEATURE_network=OFF -DINPUT_opengl=no
     -DFEATURE_printsupport=OFF -DFEATURE_sql=OFF -DFEATURE_xml=OFF -DFEATURE_testlib=ON -DFEATURE_windeployqt=OFF
     -DFEATURE_gui=ON -DFEATURE_widgets=ON -DFEATURE_system_zlib=OFF -DFEATURE_system_pcre2=OFF
-    -DFEATURE_system_png=OFF -DFEATURE_system_jpeg=OFF -DFEATURE_system_harfbuzz=OFF
+    -DFEATURE_system_png=OFF -DFEATURE_system_jpeg=OFF -DFEATURE_system_harfbuzz=OFF -DFEATURE_zstd=OFF
     COMMAND_ERROR_IS_FATAL ANY)
 execute_process(COMMAND "${CMAKE_COMMAND}" --build "${buildDirectory}" --parallel 4 COMMAND_ERROR_IS_FATAL ANY)
 execute_process(COMMAND "${CMAKE_COMMAND}" --install "${buildDirectory}" COMMAND_ERROR_IS_FATAL ANY)

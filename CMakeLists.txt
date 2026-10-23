@@ -177,6 +177,9 @@ install(FILES "${resourceDirectory}/proj.db" "${resourceDirectory}/crs-resources
 install(FILES "${resourceDirectory}/ca.pem" "${resourceDirectory}/network-resources.txt" DESTINATION share/mapweaver COMPONENT CoreSdk)
 install(FILES LICENSE THIRD_PARTY_NOTICES.md DESTINATION share/licenses/MapWeaver COMPONENT CoreSdk)
 install(DIRECTORY dependencies/LICENSES/ DESTINATION share/licenses/MapWeaver/third-party COMPONENT CoreSdk FILES_MATCHING PATTERN "*.txt")
+install(FILES docs/BUILDING.md docs/SDK.md DESTINATION share/doc/MapWeaver COMPONENT CoreSdk)
+install(FILES examples/CMakeLists.txt DESTINATION share/doc/MapWeaver/examples COMPONENT CoreSdk)
+install(FILES examples/wms_view/main.cpp DESTINATION share/doc/MapWeaver/examples/wms_view COMPONENT CoreSdk)
 
 if(MAPWEAVER_BUILD_GUI)
     if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/apps/mapweaver/CMakeLists.txt")
