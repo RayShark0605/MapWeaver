@@ -30,7 +30,7 @@ typedef enum WarpSampling
 } WarpSampling;
 typedef enum WarpCheckpoint
 {
-    WarpTransformEntered = 1, WarpProgressEntered = 2, WarpCleanupEntered = 3
+    WarpTransformEntered = 1, WarpProgressEntered = 2, WarpCleanupEntered = 3, WarpKernelEntered = 4
 } WarpCheckpoint;
 
 /** @brief 回调只供确定性测试屏障；须不抛异常，禁止在回调中销毁operation。 */

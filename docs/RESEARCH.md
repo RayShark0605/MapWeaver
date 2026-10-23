@@ -164,6 +164,12 @@ Context7采用OSGeo GDAL索引定位，master摘要回到固定原文核验；�
 
 三个独立原生故障进程保留原始终态：该适配的注入点1与8完成且像素对照正确，点2出现访问违例，不能改写为可恢复ResourceExhausted。这里只确认注入条件下进程未安全返回，不凭退出码把根因确定归于上游或适配某一侧；进一步原生错误路径审计仍未完成。停止继续扩张本轮适配，保留No-Go/Unproven供完整B设计；不再修改第二套后端策略。
 
+停止验证沿原有逐点回调、同一固定版本pre-chunk及桥清理检查点建立事件屏障，不修改派生patch。首个基线实测还发现：后端可在变换已拒绝时跳过窗口并返回None，桥虽最终报Canceled，却曾先写调用者输出。现以真实RED→GREEN修正验证桥，候选像素与其租约保留到清理/终态决定；停止不写RGBA/覆盖，正常终态决定后才提交，不能将这个桥侧修正说成产品已支持B取消。
+
+transformer、分块采样前与清理三处屏障均观察到工作尚未返回/未静止；分别解锁后真实join。只对自己的验证进程使用[Windows线程ID快照](https://learn.microsoft.com/en-us/windows/win32/api/processsnapshot/ne-processsnapshot-pss_capture_flags)，具名观察基线4、屏障处5、join后4，回调均在同一worker；这只是这些时点的线程数，不证明所有指令区间均无内部线程。按[官方遍历规则](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/proc_snap/overview-of-process-snapshotting)只接受NO_MORE_ITEMS为完成，真实坏缓冲长度注入检出并修正了把部分遍历当完整计数的辅助程序错误。未获取地址空间/内存或其他进程数据。
+
+取消与DeadlineExceeded原因注入互换先后均保持第一个原因，未建立墙钟期限触发器或正式MapSession的B接线。两个独占数据集/上下文按相反创建顺序同跑，一个停止/销毁不使另一个成功结果失效；现有Core实际解析EPSG:32650、关闭/join及保留CRS在Warp前、屏障期间、销毁后均通过。每个变体四项生命周期用例另各重复五次，不增加独立测试数。不调用全局cleanup或强杀/detach线程。像素打包、单次PROJ调用、后端初始化/部分核内循环和清理内部仍无完整停止检查证明，完整停止严格门槛保持未证。
+
 本地固定QGIS的[GDAL工具适配](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/qgsgdalutils.cpp)、[栅格投影](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/raster/qgsrasterprojector.cpp)和[采样过滤](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/raster/qgsrasterresamplefilter.cpp)提供MEM步长、明确操作、清理、非线性漏检及halo的静态对照；不继承其QImage/编码色、默认采样、近似阈值、全局状态或fallback。没有运行/修改QGIS，没有复制其GPL实现。本项目后续适配必须保留既有HTTP/XML/PNG、严格操作资源、线性颜色、合成及P08生命周期/预算，不能以选用GDAL为由降低契约。
 
 ### 3.5 QGIS参数树、数据项与实际加入链路

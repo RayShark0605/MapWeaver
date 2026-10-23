@@ -41,6 +41,8 @@ struct WarpValidationOperation
     std::unique_ptr<PJ_CONTEXT, decltype(&proj_context_destroy)> context;
     std::atomic<int> stop{0};
     std::atomic<bool> running{false};
+    std::mutex terminalMutex;
+    bool terminalDecided = false;
     uint64_t numDenied = 0;
 };
 
@@ -200,8 +202,10 @@ int Progress(double, const char*, void* userData)
 }
 CPLErr BeforeChunk(void*, void* userData)
 {
-    static_cast<TransformState*>(userData)->observation.numKernelChunks++;
-    return CE_None;
+    auto& state = *static_cast<TransformState*>(userData);
+    state.observation.numKernelChunks++;
+    Checkpoint(state.operation, WarpKernelEntered);
+    return StopStatus(state.operation) == WarpOk ? CE_None : CE_Failure;
 }
 struct DatasetCloser
 {
@@ -212,8 +216,13 @@ struct DatasetCloser
 };
 using Dataset = std::unique_ptr<void, DatasetCloser>;
 using ProjObject = std::unique_ptr<PJ, decltype(&proj_destroy)>;
+struct PendingPixels
+{
+    AllocationLease lease;
+    std::vector<float> pixels;
+};
 
-WarpValidationStatus RunBackend(WarpValidationOperation& operation, const WarpCaseSpec& spec, const WarpImageView& source, WarpOutputView& output, WarpObservation& observation)
+WarpValidationStatus RunBackend(WarpValidationOperation& operation, const WarpCaseSpec& spec, const WarpImageView& source, WarpOutputView& output, WarpObservation& observation, PendingPixels& pending)
 {
     if (spec.probeMissingResource)
     {
@@ -221,12 +230,20 @@ WarpValidationStatus RunBackend(WarpValidationOperation& operation, const WarpCa
         return WarpBackendFailure;
     }
     // 这里只预留具名图像/工作副本；CPL、STL、PROJ及初始化覆盖在后续任务单列，不能声称全量封顶。
-    const uint64_t numImageBytes = (static_cast<uint64_t>(source.width) * source.height + static_cast<uint64_t>(output.width) * output.height) * 5 * sizeof(float) * (MAPWEAVER_WARP_ADAPTED ? 1 : 2);
+    const uint64_t numSourceBytes = static_cast<uint64_t>(source.width) * source.height * 5 * sizeof(float);
+    const uint64_t numTargetBytes = static_cast<uint64_t>(output.width) * output.height * 5 * sizeof(float);
+    const uint64_t numImageBytes = numSourceBytes + (MAPWEAVER_WARP_ADAPTED ? 0 : numSourceBytes + numTargetBytes);
     const auto reserved = operation.ledger.TryReserve(numImageBytes);
     if (!reserved.IsSuccess())
     {
         return WarpResourceExhausted;
     }
+    const auto outputReservation = operation.ledger.TryReserve(numTargetBytes);
+    if (!outputReservation.IsSuccess())
+    {
+        return WarpResourceExhausted;
+    }
+    pending.lease = *outputReservation.GetValue();
     observation.peakBytes = operation.ledger.GetUsedBytes();
     static std::once_flag memRegistration;
     std::call_once(memRegistration, []
@@ -328,14 +345,18 @@ WarpValidationStatus RunBackend(WarpValidationOperation& operation, const WarpCa
             return StopStatus(operation) != WarpOk ? StopStatus(operation) : WarpBackendFailure;
         }
     }
-    std::vector<float> result(static_cast<size_t>(output.width) * output.height * 5);
+    pending.pixels.resize(static_cast<size_t>(output.width) * output.height * 5);
     for (int channel = 0; channel < 5; channel++)
     {
-        if (GDALRasterIO(GDALGetRasterBand(targetDataset.get(), channel + 1), GF_Read, 0, 0, static_cast<int>(output.width), static_cast<int>(output.height), result.data() + channel, static_cast<int>(output.width), static_cast<int>(output.height), GDT_Float32, 5 * sizeof(float), static_cast<int>(output.width * 5 * sizeof(float))) != CE_None)
+        if (GDALRasterIO(GDALGetRasterBand(targetDataset.get(), channel + 1), GF_Read, 0, 0, static_cast<int>(output.width), static_cast<int>(output.height), pending.pixels.data() + channel, static_cast<int>(output.width), static_cast<int>(output.height), GDT_Float32, 5 * sizeof(float), static_cast<int>(output.width * 5 * sizeof(float))) != CE_None)
         {
             return WarpBackendFailure;
         }
     }
+    return WarpOk;
+}
+void CommitPixels(const PendingPixels& pending, WarpOutputView& output)
+{
     std::memset(output.rgba, 0, output.strideBytes * output.height);
     for (uint32_t row = 0; row < output.height; row++)
     {
@@ -343,11 +364,10 @@ WarpValidationStatus RunBackend(WarpValidationOperation& operation, const WarpCa
         for (uint32_t column = 0; column < output.width; column++)
         {
             const size_t index = static_cast<size_t>(row) * output.width + column;
-            std::copy_n(result.data() + index * 5, 4, pixels + column * 4);
-            output.coverage[index] = result[index * 5 + 4];
+            std::copy_n(pending.pixels.data() + index * 5, 4, pixels + column * 4);
+            output.coverage[index] = pending.pixels[index * 5 + 4];
         }
     }
-    return WarpOk;
 }
 } // namespace
 
@@ -410,47 +430,79 @@ extern "C" WarpValidationStatus WarpValidationRun(WarpValidationOperation* opera
     {
         return WarpInvalidInput;
     }
-    bool expected = false;
-    if (!operation->running.compare_exchange_strong(expected, true))
-    {
-        return WarpInvalidInput;
-    }
-    *observation = {};
-    WarpValidationStatus result = StopStatus(*operation);
-    const warp_validation::AllocationScope allocationScope(operation->probe);
     try
     {
-        if (result == WarpOk)
+        std::unique_lock<std::mutex> terminalLock(operation->terminalMutex);
+        if (operation->running.exchange(true))
         {
-            result = RunBackend(*operation, *spec, *source, *output, *observation);
+            return WarpInvalidInput;
         }
-        Checkpoint(*operation, WarpCleanupEntered);
+        operation->terminalDecided = false;
+        *observation = {};
+        struct ExecutionScope
+        {
+            WarpValidationOperation& operation;
+            WarpObservation& observation;
+            ~ExecutionScope()
+            {
+                observation.isQuiescent = 1;
+                operation.running.store(false);
+            }
+        } executionScope{*operation, *observation};
+        terminalLock.unlock();
+        const warp_validation::AllocationScope allocationScope(operation->probe);
+        WarpValidationStatus result = StopStatus(*operation);
+        {
+            PendingPixels pending;
+            if (result == WarpOk)
+            {
+                result = RunBackend(*operation, *spec, *source, *output, *observation, pending);
+            }
+            Checkpoint(*operation, WarpCleanupEntered);
+            const std::lock_guard<std::mutex> commitLock(operation->terminalMutex);
+            const auto stopped = StopStatus(*operation);
+            result = stopped == WarpOk ? (operation->probe.WasDenied() && result != WarpOk ? WarpResourceExhausted : result) : stopped;
+            operation->terminalDecided = true;
+            if (result == WarpOk)
+            {
+                CommitPixels(pending, *output);
+            }
+        } // 待发像素先真实释放，再退它的独立租约；停止结果从未写入调用者输出。
+        observation->numDeniedExternalAccesses = operation->numDenied;
+        observation->numNativeAllocations = operation->probe.GetNumAllocations();
+        observation->numNativeFrees = operation->probe.GetNumFrees();
+        observation->peakBytes = std::max(observation->peakBytes, operation->probe.GetPeakBytes());
+        observation->afterCleanupBytes = operation->ledger.GetUsedBytes();
+        observation->retainedBytes = operation->ledger.GetUsedBytes();
+        return result;
     }
     catch (const std::bad_alloc&)
     {
-        result = WarpResourceExhausted;
+        return WarpResourceExhausted;
     }
     catch (...)
     {
-        result = WarpBackendFailure;
+        return WarpBackendFailure;
     }
-    observation->numDeniedExternalAccesses = operation->numDenied;
-    observation->numNativeAllocations = operation->probe.GetNumAllocations();
-    observation->numNativeFrees = operation->probe.GetNumFrees();
-    observation->peakBytes = std::max(observation->peakBytes, operation->probe.GetPeakBytes());
-    observation->afterCleanupBytes = operation->ledger.GetUsedBytes();
-    observation->retainedBytes = operation->ledger.GetUsedBytes();
-    observation->isQuiescent = 1;
-    operation->running.store(false);
-    const auto stopped = StopStatus(*operation);
-    return stopped == WarpOk ? (operation->probe.WasDenied() && result != WarpOk ? WarpResourceExhausted : result) : stopped;
 }
 extern "C" void WarpValidationRequestStop(WarpValidationOperation* operation, const WarpStopReason reason)
 {
     if (operation != nullptr && (reason == WarpStopCanceled || reason == WarpStopDeadline))
     {
-        int expected = 0;
-        operation->stop.compare_exchange_strong(expected, reason);
+        try
+        {
+            const std::lock_guard<std::mutex> lock(operation->terminalMutex);
+            if (!operation->running.load() || !operation->terminalDecided)
+            {
+                int expected = 0;
+                operation->stop.compare_exchange_strong(expected, reason);
+            }
+        }
+        catch (...)
+        {
+            int expected = 0;
+            operation->stop.compare_exchange_strong(expected, reason);
+        }
     }
 }
 extern "C" void WarpValidationDestroy(WarpValidationOperation* operation)
