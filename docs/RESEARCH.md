@@ -130,16 +130,22 @@ Context7采用维护者Everything curl索引交叉核对TLS后端/信任来源�
 
 ### 3.4 通用二维warp路线的定向比较
 
-所有者已进一步选择M01通用二维CRS，并在比较后明确选择内部裁剪GDAL 3.13.3 Warp底座，未下载或编译。以下事实用于形成适配与验证门槛，不把选择库名等同于满足P06第9.3—9.5节或证明产品支持。
+所有者已选择M01通用二维CRS及内部裁剪GDAL 3.13.3 Warp底座，不再重选GDAL或全自研。产品源包/依赖尚未准备或编译；具名研究原文与产品依赖准备分开。下列适配证据固定到发布标签解引用提交`c8b4c45fca87d3e6fbf80e7a7898b8a661ad0edc`，由发布页与只读远端标签引用交叉核对；此前开发树`ddb8d0f7`不冒充该发布版本。访问日2026-10-23，原文、长度、观察摘要及失败记录留忽略目录，观察摘要不替代依赖锁的可信期望值。
 
 | 一手资料 | 已核对内容与保留边界 |
 | --- | --- |
-| [PROJ9.9函数参考](https://proj.org/en/stable/development/reference/functions.html) | C接口支持CRS定义和坐标操作，原轴/单位、上下文与资源仍须控制；点坐标变换不等于影像请求窗口、重采样或完整显示已经实现 |
-| [GDAL3.13.3发布](https://github.com/OSGeo/gdal/releases/tag/v3.13.3)、[该标签warper头文件](https://github.com/OSGeo/gdal/blob/v3.13.3/alg/gdalwarper.h) | 存在C形式的WarpOperation句柄及创建/分块调用；同时有只属C++的声明和标为unused的字段。不能凭C函数存在证明实际C++14头文件、链接及回调适配通过，不能把unused钩子当可用功能 |
-| [GDAL构建](https://gdal.org/en/stable/development/building_from_source.html)、[Warp教程](https://gdal.org/en/stable/tutorials/warp_tut.html) | 内部需C++17，可关闭可选驱动并定向启用；warp工作内存限制不包含低层块缓存。不自动升核心标准、引入所有驱动或把一个选项当整个预算 |
-| [GDAL Warp选项](https://gdal.org/en/stable/api/gdalwarp_cpp.html) | 默认源窗口采样可能漏掉强非线性内部，提供内部采样/ALL等选项；average文档描述排除NODATA的贡献语义。与本项目目标像元面积、无效贡献/完整分母、线性预乘及无几何近似器契约须分别比较，不能直接宣布默认行为等价 |
+| [PROJ9.9函数参考](https://proj.org/en/stable/development/reference/functions.html) | C接口支持定义和操作；`ALLOW_BALLPARK=NO`与`ONLY_BEST=YES`是不同控制，仍须固定区域、实际操作/资源及原轴/单位。已有受控数据库/文件接口不能被GDAL另建默认变换器绕过；点坐标可算不证明源窗口或影像正确，滚动页面新增条目不归给9.9.0 |
+| [GDAL3.13.3发布](https://github.com/OSGeo/gdal/releases/tag/v3.13.3)、[固定warper头文件](https://github.com/OSGeo/gdal/blob/c8b4c45fca87d3e6fbf80e7a7898b8a661ad0edc/alg/gdalwarper.h) | 有C形式的WarpOperation句柄/分块调用，但也含C++声明；C++14公开边界、链接及异常封闭须实测。mask/pre/post字段注明Unused/Must be NULL；[执行源码](https://github.com/OSGeo/gdal/blob/c8b4c45fca87d3e6fbf80e7a7898b8a661ad0edc/alg/gdalwarpoperation.cpp)实际上调用pre/post并传内部kernel对象，故不能说路径完全不存在，也不能当稳定、受支持的C扩展点 |
+| [GDAL构建](https://gdal.org/en/stable/development/building_from_source.html)、[固定Warp教程](https://github.com/OSGeo/gdal/blob/c8b4c45fca87d3e6fbf80e7a7898b8a661ad0edc/doc/source/tutorials/warp_tut.rst) | 内部C++17和可选驱动裁剪不提升核心调用者标准；工作内存参数不含块缓存，也不是每Runtime全部分配。MEM输入/输出、坐标数组、计划、第三方隐藏分配及清理须分别核实，不以压小该参数代替真实预算 |
+| [固定GDALReprojectImage实现](https://github.com/OSGeo/gdal/blob/c8b4c45fca87d3e6fbf80e7a7898b8a661ad0edc/alg/gdalwarper.cpp)、[WarpOperation实现](https://github.com/OSGeo/gdal/blob/c8b4c45fca87d3e6fbf80e7a7898b8a661ad0edc/alg/gdalwarpoperation.cpp) | 前者独立的`dfWarpMemoryLimit`形参未写入执行选项，且自行创建/覆盖transformer；传入options结构的同名字段仍会被克隆。后者字段为0时设64MiB，拒绝小于100000字节的值。结论是不能把便捷函数形参当预算证明，不是“GDAL全部内存限制无效”；后续应查证低级选项/受控transformer路径 |
+| [固定average坐标/权重和核函数](https://github.com/OSGeo/gdal/blob/c8b4c45fca87d3e6fbf80e7a7898b8a661ad0edc/alg/gdalwarpkernel.cpp)、[Warp选项](https://gdal.org/en/stable/api/gdalwarp_cpp.html) | 普通average路径由两个对角位置形成源轴对齐矩形，按源矩形比例加权；无效样本跳过，均值分母仅累加接纳样本。旋转足迹、非线性目标面积度量及无效区域保留零贡献/完整目标分母均不能直接由默认average满足；额外源窗口采样不改变这个核函数语义。该结论限于所读average分支，不泛称库内所有算法相同 |
+| [固定RFC101](https://github.com/OSGeo/gdal/blob/c8b4c45fca87d3e6fbf80e7a7898b8a661ad0edc/doc/source/development/rfc/rfc101_raster_dataset_threadsafety.rst) | 可重入不等于同一dataset可任意并发；只读线程安全包装有每线程dataset/重开及额外资源边界，不赋予目标写入线程安全。不能据此绕开既有CPU槽、共享状态归属、关闭和宿主共存验证 |
 
-Context7采用OSGeo GDAL索引补充核对，master文档/源码与3.13.3标签分开。比较只支持候选路线与风险定位，不是C++14、颜色/几何精度、预算、线程或运行兼容证据；未复制参考代码。[gdalwarp重采样说明](https://gdal.org/en/stable/programs/gdalwarp.html)明确average对非NODATA贡献取加权平均，并说明默认可能选择已有overview；这不能直接证明目标像元完整面积分母或原样本精度满足本项目契约。[PROJ资源搜索说明](https://proj.org/en/stable/resource_files.html)列出环境、用户目录和自动联网来源，适配必须显式控制，而不是依赖宿主恰好找到资源。本地固定QGIS的[GDAL工具适配](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/qgsgdalutils.cpp)只作为warp选项、transformer和释放责任的静态对照；其调用方式不替代本项目的独立积分、预算和关闭证明。
+独立合成反例用于把语义差异变成可验证输入，而不是泛称“复杂情况待查”：目标像元为`[0,1]²`，逆仿射为`S(u,v)=(u+v+1,-u+v+2)`，源网格足够大且全部有效不透明，源行区间`[1,2)`取0、`[2,3)`取1。目标中`v>=u`恰占一半，目标面积均值为0.5；两个对角位置却同落源行坐标2，按所读默认average矩形路径静态推导为1。另一个非线性例`S(u,v)=(2u²,v)`、源列`[0,1)`为0/`[1,2)`为1，目标面积均值为`1-1/sqrt(2)`，不等于源矩形均值0.5。这里只有独立算术及源码预测，没有运行GDAL取得输出；不能把预测登记成产品RED或运行缺陷复现。
+
+Context7采用OSGeo GDAL索引定位，master摘要回到固定原文核验；网页提取行号不等于源码行号，源码定位以归档原字节为准。六份具名原文已归档，不等于源包准备、构建、C++14接入、计量或运行兼容通过。不能用端点/中点、有限密化或`SAMPLE_STEPS=ALL`为任意非线性包络/曲边积分签发保守性证明；源窗口、局部缩小判定与完整目标面积积分仍须适用算法和独立真值。[gdalwarp说明](https://gdal.org/en/stable/programs/gdalwarp.html)的overview/默认采样也不代替原样本契约。[PROJ资源搜索说明](https://proj.org/en/stable/resource_files.html)中的环境/用户目录/联网来源不得自动继承。
+
+本地固定QGIS的[GDAL工具适配](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/qgsgdalutils.cpp)、[栅格投影](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/raster/qgsrasterprojector.cpp)和[采样过滤](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/raster/qgsrasterresamplefilter.cpp)提供MEM步长、明确操作、清理、非线性漏检及halo的静态对照；不继承其QImage/编码色、默认采样、近似阈值、全局状态或fallback。没有运行/修改QGIS，没有复制其GPL实现。本项目后续适配必须保留既有HTTP/XML/PNG、严格操作资源、线性颜色、合成及P08生命周期/预算，不能以选用GDAL为由降低契约。
 
 ### 3.5 QGIS参数树、数据项与实际加入链路
 
