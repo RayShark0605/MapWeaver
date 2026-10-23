@@ -289,6 +289,18 @@ MSVC实测暴露原生分配块头破坏16字节jump-buffer对齐的问题：调
 
 [Qt许可说明](https://doc.qt.io/qt-6/licensing.html)及[LGPL义务](https://www.qt.io/development/open-source-lgpl-obligations)用于核对所选模块与动态替换/对应源码边界，不据“动态链接”四字宣称全部发布义务自动满足。QtTest可由同源共同暂存构建，但真实头/库/导出及专用描述另进测试前缀，实际Core身份先核对；包含Test的上游整体SBOM不当作窄产品SBOM。固定对应源包、原始许可/归属和通用重建说明具名随应用许可材料保存，CoreSdk保持无Qt。
 
+### 3.14 正式参数树、导航呈现与Qt关闭适配
+
+参数树继续以真实WMS能力为准。[Qt模型/视图说明](https://doc.qt.io/qt-6/model-view-programming.html)及[QTreeView](https://doc.qt.io/qt-6.12/qtreeview.html)用于核对按需生成行、模型重置/插入通知、双击与拖放职责；不预先物化Style、Format、CRS的组合积，不将未支持候选筛掉后伪装单值。模型重置先发出旧索引仍可观察的通知，再替换拥有状态；拖放只承载当前模型仍持有的完整项身份，不反序列化外部URL来拼接来源。核心能力处理记录在服务下汇总，局部不可用原因仍可查看；不把元数据标签当作HTML执行。
+
+固定QGIS源码的[WMS/WMTS数据项](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/providers/wms/qgswmsdataitems.cpp)和[独立来源选择](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/providers/wms/qgswmssourceselect.cpp)分别用于对照唯一层级压缩、命名父层及加入动作；其普通WMS Browser的首样式/优先项目CRS/首CRS策略不是本项目已批准的完整显式参数树。[QGIS 3.44手册](https://docs.qgis.org/3.44/en/docs/user_manual/working_with_ogc/ogc_client_support.html)和[OpenLayers ImageWMS](https://openlayers.org/en/latest/apidoc/module-ol_source_ImageWMS-ImageWMS.html)只提供相应版本的行为比较，不引入自动替换源CRS、默认插值或业务缓存。地图全图范围按所有者确认包含全部已加入图层，隐藏项仍不发图像请求。
+
+[QGIS画布](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/gui/qgsmapcanvas.cpp)及[平移工具](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/gui/maptools/qgsmaptoolpan.cpp)用于静态核对拖动预览、释放提交及指针锚点公式；其周围八视口的preview jobs属于额外后台渲染，不能混同本项目唯一完整旧帧的临时变换。Qt的[High DPI](https://doc.qt.io/qt-6/highdpi.html)、[QImage](https://doc.qt.io/qt-6/qimage.html)与[QColorSpace](https://doc.qt.io/qt-6/qcolorspace.html)用于区分逻辑输入、物理网格、字节RGBA/真实步长、浅复制寿命和颜色标签。固定Qt源码另核外部只读缓冲构造及最后副本cleanup；单独设置色彩空间不等于转换，更不等于已验证系统ICC或显示器色准。
+
+[QMetaObject投递](https://doc.qt.io/qt-6/qmetaobject.html)、[QObject线程亲和与销毁](https://doc.qt.io/qt-6/qobject.html)、[QPointer](https://doc.qt.io/qt-6/qpointer.html)和[QCoreApplication退出语义](https://doc.qt.io/qt-6/qcoreapplication.html)用于落实显式QueuedConnection、专用dispatcher拥有期及非QObject上下文的清理；检查QPointer非空不提供跨线程寿命保证，disconnect也不撤回已经排队的描述。队列只持核心票据，进入GUI后才取弱接收状态；工作完成、GUI撤销呈现和资源静止分别判断。已经完成但尚未呈现的帧，取消后不能因终态查询仍成功就重新授予呈现资格。
+
+本部分保留十四份一手页面的原始字节/摘要、本地固定QGIS关键文件身份及Qt实际源文件核对回执；Context7滚动检索不代替锁定源码身份。实现中的自动化结果统一见[项目状态](STATUS.md)；[QtTest事件](https://doc.qt.io/qt-6/qtest.html)、分数DPR测试进程和可控时序不冒充原生鼠标/跨屏/字体/设备验收，没有运行QGIS、复制其GPL实现或新增公开地图服务探测。
+
 ## 4. 研究专题与产物入口
 
 | 专题 | 要回答的问题 | 预期产物 |

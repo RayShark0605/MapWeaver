@@ -21,6 +21,7 @@ def main():
     parser.add_argument("--crs-resources", type=Path)
     parser.add_argument("--sdk-consumer", action="store_true")
     parser.add_argument("--sdk-scene", action="store_true")
+    parser.add_argument("--qt-test", action="store_true")
     arguments = parser.parse_args()
     fixture_source = Path(__file__).resolve().parent.parent / "fixtures"
     sys.path.insert(0, str(fixture_source))
@@ -54,7 +55,14 @@ def main():
         environment["SSL_CERT_FILE"] = str(tls_directory / "trusted/ca.pem")
         environment["SSL_CERT_DIR"] = str(directory / "forbidden-ca-search")
         program_arguments = [resources["trusted"], servers.urls["valid"] + "/wms/warnings-http"] if arguments.sdk_consumer else [resources["trusted"], servers.urls["valid"] + "/scene/red/capabilities", "scene"] if arguments.sdk_scene else [arguments.case]
+        if arguments.qt_test:
+            qt_log = directory / "qt-test.txt"
+            program_arguments += ["-o", str(qt_log) + ",txt"]
         result = subprocess.run([str(arguments.program.resolve()), *program_arguments], env=environment, timeout=35)
+        if arguments.qt_test:
+            if not qt_log.is_file():
+                raise RuntimeError("QtTest did not produce its required result log")
+            print(qt_log.read_text(encoding="utf-8", errors="replace"), flush=True)
         (directory / "program-result.json").write_text(json.dumps({"exitCode": result.returncode, "case": arguments.case}), encoding="utf-8")
         if result.returncode:
             print(f"Native fixture program exit: {result.returncode}", flush=True)

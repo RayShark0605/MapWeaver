@@ -3,6 +3,7 @@
 import gzip
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import re
 from pathlib import Path
 import ssl
 from socketserver import BaseRequestHandler, ThreadingTCPServer
@@ -55,11 +56,29 @@ class FixtureServers:
                 self.close_connection = True
 
             def handle_route(self, route, count):
-                if route.startswith("/scene/") and route.endswith("/capabilities"):
+                if route.startswith("/gui/") and route.endswith("/capabilities"):
                     content = (Path(__file__).parent / "wms/capabilities-130.xml").read_bytes()
+                    content = content.replace(b"<CRS>EPSG:4326</CRS>", b"").replace(b"<CRS>EPSG:32650</CRS>", b"").replace(b"<CRS>LOCAL:fixture</CRS>", b"")
+                    content = content.replace(b"<Style><Name>paint &amp; blue+green</Name><Title>Not a request name</Title></Style>", b"")
+                    if "/two-formats/" not in route:
+                        content = content.replace(b"<Format>image/jpeg</Format>", b"")
+                    if "/markup/" in route:
+                        content = content.replace(b"<Title>Named parent</Title>", b'<Title>&lt;img src="https://maps.example.invalid/label.png"&gt;</Title>')
+                    if "/engineering/" in route:
+                        content = content.replace(b"CRS:84", b"LOCAL:fixture")
+                    if "/noextent/" in route:
+                        content = re.sub(rb"<BoundingBox\b[^>]*/>", b"", content)
+                        content = re.sub(rb"<EX_GeographicBoundingBox>.*?</EX_GeographicBoundingBox>", b"", content, flags=re.S)
                     self.respond(200, content, {"Content-Type": "application/xml"})
                     return
-                if route.startswith("/scene/") and route.endswith("/map"):
+                if route.startswith("/scene/") and route.endswith("/capabilities"):
+                    content = (Path(__file__).parent / "wms/capabilities-130.xml").read_bytes()
+                    if "/noextent/" in route:
+                        content = re.sub(rb"<BoundingBox\b[^>]*/>", b"", content)
+                        content = re.sub(rb"<EX_GeographicBoundingBox>.*?</EX_GeographicBoundingBox>", b"", content, flags=re.S)
+                    self.respond(200, content, {"Content-Type": "application/xml"})
+                    return
+                if route.startswith(("/scene/", "/gui/")) and route.endswith("/map"):
                     from generate_png import png
                     parameters = dict(parse_qsl(urlsplit(self.path).query, keep_blank_values=True))
                     width, height = int(parameters["WIDTH"]), int(parameters["HEIGHT"])
@@ -85,6 +104,8 @@ class FixtureServers:
                     pixels = bytes(sample) * (width * height)
                     if kind == "pattern":
                         pixels = bytes([10, 0, 0, 255, 20, 0, 0, 255, 30, 0, 0, 255, 40, 0, 0, 255, 50, 0, 0, 255, 60, 0, 0, 255])
+                    if kind == "display-pattern":
+                        pixels = bytes(value for row in range(height) for column in range(width) for value in ((column + 1) * 17 % 256, (row + 1) * 29 % 256, (column + row) * 7 % 256, 255))
                     content_type = "IMAGE/PNG ; profile=fixture" if kind == "mime" else "text/html" if kind == "wrong-mime" else "image/png"
                     extra = [(b"vpAg", bytes(2048))] if kind == "large" else []
                     self.respond(200, png(width, height, pixels, before=extra), {"Content-Type": content_type})

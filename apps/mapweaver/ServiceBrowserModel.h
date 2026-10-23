@@ -1,0 +1,64 @@
+#pragma once
+
+#include "ConnectionStore.h"
+#include <mapweaver/WmsLayerSelection.h>
+#include <QAbstractItemModel>
+
+class QMimeData;
+
+namespace mapweaver
+{
+namespace app
+{
+/**
+ * @brief 正式服务浏览树；只消费核心能力，不联网、不创建地图实例、不复制参数组合积。
+ * @details 所有操作在所属GUI线程调用。每连接发现修订独立；重新发现只撤去该连接的旧选择/
+ * 拖放，不使其他连接的完整选择失效，也不修改其他拥有者持有的核心来源。目录更新仍重置
+ * 全部模型索引。只在展开时生成当前一层参数候选，
+ * 不支持候选保留可见，唯一值压缩后仍保留完整摘要。返回索引/借用记录依附当前模型版本。
+ */
+class ServiceBrowserModel final : public QAbstractItemModel
+{
+    Q_OBJECT
+public:
+    explicit ServiceBrowserModel(QObject* parent = nullptr);
+    ~ServiceBrowserModel() override;
+    QModelIndex index(int row, int column, const QModelIndex& parent = QModelIndex()) const override;
+    QModelIndex parent(const QModelIndex& index) const override;
+    int rowCount(const QModelIndex& parent = QModelIndex()) const override;
+    int columnCount(const QModelIndex& parent = QModelIndex()) const override;
+    QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
+    QVariant headerData(int section, Qt::Orientation orientation, int role) const override;
+    Qt::ItemFlags flags(const QModelIndex& index) const override;
+    bool hasChildren(const QModelIndex& parent = QModelIndex()) const override;
+    bool canFetchMore(const QModelIndex& parent) const override;
+    void fetchMore(const QModelIndex& parent) override;
+    QStringList mimeTypes() const override;
+    QMimeData* mimeData(const QModelIndexList& indexes) const override;
+    Qt::DropActions supportedDragActions() const override;
+
+    /** @brief 同步目录值；请求配置未变的能力保留，所有旧模型索引和拖放身份失效。 */
+    void SetConnections(const QVector<ConnectionRecord>& connections);
+    /** @return 新的连接发现修订；未支持协议/未知连接明确拒绝，不进行任何网络请求。 */
+    Result<std::uint64_t> BeginDiscovery(const QUuid& connectionId);
+    /** @return 仅当前连接修订接收结果；迟到/已删除/已编辑连接的结果返回false。 */
+    bool SetSource(const QUuid& connectionId, std::uint64_t revision, std::shared_ptr<const WmsSourceSnapshot> source);
+    bool SetFailure(const QUuid& connectionId, std::uint64_t revision, const Status& status);
+    const ConnectionRecord* GetConnection(const QModelIndex& index) const; ///< 借用到下一次目录修改。
+    const ConnectionRecord* FindConnection(const QUuid& connectionId) const;
+    std::shared_ptr<const WmsSourceSnapshot> GetSource(const QUuid& connectionId) const;
+    /** @return 仅完整且当前可用的结构化选择；最终来源/场景准入仍由核心验证。 */
+    Result<WmsLayerSelection> GetSelection(const QModelIndex& index) const;
+    QString GetSummary(const QModelIndex& index) const; ///< 普通文本，不作为HTML执行。
+    /** @return 只解析本模型仍持有的完整项身份，不信任外部序列化URL或任意参数。 */
+    Result<WmsLayerSelection> DecodeMimeData(const QMimeData* mime) const;
+
+private:
+    struct Private;
+    std::unique_ptr<Private> state;
+    void Rebuild();
+    QModelIndex ConnectionIndex(const QUuid& connectionId) const;
+    void ClearBranch(const QModelIndex& index);
+};
+} // namespace app
+} // namespace mapweaver
