@@ -19,10 +19,12 @@
 ```powershell
 $validationRoot = Join-Path $PWD '.local/warp-validation'
 $coreDependencyPrefix = Join-Path $PWD '.local/deps/product/Release'
+$coreSdkPrefix = Join-Path $validationRoot 'core-sdk'
 & $pythonExecutable -B tests/warp_validation/scripts/check_lock.py --self-test
 & $pythonExecutable -B tests/warp_validation/scripts/check_isolation.py --capture "$validationRoot/evidence/initial-inputs.json" --prefix $coreDependencyPrefix --prefix (Join-Path $PWD '.local/deps/tests/Release')
 cmake "-DMAPWEAVER_VALIDATION_ROOT=$validationRoot" "-DMAPWEAVER_CORE_DEPENDENCY_PREFIX=$coreDependencyPrefix" '-DMAPWEAVER_VALIDATION_VARIANT=Baseline' -P tests/warp_validation/dependencies/Prepare.cmake
-cmake -S tests/warp_validation -B "$validationRoot/build/baseline" -G Ninja '-DCMAKE_BUILD_TYPE=Release' "-DPython3_EXECUTABLE=$pythonExecutable" "-DMAPWEAVER_VALIDATION_ROOT=$validationRoot" "-DMAPWEAVER_CORE_DEPENDENCY_PREFIX=$coreDependencyPrefix" '-DMAPWEAVER_VALIDATION_VARIANT=Baseline'
+cmake --install .local/build/win-core --prefix $coreSdkPrefix --component CoreSdk
+cmake -S tests/warp_validation -B "$validationRoot/build/baseline" -G Ninja '-DCMAKE_BUILD_TYPE=Release' "-DPython3_EXECUTABLE=$pythonExecutable" "-DMAPWEAVER_VALIDATION_ROOT=$validationRoot" "-DMAPWEAVER_CORE_DEPENDENCY_PREFIX=$coreDependencyPrefix" "-DMAPWEAVER_CORE_SDK_PREFIX=$coreSdkPrefix" "-DMAPWEAVER_CORE_SOURCE_DIRECTORY=$PWD" "-DMAPWEAVER_TEST_DEPENDENCY_PREFIX=$PWD/.local/deps/tests/Release" '-DMAPWEAVER_VALIDATION_VARIANT=Baseline'
 cmake --build "$validationRoot/build/baseline"
 ctest --test-dir "$validationRoot/build/baseline" -L characterization --output-on-failure --no-tests=error
 & $pythonExecutable -B tests/warp_validation/scripts/check_isolation.py --compare "$validationRoot/evidence/initial-inputs.json"
