@@ -6,7 +6,7 @@ MapWeaver 是一个面向 GIS 地图服务接入、加载、刷新与显示的�
 
 ## 成熟度与能力边界
 
-本仓库已开始首个产品批次，当前核心提供基础结果/运行时/通知/关闭、受控二维CRS解释/直通网格判断、匿名WMS能力发现与不可变来源，以及场景驱动GetMap、静态PNG线性合成、只读双输出帧与刷新，并有安装后C++14接入验证，**尚未提供正式GUI、可运行地图程序或完整首版地图业务SDK**。下列内容是已确认目标，不是全范围已有功能：
+本仓库已开始首个产品批次，当前核心提供基础结果/运行时/通知/关闭、受控二维CRS解释/直通网格判断、匿名WMS能力发现与不可变来源，以及场景驱动GetMap、静态PNG线性合成、只读双输出帧与刷新，并有安装后C++14接入验证。正式Qt Widgets窗口外壳和应用层JSON连接目录已有实现，**地图树、地图呈现与导航尚未接线，不是完整首版地图程序或地图业务SDK**。下列内容是已确认目标，不是全范围已有功能：
 
 - 首版在线地图浏览，覆盖服务接入、地图加载与显示、平移缩放、图层管理和刷新。
 - WMS、WMTS、XYZ、ArcGIS REST 四类服务均达到约定范围。
@@ -72,6 +72,23 @@ ctest --preset win-core
 测试临时生成独立信任根/密钥和动态本地端口，经同一正式资源接口验证，不安装系统CA。固定便携工具的实际来源及校验方式见[参考研究](docs/RESEARCH.md)，不要求把某个本机安装位置写入预设。本文`$PWD`/`$bootstrap`由当前shell展开，不是提交的本机路径。
 
 实际接入证据仅覆盖当前固定依赖/工具链/配置组合，不代表可以与宿主任意其他版本依赖混用或已经具备稳定ABI。
+
+## 正式应用构建入口
+
+GUI单独采用C++17和动态Qt6.12.0 Core/Gui/Widgets；不向CoreSdk传播Qt或更高语言要求。显式准备保留固定源包与独立暂存，QtTest从同一次构建、同一Core库身份发布到测试前缀，不进入应用运行时；普通应用配置/构建在关闭测试后不查找QtTest/Catch2/Python。显式Qt源码准备仍需上游构建工具，包括Python3。以下在已加载约定开发环境且已完成前述核心依赖准备的终端运行：
+
+```powershell
+cmake -DMAPWEAVER_DEPENDENCY_GROUP=gui -DMAPWEAVER_CONFIGURATION=Release -P dependencies/Prepare.cmake
+cmake -DMAPWEAVER_TEST_DEPENDENCY_GROUP=gui -DMAPWEAVER_CONFIGURATION=Release -P tests/dependencies/Prepare.cmake
+cmake --preset win-gui
+cmake --build --preset win-gui
+ctest --preset win-gui --output-on-failure --no-tests=error
+cmake --install .local/build/win-gui --prefix out/application --component Application
+```
+
+安装目标为`bin/MapWeaver`（Windows带`.exe`），正常参数`--config <file>`指定连接目录文件，`--resources <directory>`覆盖安装布局中的固定资源位置。缺配置不自动创建，只有明确保存才写盘；损坏/未知结构、写锁冲突和外部变更不能自动覆盖，未保存编辑保留“仅当前会话”状态。目录只保存连接值，不改已创建的核心来源，也不保存图像或能力缓存。
+
+当前窗口可编辑/保存连接并等待核心异步关闭；服务发现、完整参数树和地图导航尚未接通。离屏Qt事件测试与真实原生输入/字体/DPI验收分开，不能用前者替代后者。Application具名安装Qt动态库/原生平台插件、核心资源及许可材料；Qt完整对应源码归许可材料，和可执行测试依赖分别统计，不安装本项目测试、QtTest运行库或准备工具。Linux入口保留但未实测。
 
 ## 参考资料、许可与 Git
 

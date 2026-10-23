@@ -279,6 +279,16 @@ Context7采用OSGeo GDAL索引补充核对，master文档/源码与3.13.3标签�
 
 MSVC实测暴露原生分配块头破坏16字节jump-buffer对齐的问题：调试器定位到setjmp对齐访问，四种尺寸的独立分配用例得到RED后修复。错误跳转放入私有C99叶子以消除真实C++析构移植警告，不禁警告或让longjmp越过RAII。场景接收与保存共用统一控制点，刷新在该点选择最后已接收场景；工作沿同一TaskId、原总期限和原账本继续。局部测试、安装接入及完整回归分别记录于[项目状态](STATUS.md)，不把受控HTTP(S)图像闭环扩大为GUI、公开地图服务全范围、warp或Linux验收。
 
+### 3.13 Qt窗口、连接目录及构建隔离
+
+固定QtBase6.12.0的[官方归档](https://download.qt.io/archive/qt/6.12/6.12.0/submodules/qtbase-everywhere-src-6.12.0.tar.xz.mirrorlist)在获取前提供长度和SHA-256；[固定源码](https://github.com/qt/qtbase/tree/v6.12.0)与[Windows构建说明](https://doc.qt.io/qt-6/windows-building.html)用于核对MSVC/C++标准、动态模块及工具边界。该源码的windeployqt目标引用Network，窄模块准备关闭此工具而不新增地图网络后端；禁OpenGL使用正式输入`INPUT_opengl=no`，不把单独总feature关闭误当所有动态子选择均关闭。实际版本、构建与测试结果见[项目状态](STATUS.md)，不是从标签或文档推定运行成功。
+
+[QSaveFile](https://doc.qt.io/qt-6/qsavefile.html)负责临时文件和提交，自有存储器只处理schema、完整写入/commit结果、原文件基线和dirty状态，不另写JSON语法或文件替换器；direct-write fallback显式关闭。[QLockFile](https://doc.qt.io/qt-6/qlockfile.html)负责合作实例锁，长期锁禁按默认时长失效，冲突不自动抢夺有效写锁。文件限额、同根名称、损坏/未知结构及部分载入失败保持批准契约；原子替换不被扩写成断电耐久性或对任意不合作外部写者的保证。
+
+本地固定QGIS的[设置适配](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/settings/qgssettings.cpp)是QSettings包装的静态对照，不等于本项目已经选择它的配置布局。本项目按批准设计使用应用层JSON，只把拥有的连接值传给正式核心，不读取QGIS配置或复制GPL实现。[QUrl解析模式](https://doc.qt.io/qt-6/qurl.html)只用于目录值检查；XYZ模板采用容错解析并原文保存，不把花括号误当已展开地址，也不据此声明模板展开或XYZ后端可用。Qt读写、GUI事件、核心工作/通知仍分层；QtTest显式文本结果和离屏窗口测试不替代原生输入、系统字体或DPI显示证据。
+
+[Qt许可说明](https://doc.qt.io/qt-6/licensing.html)及[LGPL义务](https://www.qt.io/development/open-source-lgpl-obligations)用于核对所选模块与动态替换/对应源码边界，不据“动态链接”四字宣称全部发布义务自动满足。QtTest可由同源共同暂存构建，但真实头/库/导出及专用描述另进测试前缀，实际Core身份先核对；包含Test的上游整体SBOM不当作窄产品SBOM。固定对应源包、原始许可/归属和通用重建说明具名随应用许可材料保存，CoreSdk保持无Qt。
+
 ## 4. 研究专题与产物入口
 
 | 专题 | 要回答的问题 | 预期产物 |

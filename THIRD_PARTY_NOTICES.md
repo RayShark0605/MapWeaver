@@ -38,10 +38,19 @@ libpng 1.6.59来自[维护者发布](https://sourceforge.net/projects/libpng/fil
 
 PNG结构/CRC、过滤、Adam7和样本读取由libpng处理；自有C叶子通过其元数据/分配/错误接口保留主颜色解释、取消与预算，`longjmp`不越过C++拥有对象。当前只接静态8位RGB/RGBA及可解释sRGB，不表示任意PNG、ICC或其他格式已经实现。完整首版仍保留JPEG、WebP、GIF、TIFF/GeoTIFF和BMP目标，后续逐项接入及核验，不由本片选择替代它们的后端。
 
+## 正式应用Qt依赖
+
+QtBase 6.12.0来自[官方发布归档及摘要](https://download.qt.io/archive/qt/6.12/6.12.0/submodules/qtbase-everywhere-src-6.12.0.tar.xz.mirrorlist)，获取前固定51220268字节及SHA-256，准确身份见产品锁。应用动态链接Core/Gui/Widgets，Windows采用同配置动态CRT和原生平台插件；不引入Qt Network、Quick/WebEngine或Qt OpenGL模块。源包不修改，独立派生构建目录仅供准备；`INPUT_opengl=no`关闭相关动态选择，`windeployqt`因依赖Network而不进入窄模块构建。
+
+所选模块采用LGPL-3.0许可选项，原始Qt许可、相关内置组件版权/许可与归属资料、完整未修改对应源包、无原构建路径的重建及动态库替换说明由准备器具名生成，并随Application安装到`share/licenses/MapWeaver/qt6-base/`。公开依据见[Qt许可](https://doc.qt.io/qt-6/licensing.html)及[LGPL义务](https://www.qt.io/development/open-source-lgpl-obligations)。该原始QtBase资料集合范围比选中的运行模块更广，不伪称精简后的产品SBOM；完整上游源码中的自测不等于安装本项目测试或QtTest运行库。MapWeaver自有MIT不覆盖或限制这些第三方权利，未对Qt共享库增加运行时哈希锁定。
+
+Qt构建工具及测试模块与正式运行时分开；工具的GPL与Qt例外按原始文本保留，不安装到Application或CoreSdk。CoreSdk仍只导出无Qt的核心静态闭包，不附Qt目标/头文件或Qt对应源码。当前具名安装验证不是任意平台/模块/正式发布组合的全范围许可认证。
+
 ## 测试专用依赖
 
 | 名称 | 固定来源与校验 | 许可及边界 |
 | --- | --- | --- |
 | Catch2 3.16.1 | [维护者发布](https://github.com/catchorg/Catch2/releases/tag/v3.16.1)，两个amalgamated文件的预期长度/SHA-256见源码树`tests/dependencies/sources.lock.json`；标签解析到提交`08092139210881f01a34e60c5f2fd6afa0ea4024` | BSL-1.0，源码树`tests/dependencies/LICENSES/BSL-1.0.txt`核对[固定版本原文](https://github.com/catchorg/Catch2/blob/08092139210881f01a34e60c5f2fd6afa0ea4024/LICENSE.txt)；只进入独立测试依赖前缀，不安装到应用或CoreSdk |
+| QtTest 6.12.0 | 同一已校验QtBase源包与构建暂存；测试准备器核对真实Core库SHA-256后只发布Test头/库/CMake及其专用元数据 | 按同源Qt许可选择，仅在测试前缀使用；实际GUI测试为C++17，QtTest DLL与同版本/配置Core DLL一起验证，不进入Application运行时或CoreSdk |
 
-后续产品批次实际接入Qt、其他图像格式及其他库时，必须同步补全其实际配置、源码/资源来源和完整许可材料，不能用本表替代尚未进行的审查。
+后续产品批次实际接入其他图像格式、Qt附加模块及其他库时，必须同步补全其实际配置、源码/资源来源和完整许可材料，不能用本表替代尚未进行的审查。

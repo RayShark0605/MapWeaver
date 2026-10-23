@@ -226,3 +226,6 @@ foreach(testCase IN ITEMS TicketRejectDiscardInlineAndThrow RetainedTicketCannot
     add_test(NAME "notification.${testCase}" COMMAND mapweaver_runtime_tests "${testCase}")
     set_tests_properties("notification.${testCase}" PROPERTIES TIMEOUT 20)
 endforeach()
+if(MAPWEAVER_BUILD_GUI)
+    add_subdirectory(gui)
+endif()
