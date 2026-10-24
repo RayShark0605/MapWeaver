@@ -21,7 +21,7 @@
 | `GWKRun`、`GWKGenericMonoThread` | 记录真实函数路径，进入前/原进度检查；`psThreadData=nullptr`走同步分支，不创建线程池拥有对象/map空树。活动域debug不进入CPL全局配置/TLS，非活动调用保留原行为 |
 | `GWKNearestThread<float>` | 四个坐标/逐点成功数组；分配失败先清理已成功数组再退出，不继续解引用NULL；按行及每64像元检查停止 |
 | `GWKRealCaseThread`及`GWKResampleCreate/DeleteWrkStruct` | 四个坐标数组及七个工作结构/数组；零初始化、每级失败和部分清理都受控。即使固定双线性四邻公式暂时未用全部scratch，也计量它实际创建的块，不省略真实拥有期 |
-| 角点/逐点/像素数值helper | 正/逆均调用同一回调，边缘精确重试也受同一门控。无NoData元数据且活动域避开NoData多band修补，不能触及其字符串物化；成功非有限坐标在桥界面拒绝，不进入共享NaN日志标志 |
+| 角点/逐点/像素数值helper | 正/逆均调用同一回调；活动精确分支采用严格半开索引，不epsilon吸附、夹边或边缘近似重试。角点失败也不借邻点补无效中心。四点权重/累加保留GDAL执行，缺邻点为零、不重归一、不重复乘P/A。无NoData元数据且活动域避开NoData多band字符串修补；成功非有限坐标在桥界面拒绝，不进入共享NaN日志标志 |
 | 错误/原生free | 活动非fatal错误只记有界类型，不调全局错误handler；未知fatal仍按原行为失败，不能签发任意恢复。块内节点/原free回调在真实free前一直保留；查表不读取外来地址前缀，不自动“清扫”后端遗留块制造归零 |
 
 该表只解释固定前置条件，不是全GDAL分配清单；任何新增选项、模式、数据类型、方法或升级版本均须重审。所选调用路径的工作块与部分构造故障在真实进程验证，C++观察器和静态可达证明各补其一，不能互相冒充。
@@ -37,14 +37,14 @@ cmake --build "$kernelBuild" --parallel 2
 ctest --test-dir "$kernelBuild" -L 'kernel_preparation|kernel_memory|kernel_lifecycle' --output-on-failure --no-tests=error
 ```
 
-普通configure只`CheckCache`，不下载/解压/构建依赖；每次Prepare另取新attempt，不复写既有具名原始/派生。`accepted-kernel.json`仅表示准备身份，并明确`runtimeQualified:false`。configure固定GDAL包目录，并检查实际导入库等于候选回执，不能让旧`GDAL_DIR`缓存决定执行对象。私有接缝头变更也使旧准备失效；接口或源适配变化后须重新准备。
+普通configure只`CheckCache`，不下载/解压/构建依赖；每次Prepare另取新attempt，不复写既有具名原始/派生。`accepted-kernel.json`仅表示准备身份，并明确`runtimeQualified:false`。configure固定GDAL包目录，并检查实际导入库等于候选回执，不能让旧`GDAL_DIR`缓存决定执行对象。回执/patch/接缝头是configure依赖，避免新Prepare后仅build仍保留旧库；私有接缝头变更使旧准备失效，须重新准备。
 
 ## 分层验证与失败保留
 
 - `check_preparation.py --self-test --archive`验证禁止覆盖输入、固定摘要、CheckCache不得隐式准备、显式原包及接缝身份。Python内部用例数不加到外层CTest数。
 - `KernelRawObservation`是真实2×3低级核刻画；`MAPWEAVER_KERNEL_PROBE_ONLY=ON`及显式`MAPWEAVER_KERNEL_OBSERVATION_PREFIX`只建立调查程序，正常刻画仍退出No-Go/2。`run_observation.py`的驱动退出0仅表示观察与指定次数吻合。
 - `MAPWEAVER_KERNEL_MEMORY_ONLY=ON`只测原账本分配原语，不冒充真实核、双域或采样准入。
-- 准入测试观察真实核路径及原生分配；非均匀源、非恒等回调、mask、两账本并发、真实拒额/取消、逆创建/销毁、Core实际任务前/中/后及原生清理屏障分别核对。观测到的每个停止检查点逐项拒发；宽行另核对每64像元检查，单独扣除边缘精确重试和坐标有限性检查，不能把额外变换门控误算成像元循环覆盖。
+- 准入测试观察真实核路径及原生分配；非均匀源、非恒等回调、mask、两账本并发、真实拒额/取消、逆创建/销毁、Core实际任务前/中/后及原生清理屏障分别核对。观测到的每个停止检查点逐项拒发；宽行另核对每64像元检查，单独核对实际变换次数和坐标有限性检查，不能把额外变换门控误算成像元循环覆盖。
 - 测试专用`NewObserver`只在独立可执行程序覆写C++ new；具名窗口内仅排除已经先计量的provider自身控制块，GDAL与桥不被排除。不进入产品/SDK，也不宣称它能观测全部C/OS内部分配。
 - `run_faults.py`先运行实际成功基线，按真实分配数逐点启动独立原生子进程。每次必须退出0、精确拒在所选ordinal、返回ResourceExhausted、不修改调用者输出且真实清理退额。访问违例/fatal、超时、错误JSON和错误状态都保留为失败，不设置WILL_FAIL/skip或吞掉退出码。每轮独立保留身份、stdout/stderr和summary。
 

@@ -48,11 +48,14 @@ struct KernelFixture
     std::uint64_t numTransformValidationBatches = 0;
     bool transformFailed = false;
     bool nonfiniteTransform = false;
+    bool allForwardPointsFail = false;
     Gate* transformGate = nullptr;
     Gate* allocationGate = nullptr;
     std::uint64_t allocationGateOrdinal = 0;
     Gate* freeGate = nullptr;
     double sourceOffsetX = 0.0;
+    bool useAffine = false;
+    std::array<double, 6> affine{{0, 1, 0, 0, 0, 1}};
     std::atomic<mapweaver::detail::KernelStopReason> stop{mapweaver::detail::KernelStopReason::None};
     std::chrono::steady_clock::time_point deadline = std::chrono::steady_clock::time_point::max();
 };

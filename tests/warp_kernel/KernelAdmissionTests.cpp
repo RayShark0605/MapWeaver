@@ -372,8 +372,8 @@ TEST_CASE("WideNativeRowsAddBoundedPixelStopChecks")
     REQUIRE(MapWeaverRunKernel(&wideRequest, &wideCallbacks, &wideObservation) == KernelStatus::Ok);
     // 目标回填每64像元增加6次；真实原生三行各再增加2次，不能只在行末检查。
     INFO("forward " << narrowObservation.numForwardCalls << '/' << wideObservation.numForwardCalls << ", inverse " << narrowObservation.numInverseCalls << '/' << wideObservation.numInverseCalls);
-    // 源边缘的三次逐点精确重试各有变换前后门控；不能把这6次误计作像元循环门控。
-    CHECK(wideObservation.numInverseCalls == 6);
+    // 受控精确半开分支不再作默认边缘重试；多出的门控只能来自真正像元/坐标检查。
+    CHECK(wideObservation.numInverseCalls == 3);
     CHECK(wideObservation.numStopChecks == narrowObservation.numStopChecks + 12 + 2 * (wideObservation.numTransformCalls - narrowObservation.numTransformCalls) + wide.numTransformValidationBatches - narrow.numTransformValidationBatches);
 }
 

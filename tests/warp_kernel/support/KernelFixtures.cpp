@@ -96,7 +96,7 @@ void KernelFixture::Free(void* argument, void* memory)
     fixture.numFreed++;
 }
 
-int KernelFixture::Transform(void* argument, KernelTransformDirection direction, int numPoints, double* x, double*, double*, int* succeeded)
+int KernelFixture::Transform(void* argument, KernelTransformDirection direction, int numPoints, double* x, double* y, double*, int* succeeded)
 {
     auto& fixture = *static_cast<KernelFixture*>(argument);
     fixture.chargedAtTransform = fixture.ledger.GetUsedBytes();
@@ -108,9 +108,36 @@ int KernelFixture::Transform(void* argument, KernelTransformDirection direction,
         gate->ArriveAndWait();
     }
     std::fill_n(succeeded, numPoints, fixture.transformFailed ? 0 : 1);
+    if (fixture.allForwardPointsFail && direction == KernelTransformDirection::SourceToTarget)
+    {
+        std::fill_n(succeeded, numPoints, 0);
+    }
     for (int index = 0; index < numPoints; index++)
     {
-        x[index] += direction == KernelTransformDirection::TargetToSource ? fixture.sourceOffsetX : -fixture.sourceOffsetX;
+        if (!fixture.useAffine)
+        {
+            x[index] += direction == KernelTransformDirection::TargetToSource ? fixture.sourceOffsetX : -fixture.sourceOffsetX;
+            continue;
+        }
+        const auto& affine = fixture.affine;
+        const double inputX = x[index];
+        const double inputY = y[index];
+        if (direction == KernelTransformDirection::TargetToSource)
+        {
+            x[index] = affine[0] + affine[1] * inputX + affine[2] * inputY;
+            y[index] = affine[3] + affine[4] * inputX + affine[5] * inputY;
+        }
+        else
+        {
+            const double determinant = affine[1] * affine[5] - affine[2] * affine[4];
+            if (determinant == 0.0)
+            {
+                succeeded[index] = 0;
+                return 0;
+            }
+            x[index] = (affine[5] * (inputX - affine[0]) - affine[2] * (inputY - affine[3])) / determinant;
+            y[index] = (affine[1] * (inputY - affine[3]) - affine[4] * (inputX - affine[0])) / determinant;
+        }
     }
     if (fixture.nonfiniteTransform && numPoints > 0)
     {
