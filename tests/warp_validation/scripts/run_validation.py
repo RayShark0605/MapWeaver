@@ -135,8 +135,7 @@ def evaluate(evidence):
             groups[group] = {"state": "Unsatisfied", "scope": "Observed numerical mismatch against independent target truth"}
     groups["V05"] = {"state": "Unsatisfied" if fault_fatal else ("Unproven" if not allocation or fault_unknown else "Satisfied"), "scope": "VSI payload subset; full STL/PROJ/init/metadata allocation coverage not inferred", "allocationComplete": allocation, "faultFatal": fault_fatal}
     groups["V06"] = {"state": "Satisfied" if stop else "Unproven", "scope": "Three gates and join; deadline reason injection is not wall-clock integration", "stopComplete": stop}
-    if evidence["variant"] == "Baseline":
-        groups["V07"] = {"state": "Unproven", "scope": "Coexistence observed but native owner accounting is absent"}
+    groups["V07"] = {"state": "Unproven", "scope": "Cancel/output/Core coexistence observed; real-operation budget ownership and uncharging not directly observed"}
     if evidence.get("productVerified") is not True:
         groups["V08"] = {"state": "Unproven", "scope": "Fresh product verification receipt not supplied"}
     satisfied = all(row["state"] == "Satisfied" for row in groups.values())

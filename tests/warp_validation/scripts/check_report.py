@@ -30,10 +30,23 @@ class ReportTests(unittest.TestCase):
         labels["fault"]["tests"]["validation_fault.NativeAllocationFaults"]["output"] = json.dumps({"records": [{"ordinal": value, "classification": "Returned-ResourceExhausted", "returnCode": 0, "timedOut": False} for value in (1, 2, 8)]})
         return {"variant": "Adapted", "labels": labels, "identityVerified": True, "productVerified": True}
 
+    def test_CoexistenceWithoutOperationAccountingCannotBecomeSatisfied(self):
+        from run_validation import evaluate
+        for variant in ("Baseline", "Adapted"):
+            with self.subTest(variant=variant):
+                evidence = self.evidence()
+                evidence["variant"] = variant
+                result = evaluate(evidence)
+                self.assertEqual(result["groups"]["V07"]["state"], "Unproven")
+                self.assertEqual(result["verdict"], "No-Go")
+                self.assertEqual(result["exitCode"], 2)
+
     def test_ReportCannotPromoteMismatchOrUnknown(self):
         from run_validation import evaluate
         good = self.evidence()
-        self.assertEqual(evaluate(good)["exitCode"], 0)
+        result = evaluate(good)
+        self.assertEqual(result["exitCode"], 2)
+        self.assertTrue(all(row["state"] == "Satisfied" for group, row in result["groups"].items() if group != "V07"))
         mismatch = copy.deepcopy(good)
         mismatch["labels"]["contract"]["exitCode"] = 8
         mismatch["labels"]["contract"]["tests"]["validation_sampling.RotatedAverageMustUseTargetArea"]["outcome"] = "Failed"

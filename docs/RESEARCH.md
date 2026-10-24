@@ -168,7 +168,7 @@ Context7采用OSGeo GDAL索引定位，master摘要回到固定原文核验；�
 
 transformer、分块采样前与清理三处屏障均观察到工作尚未返回/未静止；分别解锁后真实join。只对自己的验证进程使用[Windows线程ID快照](https://learn.microsoft.com/en-us/windows/win32/api/processsnapshot/ne-processsnapshot-pss_capture_flags)，具名观察基线4、屏障处5、join后4，回调均在同一worker；这只是这些时点的线程数，不证明所有指令区间均无内部线程。按[官方遍历规则](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/proc_snap/overview-of-process-snapshotting)只接受NO_MORE_ITEMS为完成，真实坏缓冲长度注入检出并修正了把部分遍历当完整计数的辅助程序错误。未获取地址空间/内存或其他进程数据。
 
-取消与DeadlineExceeded原因注入互换先后均保持第一个原因，未建立墙钟期限触发器或正式MapSession的B接线。两个独占数据集/上下文按相反创建顺序同跑，一个停止/销毁不使另一个成功结果失效；现有Core实际解析EPSG:32650、关闭/join及保留CRS在Warp前、屏障期间、销毁后均通过。每个变体四项生命周期用例另各重复五次，不增加独立测试数。不调用全局cleanup或强杀/detach线程。像素打包、单次PROJ调用、后端初始化/部分核内循环和清理内部仍无完整停止检查证明，完整停止严格门槛保持未证。
+取消与DeadlineExceeded原因注入互换先后均保持第一个原因，未建立墙钟期限触发器或正式MapSession的B接线。两个独占数据集/上下文按相反创建顺序同跑，一个停止/销毁不使另一个成功结果失效；现有Core实际解析EPSG:32650、关闭/join及保留CRS在Warp前、屏障期间、销毁后均通过。这些用例未读取真实双操作的预算归属及销毁期间退额，串行分配原语的原拥有者测试不能替代它；因此两个变体的V07均保持未证，不将行为共存晋级为预算隔离已闭环。每个变体四项生命周期用例另各重复五次，不增加独立测试数。不调用全局cleanup或强杀/detach线程。像素打包、单次PROJ调用、后端初始化/部分核内循环和清理内部仍无完整停止检查证明，完整停止严格门槛保持未证。
 
 分层报告另以具名用例清单、真实原退出、JUnit、实际像素JSON和完整覆盖标记交叉核对。缺退出/用例、skip、数值与退出冲突、变体或源码/库身份串用属于驱动错误，不生成全通过；完整覆盖未证和数学不等价也不互相混同。正常No-Go返回2，工具/原件/回执损坏返回3。驱动只clean-first重建独立验证目标，并绑定当时Git HEAD加测试源码摘要、五个原生程序及工具/输入身份，避免旧对象mtime或后续提交被错误借作本次证据。
 
