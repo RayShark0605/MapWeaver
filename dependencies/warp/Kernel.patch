@@ -1,0 +1,557 @@
+--- a/alg/gdalwarpkernel.cpp
++++ b/alg/gdalwarpkernel.cpp
+@@ -45,6 +45,7 @@
+ #include "gdal_alg_priv.h"
+ #include "gdal_thread_pool.h"
+ #include "gdalresamplingkernels.h"
++#include "KernelHooks.h"
+ 
+ // #define CHECK_SUM_WITH_GEOS
+ #ifdef CHECK_SUM_WITH_GEOS
+@@ -272,7 +273,7 @@
+                                     static_cast<double>(psJob->iYMax)),
+                            "", poWK->pProgress))
+     {
+-        CPLError(CE_Failure, CPLE_UserInterrupt, "User terminated");
++        MapWeaverKernelReportError(CE_Failure, CPLE_UserInterrupt, "User terminated");
+         psJob->stopFlag = true;
+         return TRUE;
+     }
+@@ -286,20 +287,22 @@
+ static CPLErr GWKGenericMonoThread(GDALWarpKernel *poWK,
+                                    void (*pfnFunc)(void *pUserData))
+ {
+-    GWKThreadData td;
+-
+-    // NOTE: the mutex is not used.
+-    GWKJobStruct job(td.mutex, td.cv, td.counter, td.stopFlag);
++    // 单线程不物化含std::map空树哨兵的线程池拥有对象。
++    std::mutex mutex;
++    std::condition_variable condition;
++    int counter = 0;
++    bool stopFlag = false;
++    GWKJobStruct job(mutex, condition, counter, stopFlag);
+     job.poWK = poWK;
+     job.iYMin = 0;
+     job.iYMax = poWK->nDstYSize;
+     job.pfnProgress = GWKProgressMonoThread;
+     job.pTransformerArg = poWK->pTransformerArg;
+-    job.counterSingleThreaded = td.counter;
++    job.counterSingleThreaded = counter;
+     pfnFunc(&job);
+-    td.counter = job.counterSingleThreaded;
+-
+-    return td.stopFlag ? CE_Failure : CE_None;
++    counter = job.counterSingleThreaded;
++
++    return stopFlag ? CE_Failure : CE_None;
+ }
+ 
+ /************************************************************************/
+@@ -439,17 +442,25 @@
+ 
+ {
+     const int nDstYSize = poWK->nDstYSize;
+-
+-    CPLDebug("GDAL",
+-             "GDALWarpKernel()::%s() "
+-             "Src=%d,%d,%dx%d Dst=%d,%d,%dx%d",
+-             pszFuncName, poWK->nSrcXOff, poWK->nSrcYOff, poWK->nSrcXSize,
+-             poWK->nSrcYSize, poWK->nDstXOff, poWK->nDstYOff, poWK->nDstXSize,
+-             poWK->nDstYSize);
++    MapWeaverKernelEnterPath(pszFuncName);
++    if (MapWeaverKernelShouldStop())
++    {
++        return CE_Failure;
++    }
++
++    if (!MapWeaverKernelIsActive())
++    {
++        CPLDebug("GDAL",
++                 "GDALWarpKernel()::%s() "
++                 "Src=%d,%d,%dx%d Dst=%d,%d,%dx%d",
++                 pszFuncName, poWK->nSrcXOff, poWK->nSrcYOff, poWK->nSrcXSize,
++                 poWK->nSrcYSize, poWK->nDstXOff, poWK->nDstYOff, poWK->nDstXSize,
++                 poWK->nDstYSize);
++    }
+ 
+     if (!poWK->pfnProgress(poWK->dfProgressBase, "", poWK->pProgress))
+     {
+-        CPLError(CE_Failure, CPLE_UserInterrupt, "User terminated");
++        MapWeaverKernelReportError(CE_Failure, CPLE_UserInterrupt, "User terminated");
+         return CE_Failure;
+     }
+ 
+@@ -475,7 +486,10 @@
+     if (nThreads <= 0)
+         nThreads = 1;
+ 
+-    CPLDebug("WARP", "Using %d threads", nThreads);
++    if (!MapWeaverKernelIsActive())
++    {
++        CPLDebug("WARP", "Using %d threads", nThreads);
++    }
+ 
+     auto &jobs = *psThreadData->threadJobs;
+     CPLAssert(static_cast<int>(jobs.size()) >= nThreads);
+@@ -532,7 +546,7 @@
+                                                 static_cast<double>(nDstYSize)),
+                                        "", poWK->pProgress))
+                 {
+-                    CPLError(CE_Failure, CPLE_UserInterrupt, "User terminated");
++                    MapWeaverKernelReportError(CE_Failure, CPLE_UserInterrupt, "User terminated");
+                     psThreadData->stopFlag = true;
+                     break;
+                 }
+@@ -544,7 +558,7 @@
+                                            poWK->dfProgressScale,
+                                        "", poWK->pProgress))
+                 {
+-                    CPLError(CE_Failure, CPLE_UserInterrupt, "User terminated");
++                    MapWeaverKernelReportError(CE_Failure, CPLE_UserInterrupt, "User terminated");
+                     psThreadData->stopFlag = true;
+                 }
+             }
+@@ -1079,7 +1093,7 @@
+     {
+         if (!pfnProgress(dfProgressBase + dfProgressScale, "", pProgress))
+         {
+-            CPLError(CE_Failure, CPLE_UserInterrupt, "User terminated");
++            MapWeaverKernelReportError(CE_Failure, CPLE_UserInterrupt, "User terminated");
+             return CE_Failure;
+         }
+         return CE_None;
+@@ -1287,12 +1301,15 @@
+     dfYScale = RoundToClosestIntegerReciprocalScaleIfCloseEnough(dfYScale);
+ 
+     if (pszXScale != nullptr)
+-        dfXScale = CPLAtof(pszXScale);
++        dfXScale = MapWeaverKernelIsActive() ? 1.0 : CPLAtof(pszXScale);
+     if (pszYScale != nullptr)
+-        dfYScale = CPLAtof(pszYScale);
++        dfYScale = MapWeaverKernelIsActive() ? 1.0 : CPLAtof(pszYScale);
+ 
+     if (!pszXScale || !pszYScale)
+-        CPLDebug("WARP", "dfXScale = %f, dfYScale = %f", dfXScale, dfYScale);
++        if (!MapWeaverKernelIsActive())
++        {
++            CPLDebug("WARP", "dfXScale = %f, dfYScale = %f", dfXScale, dfYScale);
++        }
+ 
+     const int bUse4SamplesFormula = CanUse4SamplesFormula(this);
+ 
+@@ -1304,7 +1321,7 @@
+         atoi(CSLFetchNameValueDef(papszWarpOptions, "EXTRA_ELTS", "0")) !=
+             WARP_EXTRA_ELTS)
+     {
+-        CPLError(CE_Failure, CPLE_AppDefined,
++        MapWeaverKernelReportError(CE_Failure, CPLE_AppDefined,
+                  "Source arrays must have WARP_EXTRA_ELTS extra elements at "
+                  "their end. "
+                  "See GDALWarpKernel class definition. If this condition is "
+@@ -1326,14 +1343,14 @@
+     nFiltInitY = ((anGWKFilterRadius[eResample] + 1) % 2) - nYRadius;
+ 
+     bApplyVerticalShift =
+-        CPLFetchBool(papszWarpOptions, "APPLY_VERTICAL_SHIFT", false);
+-    dfMultFactorVerticalShift = CPLAtof(CSLFetchNameValueDef(
++        !MapWeaverKernelIsActive() && CPLFetchBool(papszWarpOptions, "APPLY_VERTICAL_SHIFT", false);
++    dfMultFactorVerticalShift = MapWeaverKernelIsActive() ? 1.0 : CPLAtof(CSLFetchNameValueDef(
+         papszWarpOptions, "MULT_FACTOR_VERTICAL_SHIFT", "1.0"));
+ 
+     /* -------------------------------------------------------------------- */
+     /*      Set up resampling functions.                                    */
+     /* -------------------------------------------------------------------- */
+-    if (CPLFetchBool(papszWarpOptions, "USE_GENERAL_CASE", false))
++    if (!MapWeaverKernelIsActive() && CPLFetchBool(papszWarpOptions, "USE_GENERAL_CASE", false))
+         return GWKGeneralCase(this);
+ 
+     const bool bNoMasksOrDstDensityOnly =
+@@ -1479,7 +1496,7 @@
+     if (static_cast<size_t>(eResample) >=
+         (sizeof(anGWKFilterRadius) / sizeof(anGWKFilterRadius[0])))
+     {
+-        CPLError(CE_Failure, CPLE_AppDefined,
++        MapWeaverKernelReportError(CE_Failure, CPLE_AppDefined,
+                  "Unsupported resampling method %d.",
+                  static_cast<int>(eResample));
+         return CE_Failure;
+@@ -1496,7 +1513,7 @@
+             CSLTokenizeString2(pszExcludedValues, "(,)", 0));
+         if ((aosTokens.size() % nBands) != 0)
+         {
+-            CPLError(CE_Failure, CPLE_AppDefined,
++            MapWeaverKernelReportError(CE_Failure, CPLE_AppDefined,
+                      "EXCLUDED_VALUES should contain one or several tuples of "
+                      "%d values formatted like <R>,<G>,<B> or "
+                      "(<R1>,<G1>,<B1>),(<R2>,<G2>,<B2>) if there are multiple "
+@@ -1658,7 +1675,7 @@
+         {
+             const_cast<GDALWarpKernel *>(poWK)
+                 ->bWarnedAboutDstNoDataReplacement = true;
+-            CPLError(CE_Warning, CPLE_AppDefined,
++            MapWeaverKernelReportError(CE_Warning, CPLE_AppDefined,
+                      "Value %g in the source dataset has been changed to %g "
+                      "in the destination dataset to avoid being treated as "
+                      "NoData. To avoid this, select a different NoData value "
+@@ -1707,7 +1724,7 @@
+                 valueDst += CPLSPrintf(
+                     "%g", static_cast<double>(ppDst[iBand][iDstOffset]));
+             }
+-            CPLError(CE_Warning, CPLE_AppDefined,
++            MapWeaverKernelReportError(CE_Warning, CPLE_AppDefined,
+                      "Value %s in the source dataset has been changed to %s "
+                      "in the destination dataset to avoid being treated as "
+                      "NoData. To avoid this, select a different NoData value "
+@@ -3921,22 +3938,28 @@
+                                         double *pdfImag,
+                                         GWKResampleWrkStruct *psWrkStruct);
+ 
++static void GWKResampleDeleteWrkStruct(GWKResampleWrkStruct *psWrkStruct);
++
+ static GWKResampleWrkStruct *GWKResampleCreateWrkStruct(GDALWarpKernel *poWK)
+ {
+     const int nXDist = (poWK->nXRadius + 1) * 2;
+     const int nYDist = (poWK->nYRadius + 1) * 2;
+ 
+     GWKResampleWrkStruct *psWrkStruct = static_cast<GWKResampleWrkStruct *>(
+-        CPLCalloc(1, sizeof(GWKResampleWrkStruct)));
++        MapWeaverKernelCalloc(1, sizeof(GWKResampleWrkStruct)));
++    if (!psWrkStruct)
++    {
++        return nullptr;
++    }
+ 
+     // Alloc space for saved X weights.
+     psWrkStruct->padfWeightsX =
+-        static_cast<double *>(CPLCalloc(nXDist, sizeof(double)));
++        static_cast<double *>(MapWeaverKernelCalloc(nXDist, sizeof(double)));
+     psWrkStruct->pabCalcX =
+-        static_cast<bool *>(CPLMalloc(nXDist * sizeof(bool)));
++        static_cast<bool *>(MapWeaverKernelMalloc(nXDist * sizeof(bool)));
+ 
+     psWrkStruct->padfWeightsY =
+-        static_cast<double *>(CPLCalloc(nYDist, sizeof(double)));
++        static_cast<double *>(MapWeaverKernelCalloc(nYDist, sizeof(double)));
+     psWrkStruct->iLastSrcX = -10;
+     psWrkStruct->iLastSrcY = -10;
+     psWrkStruct->dfLastDeltaX = -10;
+@@ -3952,12 +3975,22 @@
+     else
+     {
+         psWrkStruct->padfRowDensity =
+-            static_cast<double *>(CPLCalloc(nXDist, sizeof(double)));
++            static_cast<double *>(MapWeaverKernelCalloc(nXDist, sizeof(double)));
+     }
+     psWrkStruct->padfRowReal =
+-        static_cast<double *>(CPLCalloc(nXDist, sizeof(double)));
++        static_cast<double *>(MapWeaverKernelCalloc(nXDist, sizeof(double)));
+     psWrkStruct->padfRowImag =
+-        static_cast<double *>(CPLCalloc(nXDist, sizeof(double)));
++        static_cast<double *>(MapWeaverKernelCalloc(nXDist, sizeof(double)));
++
++    const bool needsDensity = poWK->pafUnifiedSrcDensity != nullptr || poWK->panUnifiedSrcValid != nullptr || poWK->papanBandSrcValid != nullptr;
++    if (!psWrkStruct->padfWeightsX || !psWrkStruct->pabCalcX ||
++        !psWrkStruct->padfWeightsY || !psWrkStruct->padfRowReal ||
++        !psWrkStruct->padfRowImag ||
++        (needsDensity && !psWrkStruct->padfRowDensity))
++    {
++        GWKResampleDeleteWrkStruct(psWrkStruct);
++        return nullptr;
++    }
+ 
+     if (poWK->eResample == GRA_Lanczos)
+     {
+@@ -4011,13 +4044,13 @@
+ 
+ static void GWKResampleDeleteWrkStruct(GWKResampleWrkStruct *psWrkStruct)
+ {
+-    CPLFree(psWrkStruct->padfWeightsX);
+-    CPLFree(psWrkStruct->padfWeightsY);
+-    CPLFree(psWrkStruct->pabCalcX);
+-    CPLFree(psWrkStruct->padfRowDensity);
+-    CPLFree(psWrkStruct->padfRowReal);
+-    CPLFree(psWrkStruct->padfRowImag);
+-    CPLFree(psWrkStruct);
++    MapWeaverKernelFree(psWrkStruct->padfWeightsX);
++    MapWeaverKernelFree(psWrkStruct->padfWeightsY);
++    MapWeaverKernelFree(psWrkStruct->pabCalcX);
++    MapWeaverKernelFree(psWrkStruct->padfRowDensity);
++    MapWeaverKernelFree(psWrkStruct->padfRowReal);
++    MapWeaverKernelFree(psWrkStruct->padfRowImag);
++    MapWeaverKernelFree(psWrkStruct);
+ }
+ 
+ /************************************************************************/
+@@ -5278,10 +5311,13 @@
+             static bool bNanCoordFound = false;
+             if (!bNanCoordFound)
+             {
+-                CPLDebug("WARP",
+-                         "GWKCheckAndComputeSrcOffsets(): "
+-                         "NaN coordinate found on point %d.",
+-                         _iDstX);
++                if (!MapWeaverKernelIsActive())
++                {
++                    CPLDebug("WARP",
++                             "GWKCheckAndComputeSrcOffsets(): "
++                             "NaN coordinate found on point %d.",
++                             _iDstX);
++                }
+                 bNanCoordFound = true;
+             }
+             return false;
+@@ -5847,7 +5883,7 @@
+                   "1.0"))
+             : 0.0;
+     const bool bAvoidNoDataSingleBand =
+-        poWK->nBands == 1 ||
++        MapWeaverKernelIsActive() || poWK->nBands == 1 ||
+         !CPLTestBool(CSLFetchNameValueDef(poWK->papszWarpOptions,
+                                           "UNIFIED_SRC_NODATA", "FALSE"));
+ 
+@@ -5858,12 +5894,21 @@
+ 
+     // For x, 2 *, because we cache the precomputed values at the end.
+     double *padfX =
+-        static_cast<double *>(CPLMalloc(2 * sizeof(double) * nDstXSize));
++        static_cast<double *>(MapWeaverKernelMalloc(2 * sizeof(double) * nDstXSize));
+     double *padfY =
+-        static_cast<double *>(CPLMalloc(sizeof(double) * nDstXSize));
++        static_cast<double *>(MapWeaverKernelMalloc(sizeof(double) * nDstXSize));
+     double *padfZ =
+-        static_cast<double *>(CPLMalloc(sizeof(double) * nDstXSize));
+-    int *pabSuccess = static_cast<int *>(CPLMalloc(sizeof(int) * nDstXSize));
++        static_cast<double *>(MapWeaverKernelMalloc(sizeof(double) * nDstXSize));
++    int *pabSuccess = static_cast<int *>(MapWeaverKernelMalloc(sizeof(int) * nDstXSize));
++    if (!padfX || !padfY || !padfZ || !pabSuccess)
++    {
++        MapWeaverKernelFree(padfX);
++        MapWeaverKernelFree(padfY);
++        MapWeaverKernelFree(padfZ);
++        MapWeaverKernelFree(pabSuccess);
++        psJob->stopFlag = true;
++        return;
++    }
+ 
+     const bool bUse4SamplesFormula = CanUse4SamplesFormula(poWK);
+ 
+@@ -5871,10 +5916,19 @@
+     if (poWK->eResample != GRA_NearestNeighbour)
+     {
+         psWrkStruct = GWKResampleCreateWrkStruct(poWK);
+-    }
+-    const double dfSrcCoordPrecision = CPLAtof(CSLFetchNameValueDef(
++        if (!psWrkStruct)
++        {
++            MapWeaverKernelFree(padfX);
++            MapWeaverKernelFree(padfY);
++            MapWeaverKernelFree(padfZ);
++            MapWeaverKernelFree(pabSuccess);
++            psJob->stopFlag = true;
++            return;
++        }
++    }
++    const double dfSrcCoordPrecision = MapWeaverKernelIsActive() ? 0.0 : CPLAtof(CSLFetchNameValueDef(
+         poWK->papszWarpOptions, "SRC_COORD_PRECISION", "0"));
+-    const double dfErrorThreshold = CPLAtof(
++    const double dfErrorThreshold = MapWeaverKernelIsActive() ? 0.0 : CPLAtof(
+         CSLFetchNameValueDef(poWK->papszWarpOptions, "ERROR_THRESHOLD", "0"));
+ 
+     const bool bSrcMaskIsDensity = poWK->panUnifiedSrcValid == nullptr &&
+@@ -5893,6 +5947,11 @@
+     /* ==================================================================== */
+     for (int iDstY = iYMin; iDstY < iYMax; iDstY++)
+     {
++        if (MapWeaverKernelShouldStop())
++        {
++            psJob->stopFlag = true;
++            break;
++        }
+         /* --------------------------------------------------------------------
+          */
+         /*      Setup points to transform to source image space. */
+@@ -5927,6 +5986,11 @@
+          */
+         for (int iDstX = 0; iDstX < nDstXSize; iDstX++)
+         {
++            if ((iDstX & 63) == 0 && MapWeaverKernelShouldStop())
++            {
++                psJob->stopFlag = true;
++                break;
++            }
+             GPtrDiff_t iSrcOffset = 0;
+             if (!GWKCheckAndComputeSrcOffsets(psJob, pabSuccess, iDstX, iDstY,
+                                               padfX, padfY, nSrcXSize,
+@@ -6124,10 +6188,10 @@
+     /* -------------------------------------------------------------------- */
+     /*      Cleanup and return.                                             */
+     /* -------------------------------------------------------------------- */
+-    CPLFree(padfX);
+-    CPLFree(padfY);
+-    CPLFree(padfZ);
+-    CPLFree(pabSuccess);
++    MapWeaverKernelFree(padfX);
++    MapWeaverKernelFree(padfY);
++    MapWeaverKernelFree(padfZ);
++    MapWeaverKernelFree(pabSuccess);
+     if (psWrkStruct)
+         GWKResampleDeleteWrkStruct(psWrkStruct);
+ }
+@@ -6550,7 +6614,7 @@
+                   "1.0"))
+             : 0.0;
+     const bool bAvoidNoDataSingleBand =
+-        poWK->nBands == 1 ||
++        MapWeaverKernelIsActive() || poWK->nBands == 1 ||
+         !CPLTestBool(CSLFetchNameValueDef(poWK->papszWarpOptions,
+                                           "UNIFIED_SRC_NODATA", "FALSE"));
+ 
+@@ -6565,16 +6629,25 @@
+ 
+     // For x, 2 *, because we cache the precomputed values at the end.
+     double *padfX =
+-        static_cast<double *>(CPLMalloc(2 * sizeof(double) * nDstXSize));
++        static_cast<double *>(MapWeaverKernelMalloc(2 * sizeof(double) * nDstXSize));
+     double *padfY =
+-        static_cast<double *>(CPLMalloc(sizeof(double) * nDstXSize));
++        static_cast<double *>(MapWeaverKernelMalloc(sizeof(double) * nDstXSize));
+     double *padfZ =
+-        static_cast<double *>(CPLMalloc(sizeof(double) * nDstXSize));
+-    int *pabSuccess = static_cast<int *>(CPLMalloc(sizeof(int) * nDstXSize));
+-
+-    const double dfSrcCoordPrecision = CPLAtof(CSLFetchNameValueDef(
++        static_cast<double *>(MapWeaverKernelMalloc(sizeof(double) * nDstXSize));
++    int *pabSuccess = static_cast<int *>(MapWeaverKernelMalloc(sizeof(int) * nDstXSize));
++    if (!padfX || !padfY || !padfZ || !pabSuccess)
++    {
++        MapWeaverKernelFree(padfX);
++        MapWeaverKernelFree(padfY);
++        MapWeaverKernelFree(padfZ);
++        MapWeaverKernelFree(pabSuccess);
++        psJob->stopFlag = true;
++        return;
++    }
++
++    const double dfSrcCoordPrecision = MapWeaverKernelIsActive() ? 0.0 : CPLAtof(CSLFetchNameValueDef(
+         poWK->papszWarpOptions, "SRC_COORD_PRECISION", "0"));
+-    const double dfErrorThreshold = CPLAtof(
++    const double dfErrorThreshold = MapWeaverKernelIsActive() ? 0.0 : CPLAtof(
+         CSLFetchNameValueDef(poWK->papszWarpOptions, "ERROR_THRESHOLD", "0"));
+ 
+     const bool bOneSourceCornerFailsToReproject =
+@@ -6589,6 +6662,11 @@
+     /* ==================================================================== */
+     for (int iDstY = iYMin; iDstY < iYMax; iDstY++)
+     {
++        if (MapWeaverKernelShouldStop())
++        {
++            psJob->stopFlag = true;
++            break;
++        }
+ 
+         /* --------------------------------------------------------------------
+          */
+@@ -6623,6 +6701,11 @@
+          */
+         for (int iDstX = 0; iDstX < nDstXSize; iDstX++)
+         {
++            if ((iDstX & 63) == 0 && MapWeaverKernelShouldStop())
++            {
++                psJob->stopFlag = true;
++                break;
++            }
+             GPtrDiff_t iSrcOffset = 0;
+             if (!GWKCheckAndComputeSrcOffsets(psJob, pabSuccess, iDstX, iDstY,
+                                               padfX, padfY, nSrcXSize,
+@@ -6733,10 +6816,10 @@
+     /* -------------------------------------------------------------------- */
+     /*      Cleanup and return.                                             */
+     /* -------------------------------------------------------------------- */
+-    CPLFree(padfX);
+-    CPLFree(padfY);
+-    CPLFree(padfZ);
+-    CPLFree(pabSuccess);
++    MapWeaverKernelFree(padfX);
++    MapWeaverKernelFree(padfY);
++    MapWeaverKernelFree(padfZ);
++    MapWeaverKernelFree(pabSuccess);
+ }
+ 
+ static CPLErr GWKNearestByte(GDALWarpKernel *poWK)
+@@ -7695,12 +7778,15 @@
+              poWK->eResample != GRA_Min && poWK->eResample != GRA_Max)
+     {
+         // Other resample algorithms not permitted here.
+-        CPLError(CE_Fatal, CPLE_AppDefined,
++        MapWeaverKernelReportError(CE_Fatal, CPLE_AppDefined,
+                  "GDALWarpKernel():GWKAverageOrModeThread() ERROR, "
+                  "illegal resample");
+     }
+ 
+-    CPLDebug("GDAL", "GDALWarpKernel():GWKAverageOrModeThread()");
++    if (!MapWeaverKernelIsActive())
++    {
++        CPLDebug("GDAL", "GDALWarpKernel():GWKAverageOrModeThread()");
++    }
+ 
+     /* -------------------------------------------------------------------- */
+     /*      Allocate x,y,z coordinate arrays for transformation ... two     */
+@@ -8893,14 +8979,17 @@
+                         0)
+                 {
+ #ifdef DEBUG_VERBOSE
+-                    CPLDebug(
+-                        "WARP",
+-                        "Discontinuity for iSrcX=%d, iSrcY=%d, dest corners:"
+-                        "X0[iX]=%f X0[iX+1]=%f X1[iX]=%f X1[iX+1]=%f,"
+-                        "Y0[iX]=%f Y0[iX+1]=%f Y1[iX]=%f Y1[iX+1]=%f",
+-                        iX + poWK->nSrcXOff, iY + poWK->nSrcYOff, adfX0[iX],
+-                        adfX0[iX + 1], adfX1[iX], adfX1[iX + 1], adfY0[iX],
+-                        adfY0[iX + 1], adfY1[iX], adfY1[iX + 1]);
++                    if (!MapWeaverKernelIsActive())
++                    {
++                        CPLDebug(
++                            "WARP",
++                            "Discontinuity for iSrcX=%d, iSrcY=%d, dest corners:"
++                            "X0[iX]=%f X0[iX+1]=%f X1[iX]=%f X1[iX+1]=%f,"
++                            "Y0[iX]=%f Y0[iX+1]=%f Y1[iX]=%f Y1[iX+1]=%f",
++                            iX + poWK->nSrcXOff, iY + poWK->nSrcYOff, adfX0[iX],
++                            adfX0[iX + 1], adfX1[iX], adfX1[iX + 1], adfY0[iX],
++                            adfY0[iX + 1], adfY1[iX], adfY1[iX + 1]);
++                    }
+ #endif
+                     double dfXMidReprojectedLeftTop = 0;
+                     double dfXMidReprojectedRightTop = 0;
+@@ -9208,10 +9297,13 @@
+                     if (iDstX + poWK->nDstXOff == DST_X &&
+                         iDstY + poWK->nDstYOff == DST_Y)
+                     {
+-                        CPLDebug("WARP",
+-                                 "iSrcX = %d, iSrcY = %d, weight =%.17g",
+-                                 sp.iSrcX + poWK->nSrcXOff,
+-                                 sp.iSrcY + poWK->nSrcYOff, dfWeight);
++                        if (!MapWeaverKernelIsActive())
++                        {
++                            CPLDebug("WARP",
++                                     "iSrcX = %d, iSrcY = %d, weight =%.17g",
++                                     sp.iSrcX + poWK->nSrcXOff,
++                                     sp.iSrcY + poWK->nSrcYOff, dfWeight);
++                        }
+                     }
+ #endif
+ #endif
+@@ -9250,8 +9342,11 @@
+                         if (iDstX + poWK->nDstXOff == DST_X &&
+                             iDstY + poWK->nDstYOff == DST_Y)
+                         {
+-                            CPLDebug("WARP", "value * weight = %.17g",
+-                                     dfRealValue * dfWeight);
++                            if (!MapWeaverKernelIsActive())
++                            {
++                                CPLDebug("WARP", "value * weight = %.17g",
++                                         dfRealValue * dfWeight);
++                            }
+                         }
+ #endif
+ #endif

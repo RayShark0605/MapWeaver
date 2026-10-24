@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "archiveSha256": "a3348c2102dd91962290007d7c293b467bb1b0cd89f086f24bb97b9b653a9804",
+  "patchSha256": "af8cc1b713edfcd8ab5b02879e62bb41243d96f0635d9aa0d00091bac4f05fda",
+  "files": [
+    {
+      "path": "alg/gdalwarpkernel.cpp",
+      "originalSha256": "2ed8df1872b86c78dd48c76f5259e6b9aa399353397a8d0db2a90907a6da6550",
+      "derivedSha256": "4454f1f65e69a1de746b93ecec859a63cdf6a1c041807dbbc8bf2d885d1b6819"
+    }
+  ]
+}
