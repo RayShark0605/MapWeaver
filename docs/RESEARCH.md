@@ -170,6 +170,10 @@ transformer、分块采样前与清理三处屏障均观察到工作尚未返回
 
 取消与DeadlineExceeded原因注入互换先后均保持第一个原因，未建立墙钟期限触发器或正式MapSession的B接线。两个独占数据集/上下文按相反创建顺序同跑，一个停止/销毁不使另一个成功结果失效；现有Core实际解析EPSG:32650、关闭/join及保留CRS在Warp前、屏障期间、销毁后均通过。每个变体四项生命周期用例另各重复五次，不增加独立测试数。不调用全局cleanup或强杀/detach线程。像素打包、单次PROJ调用、后端初始化/部分核内循环和清理内部仍无完整停止检查证明，完整停止严格门槛保持未证。
 
+分层报告另以具名用例清单、真实原退出、JUnit、实际像素JSON和完整覆盖标记交叉核对。缺退出/用例、skip、数值与退出冲突、变体或源码/库身份串用属于驱动错误，不生成全通过；完整覆盖未证和数学不等价也不互相混同。正常No-Go返回2，工具/原件/回执损坏返回3。驱动只clean-first重建独立验证目标，并绑定当时Git HEAD加测试源码摘要、五个原生程序及工具/输入身份，避免旧对象mtime或后续提交被错误借作本次证据。
+
+V08使用真实产品退出、原日志、新关闭测试配置/构建与新轨迹，而非自声明的通过字段；校验前缀/正式源码及相关文件身份。其作用是检测本轮证据缺失、串用和变化，不是对抗能伪造整个工作区的签名/防伪证明。正式回归通过不解除目标面积、完整计量/故障恢复和停止区段的缺口；完整B必须据此重新界定适配责任，不能直接继承默认Warp语义或借单一内存选项封顶。
+
 本地固定QGIS的[GDAL工具适配](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/qgsgdalutils.cpp)、[栅格投影](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/raster/qgsrasterprojector.cpp)和[采样过滤](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/raster/qgsrasterresamplefilter.cpp)提供MEM步长、明确操作、清理、非线性漏检及halo的静态对照；不继承其QImage/编码色、默认采样、近似阈值、全局状态或fallback。没有运行/修改QGIS，没有复制其GPL实现。本项目后续适配必须保留既有HTTP/XML/PNG、严格操作资源、线性颜色、合成及P08生命周期/预算，不能以选用GDAL为由降低契约。
 
 ### 3.5 QGIS参数树、数据项与实际加入链路

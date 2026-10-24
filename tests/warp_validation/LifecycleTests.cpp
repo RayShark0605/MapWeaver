@@ -242,5 +242,6 @@ TEST_CASE("AllStopWindowsMustBeCovered", "[contract]")
     REQUIRE(job.gate.WaitForArrival());
     job.gate.Release();
     job.Join();
+    std::cout << "WARP_COVERAGE {\"stopComplete\":" << job.observation.hasCompleteStopCoverage << "}\n";
     CHECK(job.observation.hasCompleteStopCoverage == 1);
 }

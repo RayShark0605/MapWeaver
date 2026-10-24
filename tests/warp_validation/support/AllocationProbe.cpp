@@ -50,7 +50,7 @@ struct Registry
 Registry& GetRegistry()
 {
     // 仅验证程序的进程级原拥有索引；不在未观察到真实free时靠静态析构伪造退额。
-    static auto* registry = new Registry;
+    static auto* const registry = new Registry;
     return *registry;
 }
 void UpdatePeak(AllocationState& state)
@@ -206,7 +206,7 @@ void* Reallocate(void* pointer, const size_t numBytes)
     }
     // 原块与新块在realloc返回前同时保守入账；失败不释放原租约。
     UpdatePeak(*owner);
-    void* result = std::realloc(pointer, numBytes);
+    void* const result = std::realloc(pointer, numBytes);
     if (result == nullptr)
     {
         return nullptr;

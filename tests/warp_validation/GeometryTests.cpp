@@ -8,7 +8,7 @@ using namespace warp_validation;
 
 TEST_CASE("NonSquareAxesAndExactCallback")
 {
-    auto options = DefaultOptions();
+    const auto options = DefaultOptions();
     WarpValidationOperation* operation = nullptr;
     REQUIRE(WarpValidationCreate(&options, &operation) == WarpOk);
     const auto destroy = std::unique_ptr<WarpValidationOperation, decltype(&WarpValidationDestroy)>(operation, WarpValidationDestroy);

@@ -39,7 +39,7 @@ def check_scope():
         raise ValueError("UnexpectedWorkspaceChange")
 
 
-def capture(prefixes):
+def capture(prefixes, originals=()):
     check_scope()
     products = {}
     for name in git_paths(["ls-files"]):
@@ -52,7 +52,17 @@ def capture(prefixes):
             raise ValueError("InvalidExplicitPrefix")
         files = {path.relative_to(prefix).as_posix(): fingerprint(path) for path in sorted(prefix.rglob("*")) if path.is_file()}
         entries.append({"prefix": str(prefix), "files": files})
-    return {"schemaVersion": 1, "products": products, "prefixes": entries}
+    data = {"schemaVersion": 1, "products": products, "prefixes": entries}
+    if originals:
+        sources = (ROOT / ".local/warp-validation/sources").resolve()
+        data["originalTrees"] = []
+        for original in originals:
+            original = original.resolve()
+            if not original.is_relative_to(sources) or not original.is_dir():
+                raise ValueError("InvalidExplicitOriginalTree")
+            files = {path.relative_to(original).as_posix(): fingerprint(path) for path in sorted(original.rglob("*")) if path.is_file()}
+            data["originalTrees"].append({"prefix": str(original), "files": files})
+    return data
 
 
 def main():
@@ -61,6 +71,7 @@ def main():
     group.add_argument("--capture", type=Path)
     group.add_argument("--compare", type=Path)
     parser.add_argument("--prefix", action="append", type=Path, default=[])
+    parser.add_argument("--original", action="append", type=Path, default=[])
     options = parser.parse_args()
     destination = (options.capture or options.compare).resolve()
     if not destination.is_relative_to((ROOT / ".local/warp-validation").resolve()):
@@ -68,14 +79,14 @@ def main():
     if options.capture:
         if destination.exists():
             raise ValueError("RefusingToReplaceSnapshot")
-        data = capture(options.prefix)
+        data = capture(options.prefix, options.original)
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     else:
         original = json.loads(destination.read_text(encoding="utf-8"))
         if original.get("schemaVersion") != 1:
             raise ValueError("UnknownIsolationSnapshot")
-        data = capture([Path(item["prefix"]) for item in original["prefixes"]])
+        data = capture([Path(item["prefix"]) for item in original["prefixes"]], [Path(item["prefix"]) for item in original.get("originalTrees", [])])
         if data != original:
             raise ValueError("ProtectedContentChanged")
     print(json.dumps({"protectedProductFiles": len(data["products"]), "explicitPrefixes": len(data["prefixes"]), "unchanged": True}))

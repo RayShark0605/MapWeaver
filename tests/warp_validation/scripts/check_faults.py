@@ -56,7 +56,7 @@ def main():
         (attempt / f"{ordinal}-stdout.txt").write_bytes(stdout)
         (attempt / f"{ordinal}-stderr.txt").write_bytes(stderr)
         records.append({"ordinal": ordinal, "command": command, "returnCode": return_code, "timedOut": timed_out, "classification": classify(return_code, stdout.decode("utf-8", errors="replace"), timed_out)})
-    receipt = {"executableSha256": hashlib.sha256(executable.read_bytes()).hexdigest(), "records": records}
+    receipt = {"attemptDirectory": str(attempt), "executableSha256": hashlib.sha256(executable.read_bytes()).hexdigest(), "records": records}
     (attempt / "faults.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(receipt, indent=2))
     return 2 if any(item["classification"].startswith(("Fatal", "Unproven")) for item in records) else 0

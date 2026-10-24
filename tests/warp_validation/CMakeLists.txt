@@ -32,6 +32,8 @@ add_test(NAME validation_lock.BehavioralPreparationBoundary
 set_tests_properties(validation_lock.BehavioralPreparationBoundary PROPERTIES LABELS characterization TIMEOUT 60)
 add_test(NAME validation_report.FaultClassification COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_fault_classifier.py")
 set_tests_properties(validation_report.FaultClassification PROPERTIES LABELS report TIMEOUT 15)
+add_test(NAME validation_report.AggregationIdentityAndIsolation COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_report.py")
+set_tests_properties(validation_report.AggregationIdentityAndIsolation PROPERTIES LABELS report TIMEOUT 45)
 add_test(NAME validation_fault.NativeAllocationFaults COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_faults.py" --executable "$<TARGET_FILE:warp_validation_cpp14>" --evidence "${MAPWEAVER_VALIDATION_ROOT}/evidence/${validationVariant}")
 set_tests_properties(validation_fault.NativeAllocationFaults PROPERTIES LABELS fault TIMEOUT 60)
 
@@ -125,3 +127,5 @@ endforeach()
 foreach(validationTarget IN ITEMS warp_validation_memory warp_validation_sampling warp_validation_probe warp_validation_bridge warp_validation_fixtures warp_validation_geometry warp_validation_cpp14)
     target_compile_definitions(${validationTarget} PRIVATE MAPWEAVER_WARP_ADAPTED=${validationIsAdapted})
 endforeach()
+
+file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/validation-identity.json" CONTENT "{\"variant\":\"${MAPWEAVER_VALIDATION_VARIANT}\",\"gdalVersion\":\"${GDAL_VERSION}\",\"gdalLibrary\":\"$<TARGET_FILE:GDAL::GDAL>\",\"coreLibrary\":\"$<TARGET_FILE:MapWeaver::Core>\",\"consumerStandard\":14,\"bridgeStandard\":17}\n")

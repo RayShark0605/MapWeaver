@@ -45,3 +45,62 @@ Adapted准备只把同一原包的新副本交给`ApplyInstrumentation.cmake`，
 `report`只检查报告逻辑；`fault`串行启动三个具名独立故障进程，保存原退出和超时。发生fatal或未证时驱动返回2、CTest仍非零，不用预期失败吸收。即使同组另两个注入后像素正确，也不为中间访问违例签发可恢复OOM保证。
 
 生命周期测试用transformer、已固定的pre-chunk和桥清理三个事件屏障，输出只在终态决定后提交；候选像素的租约随真实存活保留。`isQuiescent`只说明本次同步桥不再访问输入/候选，外层worker仍须真实join后才能Destroy。DeadlineExceeded是明确原因注入，不是自动墙钟计时器或正式会话截止期限接线；未覆盖的打包/原生调用/核内及清理区段继续列未证。
+
+## 完整重放与报告
+
+先完成上面的Baseline准备/配置。Adapted使用另一份全新构建目录，不能复制Baseline缓存或在原目录切换变体：
+
+```powershell
+cmake '-DMAPWEAVER_VALIDATION_VARIANT=Adapted' "-DMAPWEAVER_VALIDATION_ROOT=$validationRoot" "-DMAPWEAVER_CORE_DEPENDENCY_PREFIX=$coreDependencyPrefix" -P tests/warp_validation/dependencies/Prepare.cmake
+cmake -S tests/warp_validation -B "$validationRoot/build/adapted" -G Ninja '-DCMAKE_BUILD_TYPE=Release' '-DMAPWEAVER_VALIDATION_VARIANT=Adapted' "-DPython3_EXECUTABLE=$pythonExecutable" "-DMAPWEAVER_VALIDATION_ROOT=$validationRoot" "-DMAPWEAVER_CORE_DEPENDENCY_PREFIX=$coreDependencyPrefix" "-DMAPWEAVER_CORE_SDK_PREFIX=$coreSdkPrefix" "-DMAPWEAVER_CORE_SOURCE_DIRECTORY=$PWD" "-DMAPWEAVER_TEST_DEPENDENCY_PREFIX=$PWD/.local/deps/tests/Release"
+```
+
+原输入快照只在第一次初始化时创建，之后仅比较，不能覆盖旧快照消除差异。`run_validation.py`直接对固定发布包中的文件计算期望摘要，核原解压、Baseline和唯一派生、实际驱动/CRT配置、静态库/许可与原前缀，不依赖人工创建的源码哈希清单。需要合法更新产品基线时先处理对应批准边界，而不是自动重置快照。
+
+V08需要本轮真实产品证据；没有提供时列`Unproven`，不能只凭一个`verified:true`晋级。下面记录原生退出、日志、关闭测试配置与新轨迹；每次用新的具名目录，失败即停止，旧输出不覆盖。仍在显式MSVC环境、仓库根运行：
+
+```powershell
+$runId = [guid]::NewGuid().ToString('N')
+$productEvidence = Join-Path $validationRoot "evidence/product-$runId"
+$productBuild = Join-Path $validationRoot "product-no-tests-$runId"
+$productTrace = Join-Path $productEvidence 'no-tests-trace.jsonl'
+New-Item $productEvidence -ItemType Directory | Out-Null
+$steps = @()
+foreach ($preset in @('win-core', 'win-gui'))
+{
+    cmake --build --preset $preset *> "$productEvidence/task-6-$preset-build.log"
+    $steps += @{step="$preset-build"; exit=$LASTEXITCODE}
+    if ($LASTEXITCODE -ne 0) { throw "产品构建失败，保留原日志：$preset" }
+    ctest --preset $preset --output-on-failure --no-tests=error *> "$productEvidence/task-6-$preset-tests.log"
+    $steps += @{step="$preset-tests"; exit=$LASTEXITCODE}
+    if ($LASTEXITCODE -ne 0) { throw "产品测试失败，保留原日志：$preset" }
+}
+cmake -S . -B $productBuild -G Ninja '-DCMAKE_BUILD_TYPE=Release' '-DMAPWEAVER_BUILD_GUI=ON' '-DMAPWEAVER_BUILD_TESTS=OFF' '-DMAPWEAVER_BUILD_EXAMPLES=OFF' "-DMAPWEAVER_DEPENDENCY_PREFIX=$coreDependencyPrefix" --trace-format=json-v1 "--trace-redirect=$productTrace" *> "$productEvidence/task-6-product-no-tests-configure.log"
+$steps += @{step='product-no-tests-configure'; exit=$LASTEXITCODE}
+if ($LASTEXITCODE -ne 0) { throw '关闭测试的新配置失败' }
+cmake --build $productBuild --parallel 2 *> "$productEvidence/task-6-product-no-tests-build.log"
+$steps += @{step='product-no-tests-build'; exit=$LASTEXITCODE}
+if ($LASTEXITCODE -ne 0) { throw '关闭测试的产品构建失败' }
+$snapshot = Get-Content "$validationRoot/evidence/initial-inputs.json" -Raw | ConvertFrom-Json
+$receipt = @{schemaVersion=1; steps=$steps; products=$snapshot.products; buildDirectory=[IO.Path]::GetRelativePath($validationRoot,$productBuild).Replace('\','/'); trace=[IO.Path]::GetRelativePath($validationRoot,$productTrace).Replace('\','/')}
+$receipt | ConvertTo-Json -Depth 8 | Set-Content "$productEvidence/product-run.json" -Encoding utf8
+```
+
+最后执行两个独立驱动，`--product-evidence`指向上述本轮回执：
+
+```powershell
+foreach ($variant in @('baseline', 'adapted'))
+{
+    & $pythonExecutable -B tests/warp_validation/scripts/run_validation.py --build "$validationRoot/build/$variant" --evidence "$validationRoot/evidence/$variant" --product-evidence "$productEvidence/product-run.json"
+    if ($LASTEXITCODE -notin @(0, 2)) { throw "验证驱动或回执损坏：$variant" }
+}
+& $pythonExecutable -B tests/warp_validation/scripts/check_isolation.py --compare "$validationRoot/evidence/initial-inputs.json"
+```
+
+驱动每次建立新的`run-*`，只对已核定的独立验证构建目录执行clean-first重编译；不清理源、依赖或历史证据。它分别保留四类CTest原退出、JUnit、真实数值与具名故障进程记录，核对用例缺失/重复/skip、变体串用、数值与退出矛盾、fatal/超时被误报、运行期间输入或二进制变更。结果绑定Git HEAD加测试源码摘要、五个可执行文件、实际编译/导入、CMake/CTest/Python/编译器及固定输入摘要；工作区候选与之后提交不能凭空互换身份。生成`report.json`和`report.md`，不会使用源码预测填充运行值。
+
+- `0`：八组的严格门槛全部有证据满足；不是正式产品或全部平台通过。
+- `2`：存在`Unsatisfied`或`Unproven`，调查正常结束但后端仍是No-Go；不能改成全通过。
+- `3`：构建/工具/身份、原件、输入或报告有损坏/矛盾，本轮证据不能接受。
+
+两项`report`分别包含故障分类及聚合/身份/隔离的内部单元检查，不叠加为后端独立验证数。当前分层结果、八组矩阵、未证项及完整B下一步仅由[项目状态](../../docs/STATUS.md)维护，技术反例见[研究记录](../../docs/RESEARCH.md#34-通用二维warp路线的定向比较)。
