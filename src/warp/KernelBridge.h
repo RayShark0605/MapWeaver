@@ -16,7 +16,8 @@ enum class KernelStatus : std::uint32_t
     Canceled,
     DeadlineExceeded,
     TransformFailure,
-    NativeFailure
+    NativeFailure,
+    PrecisionNotMet
 };
 
 enum class KernelSampling : std::uint32_t
@@ -38,10 +39,28 @@ enum class KernelStopReason : std::uint32_t
 };
 
 /**
+ * @brief 借用的逐像元面积计划/精确累加接缝；全部函数同步、不抛出。
+ * @details begin只构造权重，source返回索引；真实核读mask/四通道后逐项add，finish才舍入。
+ * retire在每个已尝试像元结束时无条件真实释放工作块；状态/权重/limb不得越过调用寿命。
+ * 不允许begin预计算最终RGBA，不允许add自行回读源图像或另选坐标操作。
+ */
+struct KernelAreaProvider
+{
+    void* userData = nullptr;
+    KernelStatus (*begin)(void*, std::uint32_t, std::uint32_t, std::uint64_t*) = nullptr;
+    KernelStatus (*source)(void*, std::uint64_t, std::uint32_t*, std::uint32_t*) = nullptr;
+    KernelStatus (*add)(void*, std::uint64_t, const float*) = nullptr;
+    KernelStatus (*finish)(void*, float*, int*) = nullptr;
+    void (*retire)(void*) = nullptr;
+    std::uint32_t sourceWidth = 0;
+    std::uint32_t sourceHeight = 0;
+};
+
+/**
  * @brief 同步私有核输入；RGBA为已线性化的预乘Float32，不借alpha表示独立有效性。
  * @details 行stride/容量单位为字节，宽高单位为像元；坐标回调在像元边界坐标中工作。
  * 输入/输出必须分别连续且不重叠；源有效性为可选的逐行紧排字节，非零有效。
- * 调用期间由调用者持续保留全部缓冲/回调状态；尚不支持TargetArea。
+ * 调用期间由调用者持续保留全部缓冲/回调状态；TargetArea必须提供已绑定网格/操作的面积接缝。
  */
 struct KernelRequest
 {
@@ -58,6 +77,7 @@ struct KernelRequest
     float* targetRgba = nullptr;
     std::size_t targetStrideBytes = 0;
     std::size_t targetCapacityBytes = 0;
+    const KernelAreaProvider* areaProvider = nullptr;
 };
 
 /**
@@ -89,6 +109,9 @@ struct KernelObservation
     std::uint64_t numNearestPaths = 0;
     std::uint64_t numBilinearPaths = 0;
     std::uint64_t numStopChecks = 0;
+    std::uint64_t numAreaPaths = 0;
+    std::uint64_t numAreaPixels = 0;
+    std::uint64_t numCoveredAreaPixels = 0;
 };
 
 /**

@@ -11,7 +11,7 @@ namespace detail
 class KernelInvocation
 {
 public:
-    KernelInvocation(const KernelCallbacks& callbacks, KernelObservation& observation) noexcept;
+    KernelInvocation(const KernelCallbacks& callbacks, KernelObservation& observation, const KernelAreaProvider* area = nullptr) noexcept;
     ~KernelInvocation();
     KernelInvocation(const KernelInvocation&) = delete;
     KernelInvocation& operator=(const KernelInvocation&) = delete;
@@ -22,12 +22,19 @@ public:
     int Transform(KernelTransformDirection direction, int numPoints, double* x, double* y, double* z, int* succeeded) noexcept;
     void EnterPath(const char* name) noexcept;
     void RecordFree(bool native) noexcept;
+    bool HasArea() const noexcept;
+    bool BeginArea(std::uint32_t column, std::uint32_t row, std::uint64_t* numWeights) noexcept;
+    bool SourceArea(std::uint64_t index, std::uint32_t* column, std::uint32_t* row) noexcept;
+    bool AddArea(std::uint64_t index, const float* rgba) noexcept;
+    bool FinishArea(float* rgba) noexcept;
+    void RetireArea() noexcept;
     static KernelInvocation* GetCurrent() noexcept;
 private:
     const KernelCallbacks& callbacks;
     KernelObservation& observation;
     KernelStatus status = KernelStatus::Ok;
     KernelInvocation* previous = nullptr;
+    const KernelAreaProvider* area;
 };
 } // namespace detail
 } // namespace mapweaver
@@ -42,4 +49,10 @@ void* MapWeaverKernelCalloc(std::size_t count, std::size_t numBytes) noexcept;
 void MapWeaverKernelFree(void* memory) noexcept;
 void MapWeaverKernelEnterPath(const char* name) noexcept;
 void MapWeaverKernelReportError(int errorClass, int errorNumber, const char* format, ...) noexcept;
+bool MapWeaverKernelUsesArea() noexcept;
+bool MapWeaverKernelBeginArea(std::uint32_t column, std::uint32_t row, std::uint64_t* numWeights) noexcept;
+bool MapWeaverKernelSourceArea(std::uint64_t index, std::uint32_t* column, std::uint32_t* row) noexcept;
+bool MapWeaverKernelAddArea(std::uint64_t index, const float* rgba) noexcept;
+bool MapWeaverKernelFinishArea(float* rgba) noexcept;
+void MapWeaverKernelRetireArea() noexcept;
 }

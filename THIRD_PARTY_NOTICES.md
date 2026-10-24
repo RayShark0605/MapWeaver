@@ -15,6 +15,12 @@
 
 上述文本随CoreSdk安装到`share/licenses/MapWeaver/third-party/`；固定数据库及资源清单安装到`share/mapweaver/`。资源摘要是内容身份，不是防伪签名。后续完整应用、其他依赖、补充资源及平台分发仍需分别核对，不能把本表当作全部产品许可组合已完成。
 
+## 私有重投影候选数值依赖
+
+Boost.Multiprecision1.92.0的纯C++整数/有理数后端来自[固定官方源包](https://archives.boost.io/release/1.92.0/source/boost_1_92_0.tar.bz2)；发布者元数据、长度/SHA-256见产品源码锁。只在私有C++14数值实现使用，自定义allocator不修改上游源文件或宿主全局分配器；不采用GMP/MPFR、Boost.Geometry/CGAL，不增加DLL或将Boost类型/头路径导出到公开SDK。
+
+完整原始[Boost Software License 1.0](dependencies/LICENSES/Boost-LICENSE_1_0.txt)与每份所选原头文件中的版权/许可声明保留。独立候选准备器复制编译实际需要的未修改头文件闭包及许可，逐文件摘要核对，拒绝缺失、篡改或清单外头文件；不把整份Boost树安装成产品。这里只声明已使用的私有候选，不声称已经进入正式CoreSdk/Application；正式接入及移位安装须按后续任务补齐相同许可与静态闭包核验。
+
 ## 匿名HTTP/TLS依赖与信任资源
 
 | 名称 | 固定来源与配置 | 许可及交付边界 |

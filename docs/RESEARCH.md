@@ -380,6 +380,16 @@ MSVC实测暴露原生分配块头破坏16字节jump-buffer对齐的问题：调
 
 [CMake 3.31可移位导出说明](https://cmake.org/cmake/help/v3.31/guide/importing-exporting/index.html#creating-relocatable-packages)用于核对安装包相对定位及具名依赖目标；仅复制到另一位置且保留旧前缀，不能排除意外回落。SDK与正式程序分别在实际移走原安装前缀后验证，运行库加载、生产控件、原生输入和设备验收分别记录。受控服务有独立寿命：遗留窗口在夹具到期后取图失败属于失去有效输入的验证，须保留回执并在新服务上重放，不用重试旧地址或修改产品错误处理伪造通过。
 
+### 3.15 仿射目标面积的精确算术与构造
+
+固定[Boost1.92.0源码发布资产](https://archives.boost.io/release/1.92.0/source/boost_1_92_0.tar.bz2)及[发布者元数据](https://archives.boost.io/release/1.92.0/source/boost_1_92_0.tar.bz2.json)，按发布者长度/SHA-256先核对再解包；身份见产品源码锁。Multiprecision的[固定版本说明](https://github.com/boostorg/multiprecision/blob/boost-1.92.0/README.md)与[cpp_int后端说明](https://www.boost.org/doc/libs/1_92_0/libs/multiprecision/doc/html/boost_multiprecision/tut/ints/cpp_int.html)用于核对C++14、自定义allocator、动态位数及有理数适配；实际检查回到锁定源码的`cpp_int.hpp`和`rational_adaptor.hpp`。`MaxBits`不是内存预算，默认`cpp_rational`也不是本项目已计量类型；私有整数/有理数类型须分别通过位数、操作、物理块、原账本及deadline约束。
+
+[CGAL关于谓词与构造的说明](https://www.cgal.org/FAQ.html)区分精确判号与新交点表示：后者的舍入会影响后续几何判断。结合[Shewchuk精确算术边界](https://www.cs.cmu.edu/~quake/triangle.exact.html)，本组件在有限二进制输入的半平面分类、交点和面积全过程采用有界有理数，不用固定epsilon吸附，也不把近似结果随意扩一ulp称为可靠外包。CGAL和Triangle仅作算法边界研究，不引入其源码、库或外部数值后端。
+
+本地固定QGIS的[`qgsrasterprojector.cpp`](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/raster/qgsrasterprojector.cpp#L137-L162)明确区分Approximate/Exact分支，并保留对称Web Mercator中三点会漏检非线性、增加控制点的工程处理。此静态观察支持“有限采样不自动成为全区域证书”，不据此否定或声称实测QGIS，也不复制GPL代码或把控制网近似引入本首版。
+
+私有准备器只将实际编译依赖闭包内的未修改头文件及原许可复制到具名候选前缀，普通构建不下载；当前C++14编译组合不代表其他平台的头闭包。精确几何权重与最终P/A、Float32舍入仍分开验证；仿射常量Jacobian使源交叠面积比等于目标测度比，不能将此结论套到非线性PROJ。新增依赖范围见[已认可补充](superpowers/specs/2026-10-24-affine-exact-arithmetic-addendum.md)，实际运行层级与下一步仅在[项目状态](STATUS.md)维护。
+
 ## 4. 研究专题与产物入口
 
 | 专题 | 要回答的问题 | 预期产物 |

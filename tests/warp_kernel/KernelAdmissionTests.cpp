@@ -389,7 +389,7 @@ TEST_CASE("NonfiniteSuccessfulCoordinatesCannotBecomeNaturalTransparency")
     CHECK(fixture.memory.GetNumLiveBlocks() == 0);
 }
 
-TEST_CASE("KernelRejectsMalformedBuffersAndUnimplementedArea")
+TEST_CASE("KernelRejectsMalformedBuffersAndMissingAreaProvider")
 {
     KernelFixture fixture;
     auto request = fixture.MakeRequest(KernelSampling::TargetArea);

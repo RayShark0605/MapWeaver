@@ -112,7 +112,80 @@
                      psThreadData->stopFlag = true;
                  }
              }
-@@ -1079,7 +1093,7 @@
+@@ -1066,6 +1080,72 @@
+  * @return CE_None on success or CE_Failure if an error occurs.
+  */
+ 
++static void GWKControlledAreaThread(void* data)
++{
++    auto* const job = static_cast<GWKJobStruct*>(data);
++    auto* const kernel = job->poWK;
++    for (int row = job->iYMin; row < job->iYMax; row++)
++    {
++        if (MapWeaverKernelShouldStop())
++        {
++            job->stopFlag = true;
++            break;
++        }
++        for (int column = 0; column < kernel->nDstXSize; column++)
++        {
++            std::uint64_t numWeights = 0;
++            bool success = MapWeaverKernelBeginArea(column, row, &numWeights);
++            for (std::uint64_t index = 0; success && index < numWeights; index++)
++            {
++                std::uint32_t sourceColumn = 0;
++                std::uint32_t sourceRow = 0;
++                success = MapWeaverKernelSourceArea(index, &sourceColumn, &sourceRow);
++                if (!success)
++                {
++                    break;
++                }
++                if (sourceColumn >= static_cast<std::uint32_t>(kernel->nSrcXSize) || sourceRow >= static_cast<std::uint32_t>(kernel->nSrcYSize))
++                {
++                    MapWeaverKernelReportError(CE_Failure, CPLE_AppDefined, "Area source index outside actual grid");
++                    success = false;
++                    break;
++                }
++                const auto offset = static_cast<GPtrDiff_t>(sourceRow) * kernel->nSrcXSize + sourceColumn;
++                if (!CPLMaskGet(kernel->panUnifiedSrcValid, offset))
++                {
++                    continue;
++                }
++                float rgba[4]{};
++                for (int band = 0; band < 4; band++)
++                {
++                    rgba[band] = reinterpret_cast<const float*>(kernel->papabySrcImage[band])[offset];
++                }
++                success = MapWeaverKernelAddArea(index, rgba);
++            }
++            float rgba[4]{};
++            if (success)
++            {
++                success = MapWeaverKernelFinishArea(rgba);
++            }
++            MapWeaverKernelRetireArea();
++            if (!success || MapWeaverKernelShouldStop())
++            {
++                job->stopFlag = true;
++                break;
++            }
++            const auto offset = static_cast<GPtrDiff_t>(row) * kernel->nDstXSize + column;
++            for (int band = 0; band < 4; band++)
++            {
++                reinterpret_cast<float*>(kernel->papabyDstImage[band])[offset] = rgba[band];
++            }
++        }
++        if (job->stopFlag || (job->pfnProgress && job->pfnProgress(job)))
++        {
++            break;
++        }
++    }
++}
++
+ CPLErr GDALWarpKernel::PerformWarp()
+ 
+ {
+@@ -1079,10 +1159,20 @@
      {
          if (!pfnProgress(dfProgressBase + dfProgressScale, "", pProgress))
          {
@@ -121,7 +194,20 @@
              return CE_Failure;
          }
          return CE_None;
-@@ -1287,12 +1301,15 @@
++    }
++
++    if (MapWeaverKernelUsesArea())
++    {
++        if (eWorkingDataType != GDT_Float32 || nBands != 4 || eResample != GRA_Average || panUnifiedSrcValid == nullptr)
++        {
++            MapWeaverKernelReportError(CE_Failure, CPLE_AppDefined, "Invalid controlled area layout");
++            return CE_Failure;
++        }
++        return GWKRun(this, "GWKControlledArea", GWKControlledAreaThread);
+     }
+ 
+     /* -------------------------------------------------------------------- */
+@@ -1287,12 +1377,15 @@
      dfYScale = RoundToClosestIntegerReciprocalScaleIfCloseEnough(dfYScale);
  
      if (pszXScale != nullptr)
@@ -140,7 +226,7 @@
  
      const int bUse4SamplesFormula = CanUse4SamplesFormula(this);
  
-@@ -1304,7 +1321,7 @@
+@@ -1304,7 +1397,7 @@
          atoi(CSLFetchNameValueDef(papszWarpOptions, "EXTRA_ELTS", "0")) !=
              WARP_EXTRA_ELTS)
      {
@@ -149,7 +235,7 @@
                   "Source arrays must have WARP_EXTRA_ELTS extra elements at "
                   "their end. "
                   "See GDALWarpKernel class definition. If this condition is "
-@@ -1326,14 +1343,14 @@
+@@ -1326,14 +1419,14 @@
      nFiltInitY = ((anGWKFilterRadius[eResample] + 1) % 2) - nYRadius;
  
      bApplyVerticalShift =
@@ -167,7 +253,7 @@
          return GWKGeneralCase(this);
  
      const bool bNoMasksOrDstDensityOnly =
-@@ -1479,7 +1496,7 @@
+@@ -1479,7 +1572,7 @@
      if (static_cast<size_t>(eResample) >=
          (sizeof(anGWKFilterRadius) / sizeof(anGWKFilterRadius[0])))
      {
@@ -176,7 +262,7 @@
                   "Unsupported resampling method %d.",
                   static_cast<int>(eResample));
          return CE_Failure;
-@@ -1496,7 +1513,7 @@
+@@ -1496,7 +1589,7 @@
              CSLTokenizeString2(pszExcludedValues, "(,)", 0));
          if ((aosTokens.size() % nBands) != 0)
          {
@@ -185,7 +271,7 @@
                       "EXCLUDED_VALUES should contain one or several tuples of "
                       "%d values formatted like <R>,<G>,<B> or "
                       "(<R1>,<G1>,<B1>),(<R2>,<G2>,<B2>) if there are multiple "
-@@ -1658,7 +1675,7 @@
+@@ -1658,7 +1751,7 @@
          {
              const_cast<GDALWarpKernel *>(poWK)
                  ->bWarnedAboutDstNoDataReplacement = true;
@@ -194,7 +280,7 @@
                       "Value %g in the source dataset has been changed to %g "
                       "in the destination dataset to avoid being treated as "
                       "NoData. To avoid this, select a different NoData value "
-@@ -1707,7 +1724,7 @@
+@@ -1707,7 +1800,7 @@
                  valueDst += CPLSPrintf(
                      "%g", static_cast<double>(ppDst[iBand][iDstOffset]));
              }
@@ -203,7 +289,7 @@
                       "Value %s in the source dataset has been changed to %s "
                       "in the destination dataset to avoid being treated as "
                       "NoData. To avoid this, select a different NoData value "
-@@ -2965,12 +2982,12 @@
+@@ -2965,12 +3058,12 @@
      double dfRatioY = 1.5 - (dfSrcY - iSrcY);
      bool bShifted = false;
  
@@ -218,7 +304,7 @@
      {
          iSrcY = 0;
          dfRatioY = 1;
-@@ -2978,9 +2995,9 @@
+@@ -2978,9 +3071,9 @@
      GPtrDiff_t iSrcOffset = iSrcX + static_cast<GPtrDiff_t>(iSrcY) * nSrcXSize;
  
      // Shift so we don't overrun the array.
@@ -231,7 +317,7 @@
      {
          bShifted = true;
          --iSrcOffset;
-@@ -2996,11 +3013,37 @@
+@@ -2996,11 +3089,37 @@
  
      const GPtrDiff_t nSrcPixels =
          static_cast<GPtrDiff_t>(nSrcXSize) * nSrcYSize;
@@ -273,7 +359,7 @@
      {
          double dfMult1 = dfRatioX * dfRatioY;
          double dfMult2 = (1.0 - dfRatioX) * dfRatioY;
-@@ -3038,9 +3081,8 @@
+@@ -3038,9 +3157,8 @@
  
      // Get pixel row.
      if (iSrcY + 1 >= 0 && iSrcY + 1 < nSrcYSize &&
@@ -285,7 +371,7 @@
      {
          double dfMult1 = dfRatioX * (1.0 - dfRatioY);
          double dfMult2 = (1.0 - dfRatioX) * (1.0 - dfRatioY);
-@@ -3079,6 +3121,14 @@
+@@ -3079,6 +3197,14 @@
      /* -------------------------------------------------------------------- */
      /*      Return result.                                                  */
      /* -------------------------------------------------------------------- */
@@ -300,7 +386,7 @@
      if (dfAccumulatorDivisor == 1.0)
      {
          *pdfReal = dfAccumulatorReal;
-@@ -3921,22 +3971,28 @@
+@@ -3921,22 +4047,28 @@
                                          double *pdfImag,
                                          GWKResampleWrkStruct *psWrkStruct);
  
@@ -333,7 +419,7 @@
      psWrkStruct->iLastSrcX = -10;
      psWrkStruct->iLastSrcY = -10;
      psWrkStruct->dfLastDeltaX = -10;
-@@ -3952,12 +4008,22 @@
+@@ -3952,12 +4084,22 @@
      else
      {
          psWrkStruct->padfRowDensity =
@@ -359,7 +445,7 @@
  
      if (poWK->eResample == GRA_Lanczos)
      {
-@@ -4011,13 +4077,13 @@
+@@ -4011,13 +4153,13 @@
  
  static void GWKResampleDeleteWrkStruct(GWKResampleWrkStruct *psWrkStruct)
  {
@@ -380,7 +466,7 @@
  }
  
  /************************************************************************/
-@@ -5254,6 +5320,21 @@
+@@ -5254,6 +5396,21 @@
                               GPtrDiff_t &iSrcOffset)
  {
      const GDALWarpKernel *_poWK = psJob->poWK;
@@ -402,7 +488,7 @@
      for (int iTry = 0; iTry < 2; ++iTry)
      {
          if (iTry == 1)
-@@ -5278,10 +5359,13 @@
+@@ -5278,10 +5435,13 @@
              static bool bNanCoordFound = false;
              if (!bNanCoordFound)
              {
@@ -420,7 +506,7 @@
                  bNanCoordFound = true;
              }
              return false;
-@@ -5847,7 +5931,7 @@
+@@ -5847,7 +6007,7 @@
                    "1.0"))
              : 0.0;
      const bool bAvoidNoDataSingleBand =
@@ -429,7 +515,7 @@
          !CPLTestBool(CSLFetchNameValueDef(poWK->papszWarpOptions,
                                            "UNIFIED_SRC_NODATA", "FALSE"));
  
-@@ -5858,12 +5942,21 @@
+@@ -5858,12 +6018,21 @@
  
      // For x, 2 *, because we cache the precomputed values at the end.
      double *padfX =
@@ -455,7 +541,7 @@
  
      const bool bUse4SamplesFormula = CanUse4SamplesFormula(poWK);
  
-@@ -5871,10 +5964,19 @@
+@@ -5871,10 +6040,19 @@
      if (poWK->eResample != GRA_NearestNeighbour)
      {
          psWrkStruct = GWKResampleCreateWrkStruct(poWK);
@@ -478,7 +564,7 @@
          CSLFetchNameValueDef(poWK->papszWarpOptions, "ERROR_THRESHOLD", "0"));
  
      const bool bSrcMaskIsDensity = poWK->panUnifiedSrcValid == nullptr &&
-@@ -5893,6 +5995,11 @@
+@@ -5893,6 +6071,11 @@
      /* ==================================================================== */
      for (int iDstY = iYMin; iDstY < iYMax; iDstY++)
      {
@@ -490,7 +576,7 @@
          /* --------------------------------------------------------------------
           */
          /*      Setup points to transform to source image space. */
-@@ -5927,6 +6034,11 @@
+@@ -5927,6 +6110,11 @@
           */
          for (int iDstX = 0; iDstX < nDstXSize; iDstX++)
          {
@@ -502,7 +588,7 @@
              GPtrDiff_t iSrcOffset = 0;
              if (!GWKCheckAndComputeSrcOffsets(psJob, pabSuccess, iDstX, iDstY,
                                                padfX, padfY, nSrcXSize,
-@@ -5949,7 +6061,7 @@
+@@ -5949,7 +6137,7 @@
                  dfDensity = double(poWK->pafUnifiedSrcDensity[iSrcOffset]);
                  if (dfDensity < SRC_DENSITY_THRESHOLD_DOUBLE)
                  {
@@ -511,7 +597,7 @@
                      {
                          continue;
                      }
-@@ -5969,7 +6081,7 @@
+@@ -5969,7 +6157,7 @@
              if (poWK->panUnifiedSrcValid != nullptr &&
                  !CPLMaskGet(poWK->panUnifiedSrcValid, iSrcOffset))
              {
@@ -520,7 +606,7 @@
                  {
                      continue;
                  }
-@@ -5998,8 +6110,8 @@
+@@ -5998,8 +6186,8 @@
                  /*      Collect the source value. */
                  /* --------------------------------------------------------------------
                   */
@@ -531,7 +617,7 @@
                  {
                      // FALSE is returned if dfBandDensity == 0, which is
                      // checked below.
-@@ -6124,10 +6236,10 @@
+@@ -6124,10 +6312,10 @@
      /* -------------------------------------------------------------------- */
      /*      Cleanup and return.                                             */
      /* -------------------------------------------------------------------- */
@@ -546,7 +632,7 @@
      if (psWrkStruct)
          GWKResampleDeleteWrkStruct(psWrkStruct);
  }
-@@ -6550,7 +6662,7 @@
+@@ -6550,7 +6738,7 @@
                    "1.0"))
              : 0.0;
      const bool bAvoidNoDataSingleBand =
@@ -555,7 +641,7 @@
          !CPLTestBool(CSLFetchNameValueDef(poWK->papszWarpOptions,
                                            "UNIFIED_SRC_NODATA", "FALSE"));
  
-@@ -6565,16 +6677,25 @@
+@@ -6565,16 +6753,25 @@
  
      // For x, 2 *, because we cache the precomputed values at the end.
      double *padfX =
@@ -588,7 +674,7 @@
          CSLFetchNameValueDef(poWK->papszWarpOptions, "ERROR_THRESHOLD", "0"));
  
      const bool bOneSourceCornerFailsToReproject =
-@@ -6589,6 +6710,11 @@
+@@ -6589,6 +6786,11 @@
      /* ==================================================================== */
      for (int iDstY = iYMin; iDstY < iYMax; iDstY++)
      {
@@ -600,7 +686,7 @@
  
          /* --------------------------------------------------------------------
           */
-@@ -6623,6 +6749,11 @@
+@@ -6623,6 +6825,11 @@
           */
          for (int iDstX = 0; iDstX < nDstXSize; iDstX++)
          {
@@ -612,7 +698,7 @@
              GPtrDiff_t iSrcOffset = 0;
              if (!GWKCheckAndComputeSrcOffsets(psJob, pabSuccess, iDstX, iDstY,
                                                padfX, padfY, nSrcXSize,
-@@ -6637,7 +6768,7 @@
+@@ -6637,7 +6844,7 @@
              if (poWK->panUnifiedSrcValid != nullptr &&
                  !CPLMaskGet(poWK->panUnifiedSrcValid, iSrcOffset))
              {
@@ -621,7 +707,7 @@
                  {
                      continue;
                  }
-@@ -6733,10 +6864,10 @@
+@@ -6733,10 +6940,10 @@
      /* -------------------------------------------------------------------- */
      /*      Cleanup and return.                                             */
      /* -------------------------------------------------------------------- */
@@ -636,7 +722,7 @@
  }
  
  static CPLErr GWKNearestByte(GDALWarpKernel *poWK)
-@@ -7695,12 +7826,15 @@
+@@ -7695,12 +7902,15 @@
               poWK->eResample != GRA_Min && poWK->eResample != GRA_Max)
      {
          // Other resample algorithms not permitted here.
@@ -654,7 +740,7 @@
  
      /* -------------------------------------------------------------------- */
      /*      Allocate x,y,z coordinate arrays for transformation ... two     */
-@@ -8893,14 +9027,17 @@
+@@ -8893,14 +9103,17 @@
                          0)
                  {
  #ifdef DEBUG_VERBOSE
@@ -680,7 +766,7 @@
  #endif
                      double dfXMidReprojectedLeftTop = 0;
                      double dfXMidReprojectedRightTop = 0;
-@@ -9208,10 +9345,13 @@
+@@ -9208,10 +9421,13 @@
                      if (iDstX + poWK->nDstXOff == DST_X &&
                          iDstY + poWK->nDstYOff == DST_Y)
                      {
@@ -698,7 +784,7 @@
                      }
  #endif
  #endif
-@@ -9250,8 +9390,11 @@
+@@ -9250,8 +9466,11 @@
                          if (iDstX + poWK->nDstXOff == DST_X &&
                              iDstY + poWK->nDstYOff == DST_Y)
                          {

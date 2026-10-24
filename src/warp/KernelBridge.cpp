@@ -78,6 +78,20 @@ private:
     void* memory;
 };
 
+class AreaRetirement
+{
+public:
+    explicit AreaRetirement(KernelInvocation& invocation) : invocation(invocation)
+    {
+    }
+    ~AreaRetirement()
+    {
+        invocation.RetireArea();
+    }
+private:
+    KernelInvocation& invocation;
+};
+
 int Transform(void* argument, int inverse, int numPoints, double* x, double* y, double* z, int* succeeded)
 {
     return static_cast<KernelInvocation*>(argument)->Transform(inverse != 0 ? KernelTransformDirection::TargetToSource : KernelTransformDirection::SourceToTarget, numPoints, x, y, z, succeeded);
@@ -100,9 +114,18 @@ KernelStatus MapWeaverRunKernel(const KernelRequest* request, const KernelCallba
     {
         return KernelStatus::InvalidArgument;
     }
-    if (request->sampling != KernelSampling::Nearest && request->sampling != KernelSampling::Bilinear)
+    if (request->sampling != KernelSampling::Nearest && request->sampling != KernelSampling::Bilinear && request->sampling != KernelSampling::TargetArea)
     {
         return KernelStatus::UnsupportedSampling;
+    }
+    const auto* const area = request->sampling == KernelSampling::TargetArea ? request->areaProvider : nullptr;
+    if (request->sampling == KernelSampling::TargetArea && (area == nullptr || area->begin == nullptr || area->source == nullptr || area->add == nullptr || area->finish == nullptr || area->retire == nullptr))
+    {
+        return KernelStatus::UnsupportedSampling;
+    }
+    if (area != nullptr && (area->sourceWidth != request->sourceWidth || area->sourceHeight != request->sourceHeight))
+    {
+        return KernelStatus::InvalidArgument;
     }
     ImageLayout sourceLayout;
     ImageLayout targetLayout;
@@ -114,7 +137,8 @@ KernelStatus MapWeaverRunKernel(const KernelRequest* request, const KernelCallba
     {
         return KernelStatus::InvalidArgument;
     }
-    KernelInvocation invocation(*callbacks, *observation);
+    KernelInvocation invocation(*callbacks, *observation, area);
+    AreaRetirement areaRetirement(invocation);
     try
     {
         const auto numSourceElements = sourceLayout.numPixels + WARP_EXTRA_ELTS;
@@ -161,13 +185,13 @@ KernelStatus MapWeaverRunKernel(const KernelRequest* request, const KernelCallba
             sourceBands[band] = reinterpret_cast<GByte*>(source + band * numSourceElements);
             targetBands[band] = reinterpret_cast<GByte*>(target + band * targetLayout.numPixels);
         }
-        // 当前准入只执行中心/四邻核；局部缩小分类/目标面积由后续证书与采样任务实现。
+        // 面积接缝只接受显式权重，不用GDAL经验尺度采样代替后续区域证书/局部分类。
         char xScale[] = "XSCALE=1";
         char yScale[] = "YSCALE=1";
         char* options[]{xScale, yScale, nullptr};
         GDALWarpKernel kernel;
         kernel.papszWarpOptions = options;
-        kernel.eResample = request->sampling == KernelSampling::Nearest ? GRA_NearestNeighbour : GRA_Bilinear;
+        kernel.eResample = request->sampling == KernelSampling::Nearest ? GRA_NearestNeighbour : request->sampling == KernelSampling::Bilinear ? GRA_Bilinear : GRA_Average;
         kernel.eWorkingDataType = GDT_Float32;
         kernel.nBands = 4;
         kernel.nSrcXSize = static_cast<int>(request->sourceWidth);

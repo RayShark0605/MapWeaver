@@ -1,5 +1,6 @@
 #include <catch2/catch_amalgamated.hpp>
 #include "support/KernelFixtures.h"
+#include "warp/AffineAreaKernel.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -16,6 +17,7 @@ struct SampleResult
 {
     KernelStatus status = KernelStatus::NativeFailure;
     std::array<float, 4> rgba{{-7, -7, -7, -7}};
+    KernelObservation observation;
 };
 
 SampleResult Sample(KernelSampling sampling, std::uint32_t width, std::uint32_t height, const std::vector<float>& source, const std::vector<std::uint8_t>& validity, const std::array<double, 6>& affine, bool failForwardCorners = false)
@@ -38,9 +40,17 @@ SampleResult Sample(KernelSampling sampling, std::uint32_t width, std::uint32_t 
     request.targetRgba = result.rgba.data();
     request.targetStrideBytes = sizeof(result.rgba);
     request.targetCapacityBytes = sizeof(result.rgba);
+    const WorkContext context{std::make_shared<StopRecord>(), std::chrono::steady_clock::now() + std::chrono::seconds(30)};
+    AffineAreaKernel area({affine}, {width, height}, fixture.ledger, context);
+    const auto areaProvider = area.GetProvider();
+    if (sampling == KernelSampling::TargetArea)
+    {
+        request.areaProvider = &areaProvider;
+    }
     const auto callbacks = fixture.MakeCallbacks();
     KernelObservation observation;
     result.status = MapWeaverRunKernel(&request, &callbacks, &observation);
+    result.observation = observation;
     return result;
 }
 } // namespace
@@ -106,6 +116,9 @@ TEST_CASE("RotatedAverageKeepsTargetMeasure")
     REQUIRE(sample.status == KernelStatus::Ok);
     CHECK(sample.rgba[0] == Approx(0.5).margin(1e-6));
     CHECK(sample.rgba[3] == 1.0f);
+    CHECK(sample.observation.numAreaPaths == 1);
+    CHECK(sample.observation.numAreaPixels == 1);
+    CHECK(sample.observation.numCoveredAreaPixels == 1);
 }
 
 TEST_CASE("HalfOutsideKeepsFullDenominator")

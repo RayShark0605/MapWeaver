@@ -31,8 +31,8 @@ namespace mapweaver
 {
 namespace detail
 {
-KernelInvocation::KernelInvocation(const KernelCallbacks& callbacks, KernelObservation& observation) noexcept
-    : callbacks(callbacks), observation(observation), previous(currentInvocation)
+KernelInvocation::KernelInvocation(const KernelCallbacks& callbacks, KernelObservation& observation, const KernelAreaProvider* area) noexcept
+    : callbacks(callbacks), observation(observation), previous(currentInvocation), area(area)
 {
     currentInvocation = this;
 }
@@ -200,9 +200,111 @@ void KernelInvocation::EnterPath(const char* name) noexcept
     {
         observation.numBilinearPaths++;
     }
+    else if (std::strcmp(name, "GWKControlledArea") == 0 && area != nullptr)
+    {
+        observation.numAreaPaths++;
+    }
     else
     {
         Fail(KernelStatus::NativeFailure);
+    }
+}
+
+bool KernelInvocation::HasArea() const noexcept
+{
+    return area != nullptr;
+}
+
+bool KernelInvocation::BeginArea(std::uint32_t column, std::uint32_t row, std::uint64_t* numWeights) noexcept
+{
+    if (ShouldStop() || area == nullptr)
+    {
+        return false;
+    }
+    try
+    {
+        Fail(area->begin(area->userData, column, row, numWeights));
+        if (*numWeights > 65536)
+        {
+            Fail(KernelStatus::ResourceExhausted);
+        }
+    }
+    catch (...)
+    {
+        Fail(KernelStatus::NativeFailure);
+    }
+    return !ShouldStop();
+}
+
+bool KernelInvocation::SourceArea(std::uint64_t index, std::uint32_t* column, std::uint32_t* row) noexcept
+{
+    if (ShouldStop() || area == nullptr)
+    {
+        return false;
+    }
+    try
+    {
+        Fail(area->source(area->userData, index, column, row));
+    }
+    catch (...)
+    {
+        Fail(KernelStatus::NativeFailure);
+    }
+    return !ShouldStop();
+}
+
+bool KernelInvocation::AddArea(std::uint64_t index, const float* rgba) noexcept
+{
+    if (ShouldStop() || area == nullptr)
+    {
+        return false;
+    }
+    try
+    {
+        Fail(area->add(area->userData, index, rgba));
+    }
+    catch (...)
+    {
+        Fail(KernelStatus::NativeFailure);
+    }
+    return !ShouldStop();
+}
+
+bool KernelInvocation::FinishArea(float* rgba) noexcept
+{
+    if (ShouldStop() || area == nullptr)
+    {
+        return false;
+    }
+    try
+    {
+        int covered = 0;
+        Fail(area->finish(area->userData, rgba, &covered));
+        if (status == KernelStatus::Ok)
+        {
+            observation.numAreaPixels++;
+            observation.numCoveredAreaPixels += covered != 0 ? 1 : 0;
+        }
+    }
+    catch (...)
+    {
+        Fail(KernelStatus::NativeFailure);
+    }
+    return !ShouldStop();
+}
+
+void KernelInvocation::RetireArea() noexcept
+{
+    if (area != nullptr)
+    {
+        try
+        {
+            area->retire(area->userData);
+        }
+        catch (...)
+        {
+            Fail(KernelStatus::NativeFailure);
+        }
     }
 }
 } // namespace detail
@@ -211,6 +313,34 @@ void KernelInvocation::EnterPath(const char* name) noexcept
 extern "C" bool MapWeaverKernelIsActive() noexcept
 {
     return currentInvocation != nullptr;
+}
+
+extern "C" bool MapWeaverKernelUsesArea() noexcept
+{
+    return currentInvocation != nullptr && currentInvocation->HasArea();
+}
+extern "C" bool MapWeaverKernelBeginArea(std::uint32_t column, std::uint32_t row, std::uint64_t* numWeights) noexcept
+{
+    return currentInvocation != nullptr && currentInvocation->BeginArea(column, row, numWeights);
+}
+extern "C" bool MapWeaverKernelSourceArea(std::uint64_t index, std::uint32_t* column, std::uint32_t* row) noexcept
+{
+    return currentInvocation != nullptr && currentInvocation->SourceArea(index, column, row);
+}
+extern "C" bool MapWeaverKernelAddArea(std::uint64_t index, const float* rgba) noexcept
+{
+    return currentInvocation != nullptr && currentInvocation->AddArea(index, rgba);
+}
+extern "C" bool MapWeaverKernelFinishArea(float* rgba) noexcept
+{
+    return currentInvocation != nullptr && currentInvocation->FinishArea(rgba);
+}
+extern "C" void MapWeaverKernelRetireArea() noexcept
+{
+    if (currentInvocation != nullptr)
+    {
+        currentInvocation->RetireArea();
+    }
 }
 
 extern "C" bool MapWeaverKernelShouldStop() noexcept
