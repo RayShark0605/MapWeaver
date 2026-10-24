@@ -390,6 +390,14 @@ MSVC实测暴露原生分配块头破坏16字节jump-buffer对齐的问题：调
 
 私有准备器只将实际编译依赖闭包内的未修改头文件及原许可复制到具名候选前缀，普通构建不下载；当前C++14编译组合不代表其他平台的头闭包。精确几何权重与最终P/A、Float32舍入仍分开验证；仿射常量Jacobian使源交叠面积比等于目标测度比，不能将此结论套到非线性PROJ。新增依赖范围见[已认可补充](superpowers/specs/2026-10-24-affine-exact-arithmetic-addendum.md)，实际运行层级与下一步仅在[项目状态](STATUS.md)维护。
 
+### 3.16 严格操作后端的资源与数值准入
+
+固定PROJ9.9.0的[公开函数](https://proj.org/en/stable/development/reference/functions.html)、[`ctx.cpp`](https://github.com/OSGeo/PROJ/blob/9.9.0/src/ctx.cpp)、[`malloc.cpp`](https://github.com/OSGeo/PROJ/blob/9.9.0/src/malloc.cpp)用于核对上下文与真实C/C++对象；文件/网络/VFS接口不是普通堆的逐上下文接缝。独立的显式投影及已验证数据库/VFS正逆观察只证明当前原生分配没有自动绑定观察账本，不是A入场绕过、全部内存峰值或后端无法修复的结论。旧解析路径的保守预留没有完整增长界时，不能扩大常数称硬预算。
+
+[SQLite内存接口](https://sqlite.org/c3ref/mem_methods.html)和[配置生命周期](https://sqlite.org/c3ref/c_config_covering_index_scan.html#sqliteconfigmalloc)说明替代allocator作用于整个SQLite实例并受初始化阶段约束；不能随便改现有共享实例或shutdown其他使用者。[UCRT浮点说明](https://learn.microsoft.com/en-us/cpp/c-runtime-library/floating-point-support?view=msvc-170)不是无条件±1ULP定理；固定PROJ投影中的超越函数仍要有实际算术/余项或后端误差依据。私有整数/有理数依赖不自动解决这些问题，也不允许用有限点对照签发区域证书。
+
+新增维护边界建议见[严格操作资源准入补充](superpowers/specs/2026-10-24-strict-operation-resource-admission-addendum.md)；具体数值、原失败、当前是否已获准及下一步只在[项目状态](STATUS.md)维护。不将这份影响说明当作实施许可或完整B通过，不改旧报告。
+
 ## 4. 研究专题与产物入口
 
 | 专题 | 要回答的问题 | 预期产物 |
