@@ -36,7 +36,7 @@ MapWeaver 是一个面向 GIS 地图服务接入、加载、刷新与显示的�
 
 首个产品闭环的总目标见[M01方案](docs/superpowers/specs/2026-10-21-first-product-milestone-outline.md)，第一批边界见已批准的[M01-A技术设计](docs/superpowers/specs/2026-10-21-first-direct-product-loop-design.md)及[最小实施计划](docs/superpowers/plans/2026-10-21-first-direct-product-loop.md)。A完成也不等于重投影批次或完整M01完成。
 
-客户端重投影的源网格、目标面积、受控GDAL派生、预算/停止及核心/GUI衔接方案见[M01-B具体设计草案](docs/superpowers/specs/2026-10-24-first-reprojected-product-loop-design.md)。草案不是现有SDK能力或实施授权；准确审阅边界与进度仍以项目状态为准。
+客户端重投影的源网格、目标面积、受控GDAL派生、预算/停止及核心/GUI衔接方案见[已认可的M01-B具体设计](docs/superpowers/specs/2026-10-24-first-reprojected-product-loop-design.md)及[实施计划](docs/superpowers/plans/2026-10-24-first-reprojected-product-loop.md)。设计认可不等于现有SDK能力或后端通过；准确执行边界与进度仍以项目状态为准。
 
 所有者提供的WMS材料按[真实能力样本说明](tests/fixtures/wms/real-world/README.md)保存为脱敏离线夹具，链接与摘要一一对应，不进入产品安装。[已批准的能力容错与诊断设计](docs/superpowers/specs/2026-10-22-wms-capabilities-tolerance-design.md)区分可恢复偏差、安全边界与需要保持不可用的选择；不以样本存在或设计稿代替兼容性验证。
 

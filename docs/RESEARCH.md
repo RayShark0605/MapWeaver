@@ -203,7 +203,7 @@ V08使用真实产品退出、原日志、新关闭测试配置/构建与新轨�
 
 所有者已选择把受控多模块派生纳入B候选维护范围，不是重新选择底座，也不是批准具体接口或代码。后续书面方案须把拟触及接缝、升级复核负担和退出条件呈现清楚，不预判最终文件数、不预签全部可维护。目标面积真值、真实计量及停止要求不降级，预算硬上界、任意OOM恢复和单次原生调用的可中断性仍须实际证据，不因形成设计而晋级。
 
-固定[GDALWarpKernel源码](https://github.com/OSGeo/gdal/blob/c8b4c45fca87d3e6fbf80e7a7898b8a661ad0edc/alg/gdalwarpkernel.cpp)进一步限定低级候选：第985—1008行构造/析构没有显式分配，`psThreadData`为空时第458—460行走单线程，但不能据此称整个调用零分配或链接闭包已去线程池。第699—720行按逐band连续平面访问，没有交错RGBA的外部stride；第1399—1456行带独立mask会改变Float32分派；第5861—5873、6567—6573、7710—7723行仍有坐标/scratch分配，部分工作结构分配后立即解引用。直接借自有平面调用实际核可避开MEM/上层WarpOperation运行路径，却仍需planar物化计量、带mask真实分支、NULL/部分构造回退和核内检查点。不能靠默认参数、最外层catch或空调用GDAL完成准入。该候选及固定网格/逐中心需求/目标域区间积分被写入[完整B设计草案](superpowers/specs/2026-10-24-first-reprojected-product-loop-design.md)供审阅；尚未产生新运行证据或生产派生。
+固定[GDALWarpKernel源码](https://github.com/OSGeo/gdal/blob/c8b4c45fca87d3e6fbf80e7a7898b8a661ad0edc/alg/gdalwarpkernel.cpp)进一步限定低级候选：第985—1008行构造/析构没有显式分配，`psThreadData`为空时第458—460行走单线程，但不能据此称整个调用零分配或链接闭包已去线程池。第699—720行按逐band连续平面访问，没有交错RGBA的外部stride；第1399—1456行带独立mask会改变Float32分派；第5861—5873、6567—6573、7710—7723行仍有坐标/scratch分配，部分工作结构分配后立即解引用。直接借自有平面调用实际核可避开MEM/上层WarpOperation运行路径，却仍需planar物化计量、带mask真实分支、NULL/部分构造回退和核内检查点。不能靠默认参数、最外层catch或空调用GDAL完成准入。该候选及固定网格/逐中心需求/目标域区间积分已写入[获认可的完整B设计](superpowers/specs/2026-10-24-first-reprojected-product-loop-design.md)，由[实施计划](superpowers/plans/2026-10-24-first-reprojected-product-loop.md)安排真实准入与接线；设计认可和实施前A回归不算新核通过。
 
 ### 3.5 QGIS参数树、数据项与实际加入链路
 
