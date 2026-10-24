@@ -176,6 +176,33 @@ V08使用真实产品退出、原日志、新关闭测试配置/构建与新轨�
 
 本地固定QGIS的[GDAL工具适配](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/qgsgdalutils.cpp)、[栅格投影](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/raster/qgsrasterprojector.cpp)和[采样过滤](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/raster/qgsrasterresamplefilter.cpp)提供MEM步长、明确操作、清理、非线性漏检及halo的静态对照；不继承其QImage/编码色、默认采样、近似阈值、全局状态或fallback。没有运行/修改QGIS，没有复制其GPL实现。本项目后续适配必须保留既有HTTP/XML/PNG、严格操作资源、线性颜色、合成及P08生命周期/预算，不能以选用GDAL为由降低契约。
 
+#### 3.4.1 完整B适配边界的设计输入
+
+以下为2026-10-24对固定源码、现行产品接线、官方资料及重采样文献的定向复核，不是新增后端运行或完整B设计批准。在线获取的四份GDAL原文与独立验证Baseline的对应文件逐字节相同；网页滚动版本只作辅助。原文、来源/长度/摘要、论文选页渲染和独立算术保留在忽略的研究输出，不修改原包、唯一派生patch或正式依赖前缀。
+
+| 资料与准确入口 | 设计输入及不能推导的结论 |
+| --- | --- |
+| 固定`alg/gdalwarpoperation.cpp`第2407—2425行及`alg/gdalwarper.h`第224—232、462—466行，见[执行源码](https://github.com/OSGeo/gdal/blob/c8b4c45fca87d3e6fbf80e7a7898b8a661ad0edc/alg/gdalwarpoperation.cpp#L2407-L2425)和[头文件](https://github.com/OSGeo/gdal/blob/c8b4c45fca87d3e6fbf80e7a7898b8a661ad0edc/alg/gdalwarper.h#L462-L466) | 实际顺序是pre回调、非虚`PerformWarp()`、post回调；当前分支没有一个返回“已自行完成，跳过默认kernel”的处理结果。pre/post可作已测观察点，但不能仅凭字段存在就认定可无修改注入完整自定义采样。post重算还须证明已读源窗口足够、默认核的副作用/分配/失败可接受，不能当免费替换接口 |
+| 固定[内存便捷函数](https://github.com/OSGeo/gdal/blob/c8b4c45fca87d3e6fbf80e7a7898b8a661ad0edc/port/cpl_conv.cpp#L185-L229)与[错误分发](https://github.com/OSGeo/gdal/blob/c8b4c45fca87d3e6fbf80e7a7898b8a661ad0edc/port/cpl_error.cpp#L467-L473)，以及[官方CPL参考](https://gdal.org/en/stable/api/cpl.html) | VSI返回空不自动变成安全可恢复失败：`CPLMalloc()`的部分路径进入`CPLEmergencyError`或`CE_Fatal`，错误handler正常返回后fatal分发仍`abort()`。故只挂分配钩子、加最外层`catch`或记录日志不能证明预算拒绝安全恢复；仍需审计实际调用点、C/C++异常边界及部分构造清理。这是静态风险证据，**不据此归因先前注入点2的访问违例**，也不采用越过C++拥有对象的`longjmp` |
+| 固定QGIS[栅格投影](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/raster/qgsrasterprojector.cpp#L241-L267)第151—152、241—267、487—544行 | `preciseSrcRowCol()`逐目标中心实际变换，与`calcSrcExtent()`基于控制点矩阵取范围是两件事；该矩阵亦用于Exact模式。逐点精确不是保守源窗口证明，参考客户端可用也不能替本项目的目标面积、边界/缺口和预算要求背书 |
+| [PROJ边界变换](https://proj.org/en/stable/development/reference/functions.html#c.proj_trans_bounds)及[GDAL源窗口采样选项](https://gdal.org/en/stable/api/gdalwarp_cpp.html) | PROJ接口按明确数量加密边缘，并区分原轴序下的反经线分裂；GDAL增加`SAMPLE_STEPS`或网格采样可改善所测范围估计。它们不直接给任意非线性映射提供漏取上界、积分误差或数学域断点证明。请求分裂、halo、局部缩小与源分辨率仍须由B适用算法说明，不能以固定加密次数代替 |
+| Heckbert，1989，[论文原件](https://www.cs.cmu.edu/~ph/texfund/texfund.pdf)第3.4.1、3.5.5、3.5.8节（印刷页42、50、53）；[作者所属院校目录](https://www2.eecs.berkeley.edu/Pubs/TechRpts/1989/5504.html) | 定向阅读区分几何映射、重建/预滤波和重采样；局部仿射及椭圆高斯路线是明确的近似选择。它们启发算法分层，不证明本项目“分片常值、完整目标像元面积分母”的特定average已满足；未声称通读论文94页或新增真实大地精度结论 |
+| [pbrt第四版图像纹理](https://www.pbr-book.org/4ed/Textures_and_Materials/Image_Texture#ImageMapFiltering)，第10.4.4节 | EWA以导数、椭圆足迹、Gaussian权重及MIP层级组织各向异性过滤。它是有明确取舍的参考实现，不是目标方形像元box面积积分的同义词；本项目不能悄悄引入该滤波器、overview或几何近似器作为首版average替代。本次只研究，不复制实现、不引入依赖 |
+
+独立解析反例进一步限定“端点/中点收敛就足以取窗口”的推断：在目标单位方形上令`S(u,v)=(u,v+sin(2πu))`。这是全局可逆的剪切，Jacobian行列式恒为1，逆为`(x,y-sin(2πx))`；对`u,v∈{0,1/2,1}`的九点采样只得到`y∈[0,1]`，端点/中点偏差为零，实际`S(1/4,1)=(1/4,2)`、`S(3/4,0)=(3/4,-1)`。因此即使没有折叠，也能漏掉弯曲边缘。独立浮点算术回执中的采样上界为1.0000000000000002、见证值为2；精确解析上界1与该舍入误差分开，不伪装逐位相等。它不是一个真实CRS、PROJ调用或产品测试，也不证明所有已知投影都无法求界。B需区分有解析/区间/已验证误差界的算法与仅经验取样；没有证明时不得把“未取到”误报正常透明或全图成功。
+
+现行正式窄链路已追踪到[`SceneExecution`](../src/runtime/SceneExecution.cpp)、[`DirectGridPlan`](../src/crs/DirectGridPlan.h)及[`BuildGetMapRequest`](../src/wms/GetMapRequest.cpp)：逐可见实例的`SceneItem`目前持有直通计划，请求构造明确核对BBOX与整数尺寸精确重建的轴对齐网格。完整B不仅要去掉`RequiresClientWarp`，还要把不可变操作/资源、源窗口及请求网格、解码后warp、逐源失败和真实拥有期接回同一场景/TaskId/总期限。不能借调研把新公共类型、采样UI或默认换源CRS视为已获批。
+
+**适配层级比较，而非重新选择底座：**
+
+| 层级 | 可承担的责任 | 维护与准入边界 |
+| --- | --- | --- |
+| 仅调参数或延续单文件VSI观察patch | 保留已测行为、分块观察及部分计量 | 不能闭合已证采样差异及未证拥有期/故障/停止；不适合作为完整B正常发布路线，也不追加第二轮试改把旧调查改成通过 |
+| 保留已选GDAL，设计具名、受控的生产级适配 | 在书面设计中明确窗口/采样替换、分配与错误传播、停止/清理责任及与正式场景的接缝 | 这是建议进入的设计路线，**不是已获批实施范围**。先列拟触及模块、不可变原包/重放patch、跨域与故障证据、停止条件及版本升级复核成本，再独立审阅完整设计/计划；不能承诺只改一文件即可满足 |
+| 另换底座、全自研或采用更宽松语义 | 可能改变维护模型或功能边界 | 既定选择和批准契约不自动改变；本轮不采用，也不让所有者重选已经回答的问题。只有具体证据迫使改变既定路线时才提交明确取舍 |
+
+需确认的高影响取舍是：是否接受把受控生产派生的维护范围从旧单文件观察入口扩展到采样执行、分配/错误恢复和停止清理等具名模块；并非重新请求“是否允许写完整B设计”，也不是逐项询问CMake参数、分块大小或采样公式。应先把`alg/gdalwarpoperation.cpp`、`alg/gdalwarpkernel.cpp`及CPL分配/错误路径等拟考察接缝、升级复核负担和退出条件呈现给所有者，不预判必须修改的最终文件数，不承诺全部可维护。等待期间可梳理不依赖该取舍的既有契约/验收，停止依赖它的生产适配方案定稿、公开接口冻结及实现；不创建新后端派生轮次。目标面积真值、真实计量及停止要求不降级，预算硬上界、任意OOM恢复和单次原生调用的可中断性仍须实际证据，不因形成设计而晋级。
+
 ### 3.5 QGIS参数树、数据项与实际加入链路
 
 优先只读核对所有者提供的本地QGIS仓库：HEAD为`35968c35f7e47eb1718465a21624bcf821e7348e`，CMake声明4.3.0/Master，检查时工作树干净，不称正式发布版或已安装程序版本。另以4.2.0固定提交`ec9a7f91d0f39a9b8393af4e37db86bb7e800140`及3.44.0固定提交`5d9ba037df19afd6ff0822d5e4aeef2db5ea2045`对照WMS数据项；没有修改、构建或运行QGIS。4.2手册入口本次重定向testing，不能作为固定4.2手册证据。
