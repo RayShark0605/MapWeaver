@@ -396,7 +396,11 @@ MSVC实测暴露原生分配块头破坏16字节jump-buffer对齐的问题：调
 
 [SQLite内存接口](https://sqlite.org/c3ref/mem_methods.html)和[配置生命周期](https://sqlite.org/c3ref/c_config_covering_index_scan.html#sqliteconfigmalloc)说明替代allocator作用于整个SQLite实例并受初始化阶段约束；不能随便改现有共享实例或shutdown其他使用者。[UCRT浮点说明](https://learn.microsoft.com/en-us/cpp/c-runtime-library/floating-point-support?view=msvc-170)不是无条件±1ULP定理；固定PROJ投影中的超越函数仍要有实际算术/余项或后端误差依据。私有整数/有理数依赖不自动解决这些问题，也不允许用有限点对照签发区域证书。
 
-新增维护边界建议见[严格操作资源准入补充](superpowers/specs/2026-10-24-strict-operation-resource-admission-addendum.md)；具体数值、原失败、当前是否已获准及下一步只在[项目状态](STATUS.md)维护。不将这份影响说明当作实施许可或完整B通过，不改旧报告。
+固定Windows Release归档的只读COFF清点发现13个PROJ编译单元有315份启动初始化指针，`static.cpp`内的工厂对象也确有堆拥有期；这不是315个已分类对象、所有局部static/TLS目录或跨平台数量。私有C入口/PROJ命名空间不能自动隔离通用STL COMDAT；上游[符号生成脚本](https://github.com/OSGeo/PROJ/blob/9.9.0/scripts/create_proj_symbol_rename.sh)只提供起点。实际归档的stream/locale及异常文本导入还要求追踪动态运行库内的拥有资源，不能只替换本库new。
+
+固定`iso19111/internal.cpp`区分Windows stream与SQLite格式化并保留精度处理，不能无证切换分支。内部C++17的无locale、调用者缓冲数字转换可参考[Microsoft charconv说明](https://learn.microsoft.com/en-us/cpp/standard-library/charconv-functions?view=msvc-170)，但须保持原词法/精度并验证实际工具链，不把格式转换等同投影误差证明。SQLite[OS_OTHER配置](https://sqlite.org/compile.html#os_other)允许完全显式的VFS；固定amalgamation在该配置下也会默认NOOP mutex，THREADSAFE=1不是已装真实锁的证明，须显式配置互斥方法并实测。查询[progress handler](https://sqlite.org/c3ref/progress_handler.html)可覆盖step及部分prepare，不代表所有native区段可中断。
+
+新增维护边界见[范围补充](superpowers/specs/2026-10-24-strict-operation-resource-admission-addendum.md)及[完整资源后端设计](superpowers/specs/2026-10-24-strict-operation-resource-backend-design.md)；推荐显式代租约持有共享不可变初始化，最后真实拥有者退出后清理。具体数值、原失败、当前是否已获准及下一步只在[项目状态](STATUS.md)维护。不将研究或设计当作实施许可/完整B通过，不改旧报告。
 
 ## 4. 研究专题与产物入口
 
