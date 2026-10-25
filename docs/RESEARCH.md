@@ -416,6 +416,16 @@ MSVC实测暴露原生分配块头破坏16字节jump-buffer对齐的问题：调
 
 独立只读工具的输出始终`NotQualified`，原归档摘要、逐成员/符号/启动引用及错误原件在忽略输出保留。实际315条初始化引用已逐名称与前序清单核对，但不是315个已分类拥有对象；57,350份PROJ外部定义包含跨对象重复，不能当独立API数量。合成微型COFF、原真实归档及正式回归分别统计；完整C++符号隔离、动态运行库拥有路径和显式代仍是后续硬门。执行命令及语义见[独立验证说明](../tests/operation_backend/README.md)，当前结果只在[项目状态](STATUS.md)维护。
 
+### 3.18 原域分配、异常ABI与物理退额
+
+访问日2026-10-25。[Microsoft new/delete说明](https://learn.microsoft.com/en-us/cpp/cpp/new-and-delete-operators?view=msvc-170)用于核对普通/数组/nothrow与构造失败协议；实际自有夹具另覆盖有尺寸及对齐入口，不从一项malloc替换推导全部C++分配透明。[异常处理模型](https://learn.microsoft.com/en-us/cpp/build/reference/eh-exception-handling-model?view=msvc-170)明确`/EHsc`中的`/EHc`假设C链接函数不抛异常。实际抛出型new桥曾因此产生C4297；改为真实C++链接及精确符号映射后保留原编译选项，而不是压警告或改异常模型。
+
+上述归档格式依据现用于实际自有native夹具的外部定义/引用、weak、COMDAT及原重定位索引保持，并与真实link map的宿主/私有模板并列核对。C分配直接导入及地址槽分别验证；异常RTTI/展开保持可捕获，不等于异常文本/运行库内部堆已计入。`_Xlength_error`、`__std_exception_copy`、`__std_exception_destroy`显式保留为`runtime-owned-deferred`，不借fixture成功放行PROJ。UCRT的`_Avx2WmemEnabledWeakValue`按实际声明及`.bss`是平台分派状态，不能误记不可变影像常量。
+
+[Microsoft make_shared说明](https://learn.microsoft.com/en-us/cpp/standard-library/memory-functions?view=msvc-170#make_shared)区分对象与共享拥有存储，并允许一次物理申请。实际固定工具链头及独立程序进一步确认：最后强引用先销毁对象，再释放控制存储。项目原`AllocationRecord`在对象析构中退账，所以“析构已执行”不等于“已计费的记录存储已free”。free前屏障与仅移动到free后的控制组确认了此时序差异；不据此宣称泄漏、任意OOM或进程RSS超限。
+
+修正需要控制真实释放与原账本扣减的先后，并保持复制共享、独占拆分、失败回滚和跨线程最后释放；增大常数不改变该顺序。候选和兼容边界见[共享账本设计](superpowers/specs/2026-10-25-ledger-physical-retirement-design.md)，重放见[独立工程](../tests/operation_backend/README.md)。具体大小/次数、已执行平台与当前准入只记[STATUS](STATUS.md)；源解释服从实际观察，不用标准库的一般说明覆盖受测实现。
+
 ## 4. 研究专题与产物入口
 
 | 专题 | 要回答的问题 | 预期产物 |
