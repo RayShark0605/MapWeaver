@@ -20,9 +20,20 @@ std::atomic<bool> workerReturned{false};
 HANDLE entered = nullptr;
 HANDLE proceed = nullptr;
 bool controlAfterFree = false;
+thread_local mapweaver::detail::BudgetLedger* allocationLedger = nullptr;
+std::uint64_t usedDuringAllocation = 0;
 
 void* Allocate(const std::size_t numBytes)
 {
+    if (allocationLedger != nullptr)
+    {
+        auto* const ledger = allocationLedger;
+        allocationLedger = nullptr;
+        // 真实new入口重入只读账本；持账本锁物化记录会在此死锁。
+        std::fputs("allocation-hook: before ledger read\n", stderr);
+        usedDuringAllocation = ledger->GetUsedBytes();
+        throw std::bad_alloc();
+    }
     void* const memory = std::malloc(numBytes == 0 ? 1 : numBytes);
     if (memory == nullptr)
     {
@@ -88,9 +99,48 @@ void operator delete[](void* memory, std::size_t) noexcept
     Free(memory);
 }
 
+int ObserveAllocationFailure(const bool split)
+{
+    using namespace mapweaver::detail;
+    BudgetLedger ledger(65536);
+    AllocationLease parent;
+    if (split)
+    {
+        const auto reservation = ledger.TryReserve(65536);
+        if (!reservation.IsSuccess())
+        {
+            return 3;
+        }
+        parent = *reservation.GetValue();
+    }
+    bool failed = false;
+    allocationLedger = &ledger;
+    try
+    {
+        const auto result = split ? ledger.TrySplit(parent, 1024) : ledger.TryReserve(1024);
+    }
+    catch (const std::bad_alloc&)
+    {
+        failed = true;
+    }
+    allocationLedger = nullptr;
+    const auto usedAfter = ledger.GetUsedBytes();
+    const bool satisfied = failed && usedDuringAllocation == (split ? 65536 : 1024) && usedAfter == (split ? 65536 : 0) && parent.GetNumBytes() == (split ? 65536 : 0);
+    std::printf("{\"allocationFailure\":%s,\"split\":%s,\"usedDuringAllocation\":%llu,\"usedAfterFailure\":%llu,\"observedContractSatisfied\":%s}\n", failed ? "true" : "false", split ? "true" : "false", static_cast<unsigned long long>(usedDuringAllocation), static_cast<unsigned long long>(usedAfter), satisfied ? "true" : "false");
+    return satisfied ? 0 : 2;
+}
+
 int main(const int numArguments, char** const arguments)
 {
     using namespace mapweaver::detail;
+    if (numArguments == 2 && std::strcmp(arguments[1], "--reserve-allocation-failure") == 0)
+    {
+        return ObserveAllocationFailure(false);
+    }
+    if (numArguments == 2 && std::strcmp(arguments[1], "--split-allocation-failure") == 0)
+    {
+        return ObserveAllocationFailure(true);
+    }
     if (numArguments == 2 && std::strcmp(arguments[1], "--after-free-control") == 0)
     {
         controlAfterFree = true;

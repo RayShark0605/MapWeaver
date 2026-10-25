@@ -24,7 +24,7 @@ struct OperationMemoryState
 
 namespace
 {
-// 仅覆盖固定账本的AllocationRecord及make_shared控制块；不是后端工作余量。
+// 仅覆盖共享账本的具名AllocationRecord存储；不是后端工作余量。
 // 当前工具链的实际申请必须由独立观察核对，其他配置未因此获得资源准入。
 constexpr std::size_t numLeaseMetadataBytes = 64;
 thread_local OperationScope* currentScope = nullptr;

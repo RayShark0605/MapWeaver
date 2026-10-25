@@ -1,13 +1,18 @@
 #include <catch2/catch_amalgamated.hpp>
 #include "budget/BudgetLedger.h"
 #include "runtime/WorkScheduler.h"
+#include "../support/FailingAllocation.h"
 #include <mapweaver/Runtime.h>
 #include <mapweaver/NotificationTicket.h>
 
 #include <limits>
+#include <array>
+#include <condition_variable>
 #include <mutex>
+#include <new>
 #include <thread>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 using namespace mapweaver;
@@ -103,6 +108,148 @@ TEST_CASE("BudgetReservationSplitDoesNotDoubleChargeOrReleaseChildren")
                         });
     release.join();
     CHECK(ledger.GetUsedBytes() == 0);
+}
+
+TEST_CASE("BudgetLeaseCopiesMovesAndSelfAssignmentKeepOneCharge")
+{
+    BudgetLedger ledger(64);
+    AllocationLease first;
+    {
+        const auto reservation = ledger.TryReserve(48);
+        REQUIRE(reservation.IsSuccess());
+        first = *reservation.GetValue();
+    }
+    auto second = first;
+    first = first;
+    first = std::move(first);
+    CHECK(first.GetNumBytes() == 48);
+    CHECK(ledger.GetUsedBytes() == 48);
+    auto third = std::move(second);
+    CHECK(second.GetNumBytes() == 0);
+    second = third;
+    first = AllocationLease();
+    third = std::move(second);
+    CHECK(second.GetNumBytes() == 0);
+    CHECK(third.GetNumBytes() == 48);
+    CHECK(ledger.GetUsedBytes() == 48);
+    third = AllocationLease();
+    CHECK(ledger.GetUsedBytes() == 0);
+}
+
+TEST_CASE("BudgetRecordAllocationFailureRollsBackCharge")
+{
+    BudgetLedger ledger(64);
+    const auto retained = ledger.TryReserve(16);
+    REQUIRE(retained.IsSuccess());
+    bool failed = false;
+    mapweaver_test::FailAllocationAfter(0);
+    try
+    {
+        const auto reservation = ledger.TryReserve(32);
+    }
+    catch (const std::bad_alloc&)
+    {
+        failed = true;
+    }
+    mapweaver_test::ResetAllocationFailure();
+    CHECK(failed);
+    CHECK(ledger.GetUsedBytes() == 16);
+    CHECK(ledger.TryReserve(48).IsSuccess());
+    CHECK(ledger.GetUsedBytes() == 16);
+}
+
+TEST_CASE("BudgetSplitAllocationFailureKeepsParent")
+{
+    BudgetLedger ledger(64);
+    AllocationLease parent;
+    {
+        const auto reservation = ledger.TryReserve(64);
+        REQUIRE(reservation.IsSuccess());
+        parent = *reservation.GetValue();
+    }
+    bool failed = false;
+    mapweaver_test::FailAllocationAfter(0);
+    try
+    {
+        const auto child = ledger.TrySplit(parent, 32);
+    }
+    catch (const std::bad_alloc&)
+    {
+        failed = true;
+    }
+    mapweaver_test::ResetAllocationFailure();
+    CHECK(failed);
+    CHECK(parent.GetNumBytes() == 64);
+    CHECK(ledger.GetUsedBytes() == 64);
+    {
+        const auto child = ledger.TrySplit(parent, 32);
+        REQUIRE(child.IsSuccess());
+        CHECK(parent.GetNumBytes() == 32);
+        CHECK(child.GetValue()->GetNumBytes() == 32);
+        CHECK(ledger.GetUsedBytes() == 64);
+    }
+    CHECK(ledger.GetUsedBytes() == 32);
+    parent = AllocationLease();
+    CHECK(ledger.GetUsedBytes() == 0);
+}
+
+TEST_CASE("BudgetZeroAndEmptySplitKeepExistingSemantics")
+{
+    BudgetLedger ledger(0);
+    AllocationLease empty;
+    CHECK(ledger.TrySplit(empty, 0).GetStatus().GetCode() == StatusCode::InvalidArgument);
+    {
+        const auto zero = ledger.TryReserve(0);
+        REQUIRE(zero.IsSuccess());
+        empty = *zero.GetValue();
+    }
+    const auto child = ledger.TrySplit(empty, 0);
+    REQUIRE(child.IsSuccess());
+    CHECK(child.GetValue()->GetNumBytes() == 0);
+    CHECK(empty.GetNumBytes() == 0);
+    CHECK(ledger.GetUsedBytes() == 0);
+}
+
+TEST_CASE("BudgetSharedCopiesRetireConcurrently")
+{
+    BudgetLedger ledger(64);
+    std::array<AllocationLease, 4> copies;
+    {
+        const auto reservation = ledger.TryReserve(64);
+        REQUIRE(reservation.IsSuccess());
+        copies.fill(*reservation.GetValue());
+    }
+    std::mutex mutex;
+    std::condition_variable changed;
+    std::size_t numEntered = 0;
+    bool proceed = false;
+    std::array<std::thread, 4> workers;
+    for (std::size_t index = 0; index < workers.size(); index++)
+    {
+        workers[index] = std::thread([&, lease = std::move(copies[index])]() mutable
+        {
+            {
+                std::unique_lock<std::mutex> lock(mutex);
+                numEntered++;
+                changed.notify_all();
+                changed.wait(lock, [&]() { return proceed; });
+            }
+            lease = AllocationLease();
+        });
+    }
+    {
+        std::unique_lock<std::mutex> lock(mutex);
+        changed.wait(lock, [&]() { return numEntered == workers.size(); });
+        CHECK(ledger.GetUsedBytes() == 64);
+        proceed = true;
+    }
+    changed.notify_all();
+    for (auto& worker : workers)
+    {
+        worker.join();
+    }
+    CHECK(ledger.GetUsedBytes() == 0);
+    CHECK(ledger.TryReserve(64).IsSuccess());
 }
 
 TEST_CASE("BudgetLimitsRejectInvalidConfiguration")

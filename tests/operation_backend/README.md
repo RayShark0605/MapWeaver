@@ -58,13 +58,15 @@ Windows独立程序`operation_lease_retirement`只在创建操作域时观察具
 ```powershell
 & (Join-Path $operationBuild 'operation_lease_retirement.exe')
 & (Join-Path $operationBuild 'operation_lease_retirement.exe') --after-free-control
+& (Join-Path $operationBuild 'operation_lease_retirement.exe') --reserve-allocation-failure
+& (Join-Path $operationBuild 'operation_lease_retirement.exe') --split-allocation-failure
 ctest --test-dir $operationBuild -L operation_retirement --output-on-failure --no-tests=error
 ```
 
-观察器的全局new/delete仅在独立测试可执行文件中，不进入Core/SDK/产品。此门槛针对已计费预留记录的物理存储，不宣称观测了全部堆或进程RSS。原A回归与下列诊断子集均不能掩盖完整suite中的失败：
+观察器的全局new/delete仅在独立测试可执行文件中，不进入Core/SDK/产品。两个allocation-failure入口在实际new中重入只读账本后抛出，分别验证原锁外预留回滚及拆分前父状态保持；挂起/超时不能当可恢复失败。free门槛针对已计费预留记录的物理存储，不自动覆盖持有它的其他共享状态，也不宣称观测了全部堆或进程RSS。原A回归与下列诊断子集均不能掩盖完整suite中的失败：
 
 ```powershell
 ctest --test-dir $operationBuild -LE operation_retirement --output-on-failure --no-tests=error
 ```
 
-最后一条仅用于定位原语/隔离已经覆盖的行为，**不是准入命令**。必须同时保留并报告完整suite原退出和元数据门槛。共享账本的待审修正见[真实释放设计](../../docs/superpowers/specs/2026-10-25-ledger-physical-retirement-design.md)；未获具体设计认可时不改账本、不用新SDK覆盖原件，不进入依赖它的静态代/真实后端步骤。
+最后一条仅用于定位原语/隔离已经覆盖的行为，**不是准入命令**。必须同时保留并报告完整suite原退出和元数据门槛。共享账本的已批修正见[真实释放设计](../../docs/superpowers/specs/2026-10-25-ledger-physical-retirement-design.md)；新SDK必须显式指定且不能覆盖原件，门槛不满足时不进入依赖它的静态代/真实后端步骤。

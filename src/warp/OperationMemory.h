@@ -12,7 +12,7 @@ struct OperationMemoryState;
 /**
  * @brief C++14原账本拥有层；提供者和真实块可保留到门面销毁之后。
  * @details 门面不可复制，持有一次显式引用；块、对齐填充和租约元数据先预留。
- * 不修改原账本实现，不设置宿主全局allocator；不代表全部PROJ/CRT已纳入。
+ * 继续使用共享账本，不设置宿主全局allocator；不代表全部PROJ/CRT已纳入。
  */
 class OperationMemoryDomain
 {
