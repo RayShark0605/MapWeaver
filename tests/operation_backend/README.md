@@ -8,6 +8,8 @@
 
 返回固定`schemaVersion=1`、`kind=archive-observation`、`qualification=NotQualified`。`numStartupReferences`只统计实际`.CRT$`重定位，不等于已分类的拥有对象数；函数局部static、动态TLS、运行库隐藏分配、实际链接保留及执行可达性仍需后续源码/链接/运行证据。观察CLI退出0仅表示身份/结构清点成功，不能成为OR-01—OR-18、严格操作、数学证书或产品的Go。
 
+`storageDefinitions`另列可见的外部/局部数据符号，包括没有启动注册的原始指针及未知用户段；不按名字把它们当作POD或不可达。`sectionNumBytes/sectionAlignment`只描述节，**不是对象大小、对齐、容量或预算**；别名、同节多个对象及尾部padding均保留。完整`lifetimeSections`同时记录无重定位的CRT/TLS节，`lifetimeImports`保留守卫、TLS及析构注册线索。无文件载荷的零填充extent不被物化或伪造文件摘要，其`dataSha256`为null。
+
 输入上限为512MiB，所有成员/表/索引/段范围在读取前验证，重复成员、损坏边界、指向辅助记录的引用、weak/COMDAT环及不支持格式明确失败。当前bigobj、导入对象、LTO、ELF、旧行号表与未支持AMD64重定位不被静默放行；支持普通COFF不等于支持Linux/Debug。这里只规定准备工具的输入界，不是后端或进程RSS预算。
 
 完整输出可能含原归档成员名、符号和辅助记录中的构建路径，**必须留在忽略的本地证据目录，不提交、不安装**。输入不被解包、改写或执行；输出独占创建，不覆盖原文件。后续命名空间适配应消费同一结构和原摘要，不复制另一份COFF解析器。
@@ -24,6 +26,18 @@ ctest --test-dir $inventoryBuild -L operation_inventory --output-on-failure --no
 ```
 
 内部unittest数量不叠加到外层CTest独立项数。夹具仅在临时目录生成微型ar/COFF字节，不提交本机原生对象；正向核对具名符号、weak目标、真实索引和启动重定位，负向核对输入拒绝与不覆盖行为。原始失败输出、固定真实库观察和后续修复结果分别保存，不能用合成夹具通过替代实际归档或运行库隔离。
+
+### 固定原包的启动定义关联
+
+`SourceDirectory.py`消费同一只读归档解析器，使用调用者显式提供的MSVC `undname`关联实际启动符号与源码定义。读取的每个原始文件先与锁定PROJ包逐字节比较；记录精确UTF-8字节span、原定义/类型表达式、源/对象/原始符号和工具摘要。声明歧义、缺失、损坏括号、错包或被读取文件的改动均拒绝，不以短成员名后缀、注释或字符串里的伪声明猜测；没有启动目标的库不产生这类关联成功文件。WKT宏仅识别固定调用形式；形变模型定义来自真实包含头，不假装都写在其编译单元正文中。
+
+这不是通用C++语义解析器，不求值初始化式，不证明所有声明/引用、size/alignment、依赖、拥有类别或执行不可达；输出固定`NotQualified/completeDirectory=false`。解名只用于源码定位，原始符号及归档/对象摘要仍保留，不把匿名限定名归一化作为二进制身份通过。编译器布局探针与源锚点清点是两份不同证据。
+
+`$originalSourceRoot`必须是固定原包的原解压而非查询派生树，`$sourceObservationFile`为新的忽略证据路径；本命令不修改原包、源码或归档，不安装或自动搜索解名工具：
+
+```powershell
+& $pythonExecutable -X utf8 -B dependencies/operation/SourceDirectory.py --source-root $originalSourceRoot --source-package $projArchive --archive $originalArchive --sha256 $expectedArchiveSha256 --undname $undnameExecutable --output $sourceObservationFile
+```
 
 ## 显式代控制原语
 

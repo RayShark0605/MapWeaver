@@ -460,6 +460,12 @@ MSVC实测暴露原生分配块头破坏16字节jump-buffer对齐的问题：调
 
 新归档进一步按启动指针定位具体初始化符号并由同工具链解名，另列函数局部guard/TLS/atexit线索。原表13个单元之外，`phi2.cpp`和`projections/gnom.cpp`有数值POD的局部初始化guard，`sqlite3_utils.cpp`还有logger单例；不能只凭guard存在推成拥有堆，也不能只数315个启动指针就宣布目录完整。原/派生同一`gridshift.cpp`匿名命名空间的编译器限定名存在差异，原始符号及相同源摘要/解名分别保留；不通过归一化抹掉身份核对，不把该对照当所有静态对象已分类。
 
+[只读源码关联器](../dependencies/operation/SourceDirectory.py)把启动定义追到固定原包及实际包含头，保留精确UTF-8字节span与原始符号；独立同配置编译探针另得类型大小、对齐和平凡特征。`ParamMapping`包含指针、整数和枚举，存在动态启动注册并不等于具有拥有型构造；反过来，平凡静态原始指针也可能指向后续动态拥有块。因此归档观察新增数据符号及完整CRT/TLS节，节尺寸/对齐与C++对象布局分开，不将数据符号数当拥有对象数。[Microsoft COFF格式](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format)的节/符号偏移只提供二进制位置依据；具体拥有性仍回到源码及运行。
+
+固定源码的[初始化缓存](https://github.com/OSGeo/PROJ/blob/1df2be61c0e4732aa1326126113776b291ae7657/src/initcache.cpp)以常量初始化的指针和计数保存后续分配链，[信息接口](https://github.com/OSGeo/PROJ/blob/1df2be61c0e4732aa1326126113776b291ae7657/src/info.cpp)保存动态searchpath，[锁入口](https://github.com/OSGeo/PROJ/blob/1df2be61c0e4732aa1326126113776b291ae7657/src/mutex.cpp)另有全局recursive_mutex。这些不是315启动指针的完整代表；“当前未观察到调用”不能将其标为静态不可达，也不能由POD或无启动堆推导所有权已闭合。后续须核对实际接缝的可达引用、修改/清理与原资源禁止条件，不能自动扩大上游适配责任表。
+
+[Microsoft局部静态初始化说明](https://learn.microsoft.com/en-us/cpp/build/reference/zc-threadsafeinit-thread-safe-local-static-initialization?view=msvc-170)还明确区分初始化互斥与后续使用同步，并说明守卫依赖UCRT/TLS；本片不通过关闭线程安全选项消除线索。[PROJ上下文接口](https://proj.org/en/stable/development/reference/functions.html#threading-contexts)及Context7只提供公开语义定位，不能替代固定`ctx.cpp`的默认上下文克隆、局部缓存和真实销毁分析。
+
 同时复核[SQLite初始化/关闭](https://sqlite.org/c3ref/initialize.html)及[真实mutex方法](https://sqlite.org/c3ref/mutex_methods.html)：有效shutdown要求全部连接/资源先结束，且不能并发调用；mutex初始化/销毁有真实回调寿命。滚动页面不替代固定amalgamation，尤其不能从OS_OTHER/THREADSAFE推导锁已就绪。本地固定QGIS的上下文创建、当前线程缓存移除和销毁只作清理顺序对照，不提供本项目的预算或失败恢复证书。
 
 ## 4. 研究专题与产物入口

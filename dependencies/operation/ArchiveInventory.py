@@ -3,6 +3,8 @@
 仅支持普通 x64 COFF 和 Microsoft ar 成员/索引。未知 bigobj、LTO、
 导入对象或 ELF 明确拒绝；不下载、解包、链接、执行或重写输入。
 符号索引保留辅助记录所占位置，供后续私有映射消费同一结构。
+存储符号、完整CRT/TLS节及守卫导入另列；没有启动引用不代表没有拥有者。
+节尺寸/对齐不是对象sizeof/alignof，清点器不从名称或平凡存储推导拥有类别。
 """
 
 import argparse
@@ -234,11 +236,42 @@ def ParseObject(data):
             section['relocations'].append(relocation)
             if section['name'].startswith('.CRT$'):
                 startupReferences.append({'sectionIndex': section['index'], 'sectionName': section['name'], **relocation})
+    storageDefinitions = []
+    for symbol in symbols:
+        if symbol['storageClass'] not in (2, 3) or symbol['auxiliaryKind'] is not None or symbol['sectionNumber'] <= 0 or symbol['type'] & 0x30 == 0x20:
+            continue
+        section = sections[symbol['sectionNumber'] - 1]
+        sectionName = section['name']
+        # 展开表及CRT指针表不是C++对象存储；CRT/TLS完整节仍单独保留。
+        # 不按符号名排除原始指针、编译器局部static、模板或未知用户数据。
+        if not section['characteristics'] & 0xc0 or sectionName.split('$', 1)[0] in ('.pdata', '.xdata', '.CRT'):
+            continue
+        Require(symbol['value'] <= section['numRawBytes'], 'storage symbol range escapes section')
+        alignmentCode = (section['characteristics'] >> 20) & 15
+        Require(alignmentCode <= 14, 'reserved COFF storage alignment')
+        storageDefinitions.append({'symbolIndex': symbol['index'], 'name': symbol['name'], 'storageClass': symbol['storageClass'],
+                                   'sectionIndex': section['index'], 'sectionName': sectionName, 'offset': symbol['value'],
+                                   'sectionNumBytes': section['numRawBytes'], 'sectionAlignment': (1 << (alignmentCode - 1)) if alignmentCode else None,
+                                   'writable': bool(section['characteristics'] & 0x80000000), 'threadLocal': sectionName.split('$', 1)[0] == '.tls'})
+    lifetimeSections = []
+    for section in sections:
+        if section['name'].split('$', 1)[0] not in ('.CRT', '.tls'):
+            continue
+        # 无文件有效载荷的零填充节仅记录声明extent，不物化该大小，也不伪造文件摘要。
+        sectionDigest = None
+        if section['rawOffset'] or not section['numRawBytes']:
+            sectionDigest = hashlib.sha256(data[section['rawOffset']:section['rawOffset'] + section['numRawBytes']]).hexdigest()
+        lifetimeSections.append({'sectionIndex': section['index'], 'sectionName': section['name'], 'numBytes': section['numRawBytes'],
+                                 'dataSha256': sectionDigest, 'numRelocations': section['numRelocations']})
     definitions = [symbol['name'] for symbol in symbols if symbol['storageClass'] == 2 and (symbol['sectionNumber'] > 0 or symbol['sectionNumber'] == -1 or symbol['value'] > 0)]
     undefined = [symbol['name'] for symbol in symbols if symbol['storageClass'] == 2 and symbol['sectionNumber'] == 0 and symbol['value'] == 0]
+    lifetimeImports = [name for name in undefined if name.removeprefix('__imp_').startswith('_Init_thread') or
+                       name.removeprefix('__imp_') in ('_tls_index', 'atexit', '_atexit', '_crt_atexit', '_onexit', '_dllonexit', '__dllonexit',
+                                                      '__tlregdtor', '_register_thread_local_exe_atexit_callback', '__cxa_atexit', '__cxa_thread_atexit')]
     return {'format': 'coff-x64', 'machine': machine, 'numSymbolRecords': numSymbols, 'symbolTableOffset': symbolOffset,
             'sections': sections, 'symbols': symbols, 'externalDefinitions': definitions,
-            'undefinedExternals': undefined, 'weakReferences': weakReferences, 'startupReferences': startupReferences}
+            'undefinedExternals': undefined, 'weakReferences': weakReferences, 'startupReferences': startupReferences,
+            'storageDefinitions': storageDefinitions, 'lifetimeSections': lifetimeSections, 'lifetimeImports': lifetimeImports}
 
 
 def ParseLinker(data, ordinal):
@@ -348,7 +381,9 @@ def InspectArchive(archivePath: Path, expectedSha256: str) -> dict:
                                           'numExternalDefinitions': sum(len(obj['externalDefinitions']) for obj in objects),
                                           'numUndefinedExternals': sum(len(obj['undefinedExternals']) for obj in objects),
                                           'numWeakReferences': sum(len(obj['weakReferences']) for obj in objects),
-                                          'numStartupReferences': sum(len(obj['startupReferences']) for obj in objects)}}
+                                          'numStartupReferences': sum(len(obj['startupReferences']) for obj in objects),
+                                          'numStorageDefinitions': sum(len(obj['storageDefinitions']) for obj in objects),
+                                          'numLifetimeSections': sum(len(obj['lifetimeSections']) for obj in objects)}}
 
 
 def Main():

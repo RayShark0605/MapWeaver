@@ -12,6 +12,9 @@ if(NOT MAPWEAVER_OPERATION_EXCEPTION_OBSERVATION)
 add_test(NAME operation_inventory.ArchiveStructure
     COMMAND "${Python3_EXECUTABLE}" -X utf8 -B -m unittest discover -s "${CMAKE_CURRENT_SOURCE_DIR}" -p test_archive_inventory.py -v)
 set_tests_properties(operation_inventory.ArchiveStructure PROPERTIES LABELS operation_inventory TIMEOUT 60)
+add_test(NAME operation_inventory.SourceDefinitions
+    COMMAND "${Python3_EXECUTABLE}" -X utf8 -B -m unittest discover -s "${CMAKE_CURRENT_SOURCE_DIR}" -p test_source_directory.py -v)
+set_tests_properties(operation_inventory.SourceDefinitions PROPERTIES LABELS operation_inventory TIMEOUT 60)
 add_test(NAME operation_isolation.ArchiveNamespace
     COMMAND "${Python3_EXECUTABLE}" -X utf8 -B -m unittest discover -s "${CMAKE_CURRENT_SOURCE_DIR}" -p test_namespace_archives.py -v)
 set_tests_properties(operation_isolation.ArchiveNamespace PROPERTIES LABELS operation_isolation TIMEOUT 60)

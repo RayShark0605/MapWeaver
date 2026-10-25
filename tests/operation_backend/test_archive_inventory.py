@@ -72,6 +72,72 @@ class ArchiveInventoryTests(unittest.TestCase):
         result = self.Inspect(MakeArchive([('comdat.obj', obj)], [('Entry', 0)]))
         self.assertEqual(result['objects'][0]['sections'][1]['comdat'], {'selection': 5, 'associatedSection': 1})
 
+    def test_data_definitions_include_local_raw_owners_without_startup_registration(self):
+        data = MakeObject([Section('.data', b'\0' * 24, characteristics=0xC0400040),
+                           Section('.rdata', b'literal\0', characteristics=0x40300040),
+                           Section('.text', b'\x90' * 8, characteristics=0x60500020)],
+                          [Symbol('cachePointer', section=1, storage=3),
+                           Symbol('cacheCount', section=1, value=16, symbolType=4),
+                           Symbol('literal', section=2),
+                           Symbol('ReadCache', section=3, symbolType=0x20)])
+        result = self.Inspect(MakeArchive([('cache.obj', data)]))
+        obj = result['objects'][0]
+        self.assertEqual(obj['startupReferences'], [])
+        self.assertEqual(obj['storageDefinitions'], [
+            {'symbolIndex': 0, 'name': 'cachePointer', 'storageClass': 3, 'sectionIndex': 1, 'sectionName': '.data', 'offset': 0, 'sectionNumBytes': 24, 'sectionAlignment': 8, 'writable': True, 'threadLocal': False},
+            {'symbolIndex': 1, 'name': 'cacheCount', 'storageClass': 2, 'sectionIndex': 1, 'sectionName': '.data', 'offset': 16, 'sectionNumBytes': 24, 'sectionAlignment': 8, 'writable': True, 'threadLocal': False},
+            {'symbolIndex': 2, 'name': 'literal', 'storageClass': 2, 'sectionIndex': 2, 'sectionName': '.rdata', 'offset': 0, 'sectionNumBytes': 8, 'sectionAlignment': 4, 'writable': False, 'threadLocal': False}])
+        self.assertEqual(result['summary']['numStorageDefinitions'], 3)
+        self.assertEqual(result['qualification'], 'NotQualified')
+
+    def test_data_aliases_and_padding_do_not_turn_section_size_into_object_size(self):
+        data = MakeObject([Section('.data', b'\0' * 32, characteristics=0xC0500040)],
+                          [Symbol('first', section=1), Symbol('sameAddress', section=1),
+                           Symbol('next', section=1, value=16), Symbol('end', section=1, value=32)])
+        result = self.Inspect(MakeArchive([('aliases.obj', data)]))
+        entries = result['objects'][0]['storageDefinitions']
+        self.assertEqual([(entry['name'], entry['offset']) for entry in entries], [('first', 0), ('sameAddress', 0), ('next', 16), ('end', 32)])
+        self.assertTrue(all(entry['sectionNumBytes'] == 32 and entry['sectionAlignment'] == 16 for entry in entries))
+        self.assertTrue(all('numBytes' not in entry and 'alignment' not in entry and 'ownership' not in entry for entry in entries))
+
+    def test_lifetime_sections_record_tls_and_nonrelocatable_crt_bytes(self):
+        data = MakeObject([Section('.tls$AAA', b'\0' * 8, characteristics=0xC0400040),
+                           Section('.CRT$XPU', b'\x01\0\0\0\0\0\0\0'),
+                           Section('.CRT$XCU', b'')],
+                          [Symbol('tlsPointer', section=1, storage=3), Symbol('_Init_thread_header'),
+                           Symbol('_Init_thread_epoch'), Symbol('atexit'), Symbol('__tlregdtor'), Symbol('OtherImport')])
+        result = self.Inspect(MakeArchive([('lifetime.obj', data)]))
+        obj = result['objects'][0]
+        self.assertEqual(obj['startupReferences'], [])
+        self.assertEqual(obj['storageDefinitions'][0]['threadLocal'], True)
+        self.assertEqual(obj['lifetimeImports'], ['_Init_thread_header', '_Init_thread_epoch', 'atexit', '__tlregdtor'])
+        self.assertEqual(obj['lifetimeSections'], [
+            {'sectionIndex': 1, 'sectionName': '.tls$AAA', 'numBytes': 8, 'dataSha256': hashlib.sha256(b'\0' * 8).hexdigest(), 'numRelocations': 0},
+            {'sectionIndex': 2, 'sectionName': '.CRT$XPU', 'numBytes': 8, 'dataSha256': hashlib.sha256(b'\x01\0\0\0\0\0\0\0').hexdigest(), 'numRelocations': 0},
+            {'sectionIndex': 3, 'sectionName': '.CRT$XCU', 'numBytes': 0, 'dataSha256': hashlib.sha256(b'').hexdigest(), 'numRelocations': 0}])
+        self.assertEqual(result['summary']['numLifetimeSections'], 3)
+
+    def test_unwind_metadata_is_not_misreported_as_owning_data(self):
+        data = MakeObject([Section('.xdata', b'\0' * 8), Section('.pdata', b'\0' * 12), Section('.custom', b'\0' * 8)],
+                          [Symbol('$unwind', section=1, storage=3), Symbol('$pdata', section=2, storage=3),
+                           Symbol('unfamiliarData', section=3, storage=3)])
+        result = self.Inspect(MakeArchive([('metadata.obj', data)]))
+        self.assertEqual([entry['name'] for entry in result['objects'][0]['storageDefinitions']], ['unfamiliarData'])
+        self.assertEqual(result['qualification'], 'NotQualified')
+
+    def test_uninitialized_tls_extent_is_not_materialized_or_given_a_fake_file_digest(self):
+        data = bytearray(MakeObject([Section('.tls$BSS', b'', characteristics=0xC0400080)], [Symbol('tlsBuffer', section=1, storage=3)]))
+        struct.pack_into('<I', data, 20 + 16, 512 * 1024)
+        result = self.Inspect(MakeArchive([('tlsbss.obj', data)]))
+        self.assertEqual(result['objects'][0]['lifetimeSections'], [
+            {'sectionIndex': 1, 'sectionName': '.tls$BSS', 'numBytes': 512 * 1024, 'dataSha256': None, 'numRelocations': 0}])
+
+    def test_storage_symbol_outside_its_section_or_reserved_alignment_is_rejected(self):
+        for position, flags, reason in ((9, 0xC0300040, 'storage.*range'), (0, 0xC0F00040, 'alignment')):
+            with self.subTest(position=position, flags=flags):
+                data = MakeObject([Section('.data', b'\0' * 8, characteristics=flags)], [Symbol('pointer', section=1, value=position)])
+                self.Reject(MakeArchive([('badstorage.obj', data)]), reason)
+
     def test_unknown_digest_is_rejected_before_format_parsing(self):
         path = self.root / 'bad.lib'
         path.write_bytes(b'bad format')
