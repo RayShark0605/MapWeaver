@@ -364,3 +364,9 @@ std::size_t MapWeaverOperationAllocationSize(const void* memory) noexcept
 {
     return memory == nullptr ? 0 : ReadBackPointer<NativeBlock>(memory)->numBytes;
 }
+
+OperationStatus MapWeaverOperationCheckStop() noexcept
+{
+    auto* const scope = OperationScope::GetCurrent();
+    return scope == nullptr ? OperationStatus::InvalidArgument : scope->CheckStop();
+}

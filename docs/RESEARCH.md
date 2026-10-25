@@ -420,7 +420,7 @@ MSVC实测暴露原生分配块头破坏16字节jump-buffer对齐的问题：调
 
 访问日2026-10-25。[Microsoft new/delete说明](https://learn.microsoft.com/en-us/cpp/cpp/new-and-delete-operators?view=msvc-170)用于核对普通/数组/nothrow与构造失败协议；实际自有夹具另覆盖有尺寸及对齐入口，不从一项malloc替换推导全部C++分配透明。[异常处理模型](https://learn.microsoft.com/en-us/cpp/build/reference/eh-exception-handling-model?view=msvc-170)明确`/EHsc`中的`/EHc`假设C链接函数不抛异常。实际抛出型new桥曾因此产生C4297；改为真实C++链接及精确符号映射后保留原编译选项，而不是压警告或改异常模型。
 
-上述归档格式依据现用于实际自有native夹具的外部定义/引用、weak、COMDAT及原重定位索引保持，并与真实link map的宿主/私有模板并列核对。C分配直接导入及地址槽分别验证；异常RTTI/展开保持可捕获，不等于异常文本/运行库内部堆已计入。`_Xlength_error`、`__std_exception_copy`、`__std_exception_destroy`显式保留为`runtime-owned-deferred`，不借fixture成功放行PROJ。UCRT的`_Avx2WmemEnabledWeakValue`按实际声明及`.bss`是平台分派状态，不能误记不可变影像常量。
+上述归档格式依据现用于实际自有native夹具的外部定义/引用、weak、COMDAT及原重定位索引保持，并与真实link map的宿主/私有模板并列核对。C分配直接导入及地址槽分别验证；异常RTTI/展开保持可捕获，不等于异常文本/运行库内部堆已计入。`_Xlength_error`、`__std_exception_copy`、`__std_exception_destroy`在原检查点显式保留为`runtime-owned-deferred`；后续候选映射了它们，但真实跨域异常拥有兼容失败，不能借空deferred清单或夹具子集成功放行PROJ。UCRT的`_Avx2WmemEnabledWeakValue`按实际声明及`.bss`是平台分派状态，不能误记不可变影像常量。
 
 [Microsoft make_shared说明](https://learn.microsoft.com/en-us/cpp/standard-library/memory-functions?view=msvc-170#make_shared)区分对象与共享拥有存储，并允许一次物理申请。实际固定工具链头及独立程序进一步确认：最后强引用先销毁对象，再释放控制存储。项目原`AllocationRecord`在对象析构中退账，所以“析构已执行”不等于“已计费的记录存储已free”。free前屏障与仅移动到free后的控制组确认了此时序差异；不据此宣称泄漏、任意OOM或进程RSS超限。
 
@@ -430,7 +430,17 @@ MSVC实测暴露原生分配块头破坏16字节jump-buffer对齐的问题：调
 
 [Microsoft STL实现](https://github.com/microsoft/STL/blob/main/stl/inc/memory)的强引用析构与弱引用控制块释放次序是定位入口，滚动Context7结果不替代实际固定工具链头及原生观察。[C++ Core Guidelines CP.22](https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines#Rconc-unknown)支持避免持锁调用未知代码，但是否存在分配器重入死锁仍须由真实new入口读账本的失败探针判定。[Boost.SmartPtr的intrusive_ref_counter说明](https://www.boost.org/doc/libs/1_92_0/libs/smart_ptr/doc/html/smart_ptr.html#intrusive_ref_counter)提供内嵌强引用的设计对照，本片不因此引入或复制Boost.SmartPtr。核状态的限定维护方案见[补充设计](superpowers/specs/2026-10-25-kernel-state-physical-retirement-design.md)，范围选择与具体稿审批分开。
 
-本地固定QGIS的`src/core/proj/qgsprojutils.cpp`在销毁PROJ上下文前先移除属于当前线程的坐标/CRS缓存，再实际调用context destroy；它有助于核对依赖清理次序，但线程局部缓存不是本项目原账本/最后物理free的证明，不复制其代码或改变本项目代租约路线。
+本地固定QGIS的`src/core/proj/qgsprojutils.cpp`在销毁PROJ上下文前先移除属于当前线程的坐标/CRS缓存，再实际调用context destroy；它有助于核对依赖清理次序，但线程局部缓存不是本项目原账本/最后物理free的证明，不复制其代码或改变本项目代租约路线。另核对固定版本的[freeProj清理](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/proj/qgscoordinatetransform_p.cpp#L549-L577)：它会创建临时context并重新关联遗留PJ再销毁，清理动作本身不能直接当作本项目的零分配/缺额安全证据。QString错误收集及PROJ errno也不能替代CRT异常文本计量或C接缝故障封闭。
+
+### 3.19 异常文本拥有与跨域捕获反例
+
+访问日2026-10-25。在线查阅[Microsoft exception类](https://learn.microsoft.com/en-us/cpp/standard-library/exception-class?view=msvc-170)、[runtime_error类](https://learn.microsoft.com/en-us/cpp/standard-library/runtime-error-class?view=msvc-170)、当前[C++异常契约草案](https://eel.is/c++draft/exception)，并将Microsoft STL的[xthrow.cpp](https://github.com/microsoft/STL/blob/b6f01e438b68ee497f9c08313e49d12bb2f0d8e0/stl/src/xthrow.cpp)及[stdexcept](https://github.com/microsoft/STL/blob/b6f01e438b68ee497f9c08313e49d12bb2f0d8e0/stl/inc/stdexcept)固定到同一具名提交。Context7只定位标准库/运行库层次，不替代当前实际头、对象与原生运行。草案的新constexpr签名不被套为本项目C++14要求。
+
+工具链实际`vcruntime_exception.h`和`std_exception.cpp`表明：标准异常的数据含文本指针及拥有标志，普通拥有文本的copy会调用CRT malloc，destroy调用CRT free；借用常量路径不同。实际`frame.cpp`又区分引用catch与值catch，后者从抛出侧元信息选择copy函数。相同类型名/RTTI并不能保证两份隔离拥有协议在catch复制及析构时配对。在线[copy](https://learn.microsoft.com/en-us/windows/win32/memory/stdexceptioncopy)/[destroy](https://learn.microsoft.com/en-us/windows/win32/memory/stdexceptiondestroy)页面只作符号定位，其中enclave适用范围和copy页面的exception_ptr说明不能代替本工具链行为。另对照[LLVM固定stdexcept实现](https://github.com/llvm/llvm-project/blob/llvmorg-21.1.0/libcxx/src/support/runtime/stdexcept_default.ipp)的复制/拥有组织，不引入libc++或把其ABI套到MSVC。
+
+自有候选的三个私有接缝使长文本、复制/赋值、逐点拒额和停止取得窄RED→GREEN；同一完整测试随后加入双向按值catch，两方向出现访问违例/堆损坏，而未适配对照与引用控制通过。源码解释与实际差分相符，但没有证明任意异常互通实现都不可能。候选未接入正式产品，不能称为A回归或以正式A通过抵消其No-Go；实际数字与原退出只在[STATUS](STATUS.md)维护。
+
+所有者据此选择先形成[封闭异常边界具体稿](superpowers/specs/2026-10-25-operation-exception-boundary-design.md)：保留公共接口和预算，私有异常在内部完成拥有/销毁，边界仅传既有状态/有界诊断。具体稿仍待审，尚未实施其接受面拆分、回调trampoline或新准入。原生故障及旧测试保留，不以把裸异常改成引用捕获、移除失败或包一层noexcept声称修复。源包/工具链原文只作只读研究，不复制标准库实现或改宿主运行库。
 
 ## 4. 研究专题与产物入口
 

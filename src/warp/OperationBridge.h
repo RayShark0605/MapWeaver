@@ -64,4 +64,6 @@ void* MapWeaverOperationAlignedMalloc(std::size_t numBytes, std::size_t alignmen
 void* MapWeaverOperationRealloc(void* memory, std::size_t numBytes) noexcept;
 void MapWeaverOperationFree(void* memory) noexcept;
 std::size_t MapWeaverOperationAllocationSize(const void* memory) noexcept;
+/** @brief 检查当前同步Scope的首失败/停止；缺Scope返回InvalidArgument，不创建隐含拥有者。 */
+mapweaver::detail::OperationStatus MapWeaverOperationCheckStop() noexcept;
 }

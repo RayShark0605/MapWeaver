@@ -1,4 +1,6 @@
 #include <catch2/catch_amalgamated.hpp>
+#include <array>
+#include <cstring>
 #include "warp/OperationMemory.h"
 #include "support/NativeFixture.h"
 #include "support/MemoryProviderProbe.h"
@@ -172,4 +174,186 @@ TEST_CASE("ScalarArraySizedAlignedAndNothrowFormsUsePrivateOwner")
         CHECK(scope.GetStatus() == OperationStatus::Ok);
         CHECK(ledger.GetUsedBytes() == before);
     }
+}
+
+namespace
+{
+struct ErrorObservation
+{
+    const BudgetLedger* ledger;
+    const char* expected;
+    std::array<std::uint64_t, 4> used{};
+    std::array<bool, 4> textMatches{};
+    std::size_t numCalls = 0;
+
+    static void Observe(void* userData, const std::uint32_t stage, const char* message) noexcept
+    {
+        auto* const observation = static_cast<ErrorObservation*>(userData);
+        if (stage < observation->used.size())
+        {
+            observation->used[stage] = observation->ledger->GetUsedBytes();
+            observation->textMatches[stage] = message != nullptr && (observation->expected == nullptr ? message[0] != '\0' : std::strcmp(message, observation->expected) == 0);
+        }
+        observation->numCalls++;
+    }
+};
+
+OperationStatus ReturnErrorStop(void* userData) noexcept
+{
+    return *static_cast<const OperationStatus*>(userData);
+}
+
+void ThrowHostOwnedError(const char* message)
+{
+    throw std::runtime_error(message);
+}
+
+std::uint32_t CatchPrivateOwnedErrorByValue(void (*callback)(const char*), const char* message)
+{
+    try
+    {
+        callback(message);
+    }
+    catch (std::runtime_error error)
+    {
+        return std::strcmp(error.what(), message) == 0 ? 1 : 0;
+    }
+    return 0;
+}
+
+std::uint32_t CatchPrivateOwnedErrorByReference(void (*callback)(const char*), const char* message)
+{
+    try
+    {
+        callback(message);
+    }
+    catch (const std::runtime_error& error)
+    {
+        return std::strcmp(error.what(), message) == 0 ? 1 : 0;
+    }
+    return 0;
+}
+}
+
+TEST_CASE("OwnedStandardExceptionValueCatchKeepsAllocatorPairing")
+{
+    const std::string message(8192, 'e');
+    const BudgetLedger ledger(65536);
+    const OperationMemoryDomain domain(ledger);
+    const auto before = ledger.GetUsedBytes();
+    OperationScope scope(domain.GetProvider(), {});
+    SECTION("host-to-private")
+    {
+        CHECK(OperationFixtureCatchHostErrorByValue(ThrowHostOwnedError, message.c_str()) == 1);
+    }
+    SECTION("private-to-host")
+    {
+        CHECK(OperationFixtureThrowOwnedErrorToHost(message.c_str(), CatchPrivateOwnedErrorByValue) == 1);
+    }
+    CHECK(scope.GetStatus() == OperationStatus::Ok);
+    CHECK(ledger.GetUsedBytes() == before);
+}
+
+TEST_CASE("OwnedStandardExceptionReferenceCatchKeepsAllocatorPairing")
+{
+    const std::string message(8192, 'e');
+    const BudgetLedger ledger(65536);
+    const OperationMemoryDomain domain(ledger);
+    const auto before = ledger.GetUsedBytes();
+    OperationScope scope(domain.GetProvider(), {});
+    CHECK(OperationFixtureCatchHostErrorByReference(ThrowHostOwnedError, message.c_str()) == 1);
+    CHECK(OperationFixtureThrowOwnedErrorToHost(message.c_str(), CatchPrivateOwnedErrorByReference) == 1);
+    CHECK(scope.GetStatus() == OperationStatus::Ok);
+    CHECK(ledger.GetUsedBytes() == before);
+}
+
+TEST_CASE("PrivateExceptionTextCopiesAndAssignmentAreCharged")
+{
+    const std::string message(8192, 'e');
+    const BudgetLedger ledger(65536);
+    const OperationMemoryDomain domain(ledger);
+    const auto before = ledger.GetUsedBytes();
+    mapweaver_operation_test::MemoryProviderProbe probe{domain.GetProvider()};
+    OperationScope scope(probe.GetProvider(), {});
+    ErrorObservation observation{&ledger, message.c_str()};
+    REQUIRE(OperationFixtureErrorCopies(message.c_str(), &observation, ErrorObservation::Observe) == 1);
+    REQUIRE(observation.numCalls == 4);
+    for (std::size_t index = 0; index < observation.used.size(); index++)
+    {
+        CHECK(observation.textMatches[index]);
+    }
+    CHECK(observation.used[0] >= before + 8193);
+    CHECK(observation.used[1] >= before + 2 * 8193);
+    CHECK(observation.used[2] >= before + 3 * 8193);
+    CHECK(observation.used[3] == observation.used[0]);
+    CHECK(probe.numAllocations == 4);
+    CHECK(scope.GetStatus() == OperationStatus::Ok);
+    CHECK(ledger.GetUsedBytes() == before);
+}
+
+TEST_CASE("LengthErrorPayloadUsesPrivateOwnerWhileCaught")
+{
+    const BudgetLedger ledger(65536);
+    const OperationMemoryDomain domain(ledger);
+    const auto before = ledger.GetUsedBytes();
+    mapweaver_operation_test::MemoryProviderProbe probe{domain.GetProvider()};
+    OperationScope scope(probe.GetProvider(), {});
+    ErrorObservation observation{&ledger, nullptr};
+    CHECK(OperationFixtureLengthError(&observation, ErrorObservation::Observe) == 1);
+    CHECK(observation.numCalls == 1);
+    CHECK(observation.textMatches[0]);
+    CHECK(observation.used[0] > before);
+    CHECK(probe.numAllocations > 0);
+    CHECK(scope.GetStatus() == OperationStatus::Ok);
+    CHECK(ledger.GetUsedBytes() == before);
+}
+
+TEST_CASE("ExceptionPayloadFailureKeepsOriginalScopeFailure")
+{
+    const std::string message(8192, 'e');
+    const BudgetLedger ledger(65536);
+    const OperationMemoryDomain domain(ledger);
+    const auto before = ledger.GetUsedBytes();
+    for (std::size_t ordinal = 1; ordinal <= 4; ordinal++)
+    {
+        CAPTURE(ordinal);
+        mapweaver_operation_test::MemoryProviderProbe probe{domain.GetProvider(), 0, ordinal};
+        OperationScope scope(probe.GetProvider(), {});
+        ErrorObservation observation{&ledger, message.c_str()};
+        // 标准异常构造/copy为noexcept；流程结束不是成功，拥有层还须检查原Scope首失败。
+        CHECK(OperationFixtureErrorCopies(message.c_str(), &observation, ErrorObservation::Observe) == 1);
+        CHECK(probe.numAllocations == ordinal);
+        CHECK(scope.GetStatus() == OperationStatus::ResourceExhausted);
+        CHECK(ledger.GetUsedBytes() == before);
+    }
+    OperationScope recovery(domain.GetProvider(), {});
+    ErrorObservation observation{&ledger, message.c_str()};
+    CHECK(OperationFixtureErrorCopies(message.c_str(), &observation, ErrorObservation::Observe) == 1);
+    CHECK(recovery.GetStatus() == OperationStatus::Ok);
+    CHECK(ledger.GetUsedBytes() == before);
+}
+
+TEST_CASE("ExceptionTextCannotBypassStopOrMissingScope")
+{
+    const std::string message(8192, 'e');
+    const BudgetLedger ledger(65536);
+    const OperationMemoryDomain domain(ledger);
+    const auto before = ledger.GetUsedBytes();
+    for (auto reason : {OperationStatus::Canceled, OperationStatus::DeadlineExceeded})
+    {
+        mapweaver_operation_test::MemoryProviderProbe probe{domain.GetProvider()};
+        OperationScope scope(probe.GetProvider(), {&reason, ReturnErrorStop});
+        ErrorObservation observation{&ledger, message.c_str()};
+        CHECK(OperationFixtureErrorCopies(message.c_str(), &observation, ErrorObservation::Observe) == 1);
+        CHECK_FALSE(observation.textMatches[0]);
+        CHECK_FALSE(observation.textMatches[2]);
+        CHECK(scope.GetStatus() == reason);
+        CHECK(probe.numAllocations == 0);
+        CHECK(ledger.GetUsedBytes() == before);
+    }
+    ErrorObservation missing{&ledger, message.c_str()};
+    CHECK(OperationFixtureErrorCopies(message.c_str(), &missing, ErrorObservation::Observe) == 1);
+    CHECK_FALSE(missing.textMatches[0]);
+    CHECK_FALSE(missing.textMatches[2]);
+    CHECK(ledger.GetUsedBytes() == before);
 }

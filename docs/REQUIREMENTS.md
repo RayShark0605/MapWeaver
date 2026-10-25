@@ -36,7 +36,7 @@
 | B19 | 普通文档直接修改对应条目，原则上不留修订记录 | 已确认 | 持续文档约定 | 文档维护检查 | 不丢失当前真实状态和研究来源；专门变更记录文档另行确认用途 |
 | B20 | 头文件注释充分、中文，尽量采用 Doxygen 风格 | 已确认 | 现有基础值/运行时/二维CRS/WMS及场景/帧公开头文件已写中文语义注释 | 随实际源码核对，Doxygen生成及完整SDK文档验收未执行 | 用途、参数返回、单位与 CRS、生命周期、线程、错误与取消语义；不自动填私人作者信息 |
 
-M01已确认的有限切片、版本/链接与平台基线见[里程碑方案](superpowers/specs/2026-10-21-first-product-milestone-outline.md)；[总设计](superpowers/specs/2026-10-21-first-product-milestone-design.md)保留共同契约和未整体批准的提案边界，第一批实际实施以已批准的[M01-A具体设计](superpowers/specs/2026-10-21-first-direct-product-loop-design.md)及[实施计划](superpowers/plans/2026-10-21-first-direct-product-loop.md)为准。B批次仍须独立收敛与审阅。这些选择不改变B01—B20的正式目标，不把设计批准、实现与验收混为同一状态。
+M01已确认的有限切片、版本/链接与平台基线见[里程碑方案](superpowers/specs/2026-10-21-first-product-milestone-outline.md)；[总设计](superpowers/specs/2026-10-21-first-product-milestone-design.md)保留共同契约和未整体批准的提案边界，第一批实际实施以已批准的[M01-A具体设计](superpowers/specs/2026-10-21-first-direct-product-loop-design.md)及[实施计划](superpowers/plans/2026-10-21-first-direct-product-loop.md)为准。B批次已有独立批准的[具体设计](superpowers/specs/2026-10-24-first-reprojected-product-loop-design.md)，后续补充仍分别遵守其范围与审阅门槛。这些选择不改变B01—B20的正式目标，不把设计批准、实现与验收混为同一状态。
 
 ### 2.1 长期扩展要求
 

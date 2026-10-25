@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <limits>
 #include <memory>
 #include <new>
@@ -36,6 +37,98 @@ void ThrowPrivateException()
 {
     throw std::bad_alloc();
 }
+
+void ThrowPrivateOwnedError(const char* message)
+{
+    throw std::runtime_error(message);
+}
+}
+
+std::uint32_t OperationFixtureCatchHostErrorByValue(void (*callback)(const char*), const char* message) noexcept
+{
+    try
+    {
+        callback(message);
+    }
+    catch (std::runtime_error error)
+    {
+        return std::strcmp(error.what(), message) == 0 ? 1 : 0;
+    }
+    catch (...)
+    {
+        return 0;
+    }
+    return 0;
+}
+
+std::uint32_t OperationFixtureThrowOwnedErrorToHost(const char* message, std::uint32_t (*catcher)(void (*)(const char*), const char*)) noexcept
+{
+    try
+    {
+        return catcher(ThrowPrivateOwnedError, message);
+    }
+    catch (...)
+    {
+        return 0;
+    }
+}
+
+std::uint32_t OperationFixtureCatchHostErrorByReference(void (*callback)(const char*), const char* message) noexcept
+{
+    try
+    {
+        callback(message);
+    }
+    catch (const std::runtime_error& error)
+    {
+        return std::strcmp(error.what(), message) == 0 ? 1 : 0;
+    }
+    catch (...)
+    {
+        return 0;
+    }
+    return 0;
+}
+
+std::uint32_t OperationFixtureErrorCopies(const char* message, void* userData, void (*observe)(void*, std::uint32_t, const char*)) noexcept
+{
+    try
+    {
+        const std::runtime_error original(message);
+        observe(userData, 0, original.what());
+        {
+            const std::runtime_error copy(original);
+            observe(userData, 1, copy.what());
+            std::runtime_error assigned("previous");
+            assigned = original;
+            observe(userData, 2, assigned.what());
+        }
+        observe(userData, 3, original.what());
+        return 1;
+    }
+    catch (...)
+    {
+        return 0;
+    }
+}
+
+std::uint32_t OperationFixtureLengthError(void* userData, void (*observe)(void*, std::uint32_t, const char*)) noexcept
+{
+    try
+    {
+        std::string text;
+        text.reserve(std::numeric_limits<std::size_t>::max());
+    }
+    catch (const std::length_error& error)
+    {
+        observe(userData, 0, error.what());
+        return 1;
+    }
+    catch (...)
+    {
+        return 0;
+    }
+    return 0;
 }
 
 std::uint32_t OperationFixtureCreate(void** output) noexcept

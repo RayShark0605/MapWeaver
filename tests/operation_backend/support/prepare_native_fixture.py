@@ -74,22 +74,28 @@ def BuildPolicy(record, data):
         '__imp_calloc': 'MapWeaverOperationCallocImport',
         '__imp_realloc': 'MapWeaverOperationReallocImport',
         '__imp_free': 'MapWeaverOperationFreeImport',
+        '?_Xlength_error@std@@YAXPEBD@Z': '?MapWeaverOperationLengthError@@YAXPEBD@Z',
+        '__std_exception_copy': 'MapWeaverOperationExceptionCopy',
+        '__std_exception_destroy': 'MapWeaverOperationExceptionDestroy',
     }
     preserve = {
         '??_7type_info@@6B@': 'exception-abi', '_CxxThrowException': 'exception-abi', '__CxxFrameHandler4': 'exception-abi',
         '__ImageBase': 'image-constant',
-        '__imp__invoke_watson': 'platform-primitive', 'memset': 'platform-primitive',
+        '__imp__invoke_watson': 'platform-primitive', 'memset': 'platform-primitive', 'memcpy': 'platform-primitive', 'strcmp': 'platform-primitive',
         '?nothrow@std@@3Unothrow_t@1@B': 'image-constant',
         # UCRT头中的零初始化selectany整数，仅供平台宽字符指令分派；不是不可变对象或拥有堆。
         '_Avx2WmemEnabledWeakValue': 'platform-primitive',
-        '?_Xlength_error@std@@YAXPEBD@Z': 'runtime-owned-deferred',
-        '__std_exception_copy': 'runtime-owned-deferred', '__std_exception_destroy': 'runtime-owned-deferred',
     }
-    for name in ('bad_alloc', 'bad_array_new_length', 'exception', 'runtime_error'):
+    for name in ('bad_alloc', 'bad_array_new_length', 'exception', 'runtime_error', 'length_error', 'logic_error'):
         preserve['??_R0?AV' + name + '@std@@@8'] = 'exception-abi'
     bridgeNames = {
         'OperationFixtureCreate', 'OperationFixtureChecksum', 'OperationFixtureDestroy',
         'OperationFixtureAllocationProtocol', 'OperationFixtureCatchHost', 'OperationFixtureCAllocation', 'OperationFixtureThrowToHost', 'OperationFixtureMemoryForms',
+        'OperationFixtureErrorCopies', 'OperationFixtureLengthError',
+        'OperationFixtureCatchHostErrorByValue', 'OperationFixtureThrowOwnedErrorToHost',
+        'OperationFixtureCatchHostErrorByReference',
+        'MapWeaverOperationExceptionCopy', 'MapWeaverOperationExceptionDestroy', 'MapWeaverOperationCheckStop',
+        '?MapWeaverOperationLengthError@@YAXPEBD@Z',
         'MapWeaverOperationMalloc', 'MapWeaverOperationCalloc', 'MapWeaverOperationRealloc',
         'MapWeaverOperationAlignedMalloc', 'MapWeaverOperationFree',
         'MapWeaverOperationMallocImport', 'MapWeaverOperationCallocImport', 'MapWeaverOperationReallocImport', 'MapWeaverOperationFreeImport',
@@ -117,6 +123,7 @@ def BuildPolicy(record, data):
             raise FixtureError('unclassified fixture import: ' + name)
     preserve = {name: category for name, category in preserve.items() if name in symbols}
     knownDirectives = {
+        '   /FAILIFMISMATCH:"_MSC_VER=1900" /FAILIFMISMATCH:"_ITERATOR_DEBUG_LEVEL=0" /FAILIFMISMATCH:"RuntimeLibrary=MD_DynamicRelease" /DEFAULTLIB:"msvcprt" /FAILIFMISMATCH:"annotate_string=0" /FAILIFMISMATCH:"annotate_vector=0" /FAILIFMISMATCH:"_CRT_STDIO_ISO_WIDE_SPECIFIERS=0" /alternatename:_Avx2WmemEnabled=_Avx2WmemEnabledWeakValue /DEFAULTLIB:"MSVCRT" /DEFAULTLIB:"OLDNAMES" ',
         '   /FAILIFMISMATCH:"_MSC_VER=1900" /FAILIFMISMATCH:"_ITERATOR_DEBUG_LEVEL=0" /FAILIFMISMATCH:"RuntimeLibrary=MD_DynamicRelease" /DEFAULTLIB:"msvcprt" /DEFAULTLIB:"MSVCRT" /DEFAULTLIB:"OLDNAMES" ',
         '   /FAILIFMISMATCH:"_CRT_STDIO_ISO_WIDE_SPECIFIERS=0" /alternatename:_Avx2WmemEnabled=_Avx2WmemEnabledWeakValue /FAILIFMISMATCH:"_MSC_VER=1900" /FAILIFMISMATCH:"_ITERATOR_DEBUG_LEVEL=0" /FAILIFMISMATCH:"RuntimeLibrary=MD_DynamicRelease" /DEFAULTLIB:"msvcprt" /FAILIFMISMATCH:"annotate_string=0" /FAILIFMISMATCH:"annotate_vector=0" /DEFAULTLIB:"MSVCRT" /DEFAULTLIB:"OLDNAMES" ',
     }

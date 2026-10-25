@@ -33,7 +33,9 @@ ctest --test-dir $inventoryBuild -L operation_inventory --output-on-failure --no
 
 `support/prepare_native_fixture.py`的分类表**仅适用于本工程两个自有编译单元**，不允许拿来批量放行PROJ/CRT。实际C++17夹具包含`string`、`vector`、`shared_ptr`、标量/数组/对齐/有尺寸/nothrow与构造失败delete，以及C分配导入地址槽；C++14宿主独立交错运行。重命名通用STL模板而保留明确的异常RTTI/展开ABI，抛出型new桥保持C++链接，不能因`extern C`触发`/EHc`的无异常假设。
 
-`_Xlength_error`、`__std_exception_copy`、`__std_exception_destroy`仍是显式`runtime-owned-deferred`入口：保持异常可捕获的行为测试不证明其内部堆已计量。`_Avx2WmemEnabledWeakValue`按实际UCRT声明及`.bss`分类为平台分派原语，不伪称不可变影像常量。完整PROJ启动对象、局部static、文本、数据库及运行库拥有路径须另行闭合。
+`_Xlength_error`、`__std_exception_copy`、`__std_exception_destroy`在原检查点是显式`runtime-owned-deferred`入口。当前独立候选尝试了私有文本分配/复制/销毁及length_error接缝；映射清单中没有deferred项**仍不等于准入**，实际跨宿主按值捕获已经暴露拥有协议不配对，完整suite保持No-Go。文本计量/拒额/停止和引用捕获的窄GREEN不能抵消原生失败。`_Avx2WmemEnabledWeakValue`按实际UCRT声明及`.bss`分类为平台分派原语，不伪称不可变影像常量。完整PROJ启动对象、局部static、文本、数据库及运行库拥有路径须另行闭合。
+
+封闭异常边界的设计方向已选择，具体范围、旧反例保留及新门槛见[待审具体稿](../../docs/superpowers/specs/2026-10-25-operation-exception-boundary-design.md)。具体稿批准前，不改变当前失败用例的标签/通过条件，不启用后续静态代；这些自有测试的抛出函数指针不是正式产品接口。
 
 ### 干净的原生重放
 
@@ -50,6 +52,22 @@ ctest --test-dir $operationBuild --output-on-failure --no-tests=error
 ```
 
 每步检查真实退出码，失败后不继续消费旧候选。准备回执绑定原/派生归档、实际编译命令、映射和所列源码/工具摘要；CMake重配置核对身份，源码过期明确失败。`check_native_link.py`再核对实际weak/COMDAT、导入库及link map中的宿主/私有模板；不能用这项结构检查替代真实块归属、跨线程清理或双向异常测试。
+
+### 异常文本及跨域失败重放
+
+`PrivateExceptionTextCopiesAndAssignmentAreCharged`在真实异常文本存活时读原账本，`LengthErrorPayloadUsesPrivateOwnerWhileCaught`从真实字符串长度错误进入运行路径；复制/赋值申请失败必须反映在原Scope，不能因标准异常构造返回或catch完成就判成功。长文本、缺Scope和原停止控制与此分开。
+
+以下两项直接运行原生程序，预期的契约是安全完成；当前候选实际非零，因此是未通过，不能设WILL_FAIL或只报告脚本退出。两方向分开启动，避免第一处故障掩盖另一方向。未适配对照和引用捕获控制只用于归因，不是后端通过数。
+
+```powershell
+& (Join-Path $operationBuild 'operation_isolation_tests.exe') OwnedStandardExceptionValueCatchKeepsAllocatorPairing -c host-to-private
+& (Join-Path $operationBuild 'operation_isolation_tests.exe') OwnedStandardExceptionValueCatchKeepsAllocatorPairing -c private-to-host
+ctest --test-dir $operationBuild -R 'OwnedExceptionValueCatch|OwnedStandardExceptionReference' --output-on-failure --no-tests=error
+cmake --build $rawBuild --target operation_isolation_tests --parallel 2
+ctest --test-dir $rawBuild -R 'OwnedExceptionValueCatch|OwnedStandardExceptionReference' --output-on-failure --no-tests=error
+```
+
+未适配对照没有私有异常文本计量；其捕获成功只说明故障与本候选的拥有协议隔离有关，不弥补原预算缺口。全量失败与未来封闭异常设计的验证必须分层保留，不能通过删除旧反例宣布已修复裸异常互通。
 
 ### 元数据退额观察不能跳过
 
