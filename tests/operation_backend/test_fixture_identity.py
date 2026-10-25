@@ -29,6 +29,7 @@ class FixtureIdentityTests(unittest.TestCase):
         self.original.write_bytes(b'original identity fixture')
         self.output.write_bytes(b'derived identity fixture')
         self.paths = ['src/warp/OperationBridge.h', 'src/warp/native/OperationAllocators.cpp',
+                      'src/warp/native/OperationBoundary.h',
                       'tests/operation_backend/support/NativeFixture.h', 'tests/operation_backend/support/NativeFixture.cpp',
                       'dependencies/operation/ArchiveInventory.py', 'dependencies/operation/NamespaceArchives.py',
                       'tests/operation_backend/support/prepare_native_fixture.py']
@@ -39,6 +40,7 @@ class FixtureIdentityTests(unittest.TestCase):
             path.write_bytes(name.encode())
             identities[name] = hashlib.sha256(path.read_bytes()).hexdigest()
         self.receipt = {'schemaVersion': 1, 'kind': 'operation-native-fixture', 'qualification': 'NotQualified',
+                        'mode': 'closed',
                         'sourceSha256': hashlib.sha256(self.original.read_bytes()).hexdigest(),
                         'outputSha256': hashlib.sha256(self.output.read_bytes()).hexdigest(), 'sourceInputs': identities,
                         'configuration': {'language': 'C++17', 'crt': 'MD', 'configuration': 'Release', 'compiler': 'MSVC'}}
@@ -80,6 +82,16 @@ class FixtureIdentityTests(unittest.TestCase):
         self.receipt['configuration']['crt'] = 'MD'
         self.receipt['qualification'] = 'Satisfied'
         with self.assertRaisesRegex(self.helper.FixtureError, 'qualification'):
+            self.Verify()
+
+    def test_crossing_receipt_cannot_enter_closed_fixture(self):
+        self.receipt['mode'] = 'crossing-observation'
+        with self.assertRaisesRegex(self.helper.FixtureError, 'mode'):
+            self.Verify()
+
+    def test_legacy_missing_mode_is_not_implicitly_closed(self):
+        del self.receipt['mode']
+        with self.assertRaisesRegex(self.helper.FixtureError, 'mode'):
             self.Verify()
 
 

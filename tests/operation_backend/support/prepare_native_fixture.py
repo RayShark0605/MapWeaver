@@ -16,11 +16,19 @@ from NamespaceArchives import RewriteArchive
 
 SOURCE_INPUTS = (
     'src/warp/OperationBridge.h', 'src/warp/native/OperationAllocators.cpp',
+    'src/warp/native/OperationBoundary.h',
     'tests/operation_backend/support/NativeFixture.h', 'tests/operation_backend/support/NativeFixture.cpp',
     'dependencies/operation/ArchiveInventory.py', 'dependencies/operation/NamespaceArchives.py',
     'tests/operation_backend/support/prepare_native_fixture.py',
 )
 CONFIGURATION = {'language': 'C++17', 'crt': 'MD', 'configuration': 'Release', 'compiler': 'MSVC'}
+OBSERVATION_INPUTS = tuple(name for name in SOURCE_INPUTS if name not in (
+    'src/warp/native/OperationBoundary.h', 'tests/operation_backend/support/NativeFixture.h', 'tests/operation_backend/support/NativeFixture.cpp')) + (
+    'tests/operation_backend/observation/CrossingObservation.h', 'tests/operation_backend/observation/CrossingObservation.cpp')
+CLOSED_ENTRIES = {'OperationFixtureCreate', 'OperationFixtureChecksum', 'OperationFixtureDestroy',
+                  'OperationFixtureAllocationProtocol', 'OperationFixtureCAllocation', 'OperationFixtureMemoryForms',
+                  'OperationFixtureErrorCopies', 'OperationFixtureLengthError', 'OperationFixtureRunBoundary'}
+OBSERVATION_ENTRIES = {'OperationFixtureCatchHostErrorByValue', 'OperationFixtureThrowOwnedErrorToHost', 'OperationFixtureCatchHostErrorByReference'}
 
 
 class FixtureError(ValueError):
@@ -36,19 +44,23 @@ def Digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def VerifyFixtureBindings(receipt, sourceRoot, originalArchive, privateArchive):
+def VerifyFixtureBindings(receipt, sourceRoot, originalArchive, privateArchive, mode='closed'):
     Require(receipt.get('schemaVersion') == 1 and receipt.get('kind') == 'operation-native-fixture' and receipt.get('qualification') == 'NotQualified', 'invalid fixture kind/qualification')
+    Require(mode in ('closed', 'crossing-observation') and receipt.get('mode') == mode, 'fixture mode mismatch')
     Require(receipt.get('configuration') == CONFIGURATION, 'fixture configuration mismatch')
     inputs = receipt.get('sourceInputs')
-    Require(isinstance(inputs, dict) and set(inputs) == set(SOURCE_INPUTS), 'incomplete or foreign source manifest')
+    expectedInputs = SOURCE_INPUTS if mode == 'closed' else OBSERVATION_INPUTS
+    Require(isinstance(inputs, dict) and set(inputs) == set(expectedInputs), 'incomplete or foreign source manifest')
     for name, expected in inputs.items():
         Require(Digest(Path(sourceRoot) / name) == expected, 'fixture source identity mismatch: ' + name)
     Require(Digest(originalArchive) == receipt.get('sourceSha256'), 'original archive identity mismatch')
     Require(Digest(privateArchive) == receipt.get('outputSha256'), 'private archive identity mismatch')
 
 
-def BuildPolicy(record, data):
-    Require(len(record['objects']) == 2 and {PureWindowsPath(obj['memberName']).name for obj in record['objects']} == {'NativeFixture.cpp.obj', 'OperationAllocators.cpp.obj'}, 'this helper only accepts the two named fixture objects')
+def BuildPolicy(record, data, mode='closed'):
+    Require(mode in ('closed', 'crossing-observation'), 'unknown fixture mode')
+    nativeFile = 'NativeFixture.cpp.obj' if mode == 'closed' else 'CrossingObservation.cpp.obj'
+    Require(len(record['objects']) == 2 and {PureWindowsPath(obj['memberName']).name for obj in record['objects']} == {nativeFile, 'OperationAllocators.cpp.obj'}, 'this mode only accepts its two named fixture objects')
     Require(record['summary']['numStartupReferences'] == 0, 'unexpected startup registration in fixture')
     allocatorNames = {
         '??2@YAPEAX_K@Z': '?MapWeaverOperationCppNew@@YAPEAX_K@Z',
@@ -80,6 +92,8 @@ def BuildPolicy(record, data):
     }
     preserve = {
         '??_7type_info@@6B@': 'exception-abi', '_CxxThrowException': 'exception-abi', '__CxxFrameHandler4': 'exception-abi',
+        '__GSHandlerCheck_EH4': 'exception-abi',
+        '__security_check_cookie': 'platform-primitive', '__security_cookie': 'platform-primitive',
         '__ImageBase': 'image-constant',
         '__imp__invoke_watson': 'platform-primitive', 'memset': 'platform-primitive', 'memcpy': 'platform-primitive', 'strcmp': 'platform-primitive',
         '?nothrow@std@@3Unothrow_t@1@B': 'image-constant',
@@ -88,13 +102,11 @@ def BuildPolicy(record, data):
     }
     for name in ('bad_alloc', 'bad_array_new_length', 'exception', 'runtime_error', 'length_error', 'logic_error'):
         preserve['??_R0?AV' + name + '@std@@@8'] = 'exception-abi'
-    bridgeNames = {
-        'OperationFixtureCreate', 'OperationFixtureChecksum', 'OperationFixtureDestroy',
-        'OperationFixtureAllocationProtocol', 'OperationFixtureCatchHost', 'OperationFixtureCAllocation', 'OperationFixtureThrowToHost', 'OperationFixtureMemoryForms',
-        'OperationFixtureErrorCopies', 'OperationFixtureLengthError',
-        'OperationFixtureCatchHostErrorByValue', 'OperationFixtureThrowOwnedErrorToHost',
-        'OperationFixtureCatchHostErrorByReference',
+    entries = CLOSED_ENTRIES if mode == 'closed' else OBSERVATION_ENTRIES
+    bridgeNames = entries | {
+        'OperationFixtureReadUsed',
         'MapWeaverOperationExceptionCopy', 'MapWeaverOperationExceptionDestroy', 'MapWeaverOperationCheckStop',
+        'MapWeaverOperationFail', 'MapWeaverOperationWriteError',
         '?MapWeaverOperationLengthError@@YAXPEBD@Z',
         'MapWeaverOperationMalloc', 'MapWeaverOperationCalloc', 'MapWeaverOperationRealloc',
         'MapWeaverOperationAlignedMalloc', 'MapWeaverOperationFree',
@@ -106,6 +118,7 @@ def BuildPolicy(record, data):
         'DeleteAligned', 'DeleteArrayAligned', 'DeleteSizedAligned', 'DeleteArraySizedAligned', 'DeleteAlignedNothrow', 'DeleteArrayAlignedNothrow',
     }
     definitions = {name for obj in record['objects'] for name in obj['externalDefinitions']}
+    Require({name for name in definitions if name.startswith('OperationFixture')} == entries, 'fixture entry surface mismatch; crossing entries cannot enter closed mode')
     weakNames = {value['name'] for obj in record['objects'] for value in obj['weakReferences']}
     symbols = {value['name'] for obj in record['objects'] for value in obj['symbols'] if value['storageClass'] in (2, 105)}
     rename = {}
@@ -123,6 +136,7 @@ def BuildPolicy(record, data):
             raise FixtureError('unclassified fixture import: ' + name)
     preserve = {name: category for name, category in preserve.items() if name in symbols}
     knownDirectives = {
+        '   /FAILIFMISMATCH:"_MSC_VER=1900" /FAILIFMISMATCH:"_ITERATOR_DEBUG_LEVEL=0" /FAILIFMISMATCH:"RuntimeLibrary=MD_DynamicRelease" /DEFAULTLIB:"msvcprt" /FAILIFMISMATCH:"_CRT_STDIO_ISO_WIDE_SPECIFIERS=0" /alternatename:_Avx2WmemEnabled=_Avx2WmemEnabledWeakValue /FAILIFMISMATCH:"annotate_string=0" /FAILIFMISMATCH:"annotate_vector=0" /DEFAULTLIB:"MSVCRT" /DEFAULTLIB:"OLDNAMES" ',
         '   /FAILIFMISMATCH:"_MSC_VER=1900" /FAILIFMISMATCH:"_ITERATOR_DEBUG_LEVEL=0" /FAILIFMISMATCH:"RuntimeLibrary=MD_DynamicRelease" /DEFAULTLIB:"msvcprt" /FAILIFMISMATCH:"annotate_string=0" /FAILIFMISMATCH:"annotate_vector=0" /FAILIFMISMATCH:"_CRT_STDIO_ISO_WIDE_SPECIFIERS=0" /alternatename:_Avx2WmemEnabled=_Avx2WmemEnabledWeakValue /DEFAULTLIB:"MSVCRT" /DEFAULTLIB:"OLDNAMES" ',
         '   /FAILIFMISMATCH:"_MSC_VER=1900" /FAILIFMISMATCH:"_ITERATOR_DEBUG_LEVEL=0" /FAILIFMISMATCH:"RuntimeLibrary=MD_DynamicRelease" /DEFAULTLIB:"msvcprt" /DEFAULTLIB:"MSVCRT" /DEFAULTLIB:"OLDNAMES" ',
         '   /FAILIFMISMATCH:"_CRT_STDIO_ISO_WIDE_SPECIFIERS=0" /alternatename:_Avx2WmemEnabled=_Avx2WmemEnabledWeakValue /FAILIFMISMATCH:"_MSC_VER=1900" /FAILIFMISMATCH:"_ITERATOR_DEBUG_LEVEL=0" /FAILIFMISMATCH:"RuntimeLibrary=MD_DynamicRelease" /DEFAULTLIB:"msvcprt" /FAILIFMISMATCH:"annotate_string=0" /FAILIFMISMATCH:"annotate_vector=0" /DEFAULTLIB:"MSVCRT" /DEFAULTLIB:"OLDNAMES" ',
@@ -138,12 +152,14 @@ def BuildPolicy(record, data):
     return {'schemaVersion': 1, 'sourceSha256': record['sourceSha256'], 'rename': rename, 'preserve': preserve, 'preserveDirectives': directives}
 
 
-def PrepareFixture(sourceRoot, originalArchive, compileCommands, outputDirectory):
+def PrepareFixture(sourceRoot, originalArchive, compileCommands, outputDirectory, mode='closed'):
     Require(not outputDirectory.exists(), 'fixture output directory already exists')
-    inputs = {name: Digest(sourceRoot / name) for name in SOURCE_INPUTS}
+    names = SOURCE_INPUTS if mode == 'closed' else OBSERVATION_INPUTS
+    inputs = {name: Digest(sourceRoot / name) for name in names}
     commands = json.loads(compileCommands.read_text(encoding='utf-8'))
     selected = []
-    for name in ('src/warp/native/OperationAllocators.cpp', 'tests/operation_backend/support/NativeFixture.cpp'):
+    nativeSource = 'tests/operation_backend/support/NativeFixture.cpp' if mode == 'closed' else 'tests/operation_backend/observation/CrossingObservation.cpp'
+    for name in ('src/warp/native/OperationAllocators.cpp', nativeSource):
         matches = [value for value in commands if Path(value['file']).resolve() == (sourceRoot / name).resolve()]
         Require(len(matches) == 1, 'missing or ambiguous native compile command')
         command = matches[0]['command']
@@ -151,14 +167,14 @@ def PrepareFixture(sourceRoot, originalArchive, compileCommands, outputDirectory
         selected.append(matches[0])
     digest = Digest(originalArchive)
     inventory = InspectArchive(originalArchive, digest)
-    policy = BuildPolicy(inventory, originalArchive.read_bytes())
+    policy = BuildPolicy(inventory, originalArchive.read_bytes(), mode)
     outputDirectory.mkdir(parents=True, exist_ok=False)
     (outputDirectory / 'mapping.json').write_text(json.dumps(policy, indent=2) + '\n', encoding='utf-8')
     receipt = RewriteArchive(originalArchive, digest, policy, outputDirectory / 'private.lib')
-    receipt.update(kind='operation-native-fixture', sourceInputs=inputs, configuration=CONFIGURATION, actualCompileCommands=selected)
-    VerifyFixtureBindings(receipt, sourceRoot, originalArchive, outputDirectory / 'private.lib')
+    receipt.update(kind='operation-native-fixture', mode=mode, sourceInputs=inputs, configuration=CONFIGURATION, actualCompileCommands=selected)
+    VerifyFixtureBindings(receipt, sourceRoot, originalArchive, outputDirectory / 'private.lib', mode)
     (outputDirectory / 'receipt.json').write_text(json.dumps(receipt, indent=2) + '\n', encoding='utf-8')
-    print(json.dumps({key: receipt[key] for key in ('qualification', 'numRenamedSymbols', 'numPreservedSymbols', 'deferredRuntimeOwnedSymbols')}))
+    print(json.dumps({key: receipt[key] for key in ('mode', 'qualification', 'numRenamedSymbols', 'numPreservedSymbols', 'deferredRuntimeOwnedSymbols')}))
 
 
 def Main():
@@ -170,17 +186,18 @@ def Main():
     parser.add_argument('--output-directory', type=Path)
     parser.add_argument('--archive', type=Path)
     parser.add_argument('--receipt', type=Path)
+    parser.add_argument('--mode', choices=('closed', 'crossing-observation'), default='closed')
     arguments = parser.parse_args()
     try:
         for value in (arguments.source_root, arguments.original, arguments.compile_commands, arguments.output_directory, arguments.archive, arguments.receipt):
             Require(value is None or value.is_absolute(), 'all provided fixture paths must be explicit absolute paths')
         if arguments.action == 'prepare':
             Require(arguments.compile_commands is not None and arguments.output_directory is not None, 'prepare requires compile commands and a new output directory')
-            PrepareFixture(arguments.source_root, arguments.original, arguments.compile_commands, arguments.output_directory)
+            PrepareFixture(arguments.source_root, arguments.original, arguments.compile_commands, arguments.output_directory, arguments.mode)
         else:
             Require(arguments.archive is not None and arguments.receipt is not None, 'verify requires archive and receipt')
             receipt = json.loads(arguments.receipt.read_text(encoding='utf-8'))
-            VerifyFixtureBindings(receipt, arguments.source_root, arguments.original, arguments.archive)
+            VerifyFixtureBindings(receipt, arguments.source_root, arguments.original, arguments.archive, arguments.mode)
             InspectArchive(arguments.archive, receipt['outputSha256'])
             print('Native fixture identity verified; not backend qualification')
         return 0

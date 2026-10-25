@@ -31,11 +31,13 @@ ctest --test-dir $inventoryBuild -L operation_inventory --output-on-failure --no
 
 `NamespaceArchives.py`复用只读解析结果，只改显式映射的外部名称，保留原索引、weak目标、COMDAT、辅助记录及重定位，重新生成两个归档索引；未知对象、未分类符号、未允许指令或覆盖输出均拒绝。直接入口为`rewrite --archive <original> --sha256 <digest> --mapping <policy> --output <new-archive> --receipt <new-json>`；具体命令以`--help`为准。原件与派生必须分开，工具成功仍返回`NotQualified`。
 
-`support/prepare_native_fixture.py`的分类表**仅适用于本工程两个自有编译单元**，不允许拿来批量放行PROJ/CRT。实际C++17夹具包含`string`、`vector`、`shared_ptr`、标量/数组/对齐/有尺寸/nothrow与构造失败delete，以及C分配导入地址槽；C++14宿主独立交错运行。重命名通用STL模板而保留明确的异常RTTI/展开ABI，抛出型new桥保持C++链接，不能因`extern C`触发`/EHc`的无异常假设。
+`support/prepare_native_fixture.py`的分类表**仅适用于每种模式的两个具名自有编译单元**，不允许拿来批量放行PROJ/CRT。实际C++17夹具包含`string`、`vector`、`shared_ptr`、标量/数组/对齐/有尺寸/nothrow与构造失败delete，以及C分配导入地址槽；C++14宿主独立交错运行。重命名通用STL模板而保留明确的语言展开ABI，抛出型new桥保持C++链接，不能因`extern C`触发`/EHc`的无异常假设。
 
-`_Xlength_error`、`__std_exception_copy`、`__std_exception_destroy`在原检查点是显式`runtime-owned-deferred`入口。当前独立候选尝试了私有文本分配/复制/销毁及length_error接缝；映射清单中没有deferred项**仍不等于准入**，实际跨宿主按值捕获已经暴露拥有协议不配对，完整suite保持No-Go。文本计量/拒额/停止和引用捕获的窄GREEN不能抵消原生失败。`_Avx2WmemEnabledWeakValue`按实际UCRT声明及`.bss`分类为平台分派原语，不伪称不可变影像常量。完整PROJ启动对象、局部static、文本、数据库及运行库拥有路径须另行闭合。
+`_Xlength_error`、`__std_exception_copy`、`__std_exception_destroy`在原检查点是显式`runtime-owned-deferred`入口。私有文本接缝在同域内计量/释放，但**不支持裸异常跨宿主按值捕获**；原反例仍为No-Go。依据已批补充，正常模式改为`closed`：接受入口只传POD，私有异常由同一编译域的`GuardOperation`捕获、销毁和最后检查，宿主分配/停止异常在C++14侧先封闭；不从空deferred清单推导完整PROJ准入。`_Avx2WmemEnabledWeakValue`及安全cookie按平台分派/语言保护原语分类，不伪称不可变常量，也不关闭GS或压制真实错误。完整PROJ启动对象、局部static、文本、数据库及运行库拥有路径须另行闭合。
 
-封闭异常边界的设计方向已选择，具体范围、旧反例保留及新门槛见[待审具体稿](../../docs/superpowers/specs/2026-10-25-operation-exception-boundary-design.md)。具体稿批准前，不改变当前失败用例的标签/通过条件，不启用后续静态代；这些自有测试的抛出函数指针不是正式产品接口。
+封闭边界的具体范围、旧反例保留及EX门槛见[已批准设计](../../docs/superpowers/specs/2026-10-25-operation-exception-boundary-design.md)。观察源在`observation/`，只有显式`MAPWEAVER_OPERATION_EXCEPTION_OBSERVATION=ON`才编译并注册；回执模式是`crossing-observation`。接受源码及实际原生导出名不含抛出函数/异常对象/what指针；文本比较在私有侧完成后仅输出POD统计。错模式、缺模式及旧源身份在链接前拒绝，不仅依靠CTest标签。
+
+`GuardOperation`只负责本次私有调用的异常/状态边界，不自动拥有或回滚调用者的输出。工作闭包只借用参数，临时RAII清理后才作最后检查；每个实际入口仍须暂存候选并在成功后发布。释放入口按自身无失败协议执行，不能因缺Scope/取消而跳过。原语测试不是尚未接线的真实PROJ create/select/transform/destroy证明。
 
 ### 干净的原生重放
 
@@ -57,17 +59,27 @@ ctest --test-dir $operationBuild --output-on-failure --no-tests=error
 
 `PrivateExceptionTextCopiesAndAssignmentAreCharged`在真实异常文本存活时读原账本，`LengthErrorPayloadUsesPrivateOwnerWhileCaught`从真实字符串长度错误进入运行路径；复制/赋值申请失败必须反映在原Scope，不能因标准异常构造返回或catch完成就判成功。长文本、缺Scope和原停止控制与此分开。
 
-以下两项直接运行原生程序，预期的契约是安全完成；当前候选实际非零，因此是未通过，不能设WILL_FAIL或只报告脚本退出。两方向分开启动，避免第一处故障掩盖另一方向。未适配对照和引用捕获控制只用于归因，不是后端通过数。
+旧跨域路线使用新的独立目录，配置命令与前节相同但raw/private两次均显式增加`-DMAPWEAVER_OPERATION_EXCEPTION_OBSERVATION=ON`，准备器额外传`--mode crossing-observation`。不能复用`closed`的原归档、回执或构建缓存；变量`$observationBuild`与`$observationRawBuild`分别指这两套观察构建。下列原生非零仍是旧互通路线未通过，不能设WILL_FAIL或只报告脚本退出。两方向分开启动，避免第一处故障掩盖另一方向。未适配对照和引用控制只用于归因，不是后端通过数。
 
 ```powershell
-& (Join-Path $operationBuild 'operation_isolation_tests.exe') OwnedStandardExceptionValueCatchKeepsAllocatorPairing -c host-to-private
-& (Join-Path $operationBuild 'operation_isolation_tests.exe') OwnedStandardExceptionValueCatchKeepsAllocatorPairing -c private-to-host
-ctest --test-dir $operationBuild -R 'OwnedExceptionValueCatch|OwnedStandardExceptionReference' --output-on-failure --no-tests=error
-cmake --build $rawBuild --target operation_isolation_tests --parallel 2
-ctest --test-dir $rawBuild -R 'OwnedExceptionValueCatch|OwnedStandardExceptionReference' --output-on-failure --no-tests=error
+& (Join-Path $observationBuild 'operation_isolation_tests.exe') OwnedStandardExceptionValueCatchKeepsAllocatorPairing -c host-to-private
+& (Join-Path $observationBuild 'operation_isolation_tests.exe') OwnedStandardExceptionValueCatchKeepsAllocatorPairing -c private-to-host
+ctest --test-dir $observationBuild --output-on-failure --no-tests=error
+cmake --build $observationRawBuild --target operation_isolation_tests --parallel 2
+ctest --test-dir $observationRawBuild --output-on-failure --no-tests=error
 ```
 
-未适配对照没有私有异常文本计量；其捕获成功只说明故障与本候选的拥有协议隔离有关，不弥补原预算缺口。全量失败与未来封闭异常设计的验证必须分层保留，不能通过删除旧反例宣布已修复裸异常互通。
+未适配对照没有私有异常文本计量；其捕获成功只说明故障与拥有协议隔离有关，不弥补原预算缺口。原完整失败记录与封闭模式验证分层保留；新模式通过不是裸异常互通被修好。`StandardExceptionsStayCatchable`在封闭模式只核对私有内部bad_alloc及宿主自身引用捕获；有拥有文本的私有值捕获与宿主值捕获由另一用例独立核对，不继续交换抛出函数指针。
+
+### 封闭模式的释放、期限与缺失catch负向
+
+`ExceptionTextRetirementKeepsChargeUntilProviderFree`暂停真实异常文本的provider free，读取原账本并尝试占满剩余额度；主线程域门面先退出、另一域继续成功，worker实际free/join之后才归零。`BoundaryDeadlineAndPostCopyStopDenyPublication`让已经物化的块在provider屏障跨过同一个原单调期限，放行后必须退块且拒绝输出；另在同一CTest进程内逐真实检查序号停止。循环/重复数不累加到独立用例总数。
+
+`support/check_boundary_mutation.py`在新的隔离源副本去掉catch，先运行正常控制，再令真实runtime_error越过剩余noexcept门；原生必须保持精确非零终止。正常接受表本来会拒绝该变体新出现的`__std_terminate`，工具只在负向副本显式保留它以便到达原生终止，**不修改仓库接受表**。原件、原失败及副本回执保留；工具退出0只说明负向诊断复现，不计入接受工程的原生通过数。调用前同样加载已验证工具链，输出目录必须全新。
+
+```powershell
+& $pythonExecutable -X utf8 -B tests/operation_backend/support/check_boundary_mutation.py --source-root $sourceRoot --core-sdk $coreSdkPrefix --test-prefix $testDependencyPrefix --output-root $mutationOutput --cmake $cmakeExecutable --python $pythonExecutable
+```
 
 ### 元数据退额观察不能跳过
 

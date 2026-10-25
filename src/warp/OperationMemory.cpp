@@ -160,7 +160,18 @@ void* AllocateNative(const OperationMemoryProvider& owner, const std::size_t req
         scope->Fail(OperationStatus::ResourceExhausted);
         return nullptr;
     }
-    void* const storage = owner.allocate(owner.userData, numPhysicalBytes, alignof(NativeBlock));
+    void* storage = nullptr;
+    try
+    {
+        storage = owner.allocate(owner.userData, numPhysicalBytes, alignof(NativeBlock));
+    }
+    catch (...)
+    {
+        // 运行于C++14拥有侧；callback异常在此销毁，不进入私有标准库的捕获/复制域。
+        // 仅对未交出块的失败返回封闭，不承诺回收违反协议后隐藏的分配。
+        scope->Fail(OperationStatus::NativeFailure);
+        return nullptr;
+    }
     if (storage == nullptr)
     {
         scope->Fail(OperationStatus::ResourceExhausted);
@@ -369,4 +380,60 @@ OperationStatus MapWeaverOperationCheckStop() noexcept
 {
     auto* const scope = OperationScope::GetCurrent();
     return scope == nullptr ? OperationStatus::InvalidArgument : scope->CheckStop();
+}
+
+OperationStatus MapWeaverOperationFail(const OperationStatus failure) noexcept
+{
+    auto* const scope = OperationScope::GetCurrent();
+    if (scope == nullptr)
+    {
+        return OperationStatus::InvalidArgument;
+    }
+    switch (failure)
+    {
+    case OperationStatus::Ok:
+        break;
+    case OperationStatus::InvalidArgument:
+    case OperationStatus::ResourceExhausted:
+    case OperationStatus::Canceled:
+    case OperationStatus::DeadlineExceeded:
+    case OperationStatus::NativeFailure:
+        scope->Fail(failure);
+        break;
+    default:
+        scope->Fail(OperationStatus::NativeFailure);
+        break;
+    }
+    return scope->GetStatus();
+}
+
+void MapWeaverOperationWriteError(OperationStatus status, OperationError* error) noexcept
+{
+    if (error == nullptr)
+    {
+        return;
+    }
+    const char* message = "Operation failed";
+    switch (status)
+    {
+    case OperationStatus::Ok: message = ""; break;
+    case OperationStatus::InvalidArgument: message = "Invalid operation input"; break;
+    case OperationStatus::ResourceExhausted: message = "Operation resource limit"; break;
+    case OperationStatus::Canceled: message = "Operation canceled"; break;
+    case OperationStatus::DeadlineExceeded: message = "Operation deadline exceeded"; break;
+    case OperationStatus::NativeFailure: break;
+    default: status = OperationStatus::NativeFailure; break;
+    }
+    error->status = status;
+    if (error->capacity == 0 || error->message == nullptr)
+    {
+        return;
+    }
+    std::size_t index = 0;
+    while (index < error->capacity - 1 && message[index] != '\0')
+    {
+        error->message[index] = message[index];
+        index++;
+    }
+    error->message[index] = '\0';
 }

@@ -440,7 +440,13 @@ MSVC实测暴露原生分配块头破坏16字节jump-buffer对齐的问题：调
 
 自有候选的三个私有接缝使长文本、复制/赋值、逐点拒额和停止取得窄RED→GREEN；同一完整测试随后加入双向按值catch，两方向出现访问违例/堆损坏，而未适配对照与引用控制通过。源码解释与实际差分相符，但没有证明任意异常互通实现都不可能。候选未接入正式产品，不能称为A回归或以正式A通过抵消其No-Go；实际数字与原退出只在[STATUS](STATUS.md)维护。
 
-所有者据此选择先形成[封闭异常边界具体稿](superpowers/specs/2026-10-25-operation-exception-boundary-design.md)：保留公共接口和预算，私有异常在内部完成拥有/销毁，边界仅传既有状态/有界诊断。具体稿仍待审，尚未实施其接受面拆分、回调trampoline或新准入。原生故障及旧测试保留，不以把裸异常改成引用捕获、移除失败或包一层noexcept声称修复。源包/工具链原文只作只读研究，不复制标准库实现或改宿主运行库。
+所有者据此选择先形成[封闭异常边界具体稿](superpowers/specs/2026-10-25-operation-exception-boundary-design.md)：保留公共接口和预算，私有异常在内部完成拥有/销毁，边界仅传既有状态/有界诊断。具体稿随后已获所有者明确认可，接受面拆分、宿主回调封闭及EX门槛按原任务2自审步骤实施；具体批准仍不替代实际准入。原生故障及旧测试保留，不以把裸异常改成引用捕获、移除失败或包一层noexcept声称修复。源包/工具链原文只作只读研究，不复制标准库实现或改宿主运行库。
+
+封闭原语把private内的throw/catch值对象与宿主自身控制分开；原生入口经同域catch销毁异常后读取首失败/最后停止，诊断只写固定有界文本。宿主allocate callback的异常必须先在C++14侧封闭；原缺该保护的真实终止与修正后返回状态分别保留。无失败返回槽的free/retain/release仍只接受已审阅自有非抛出实现，不把任意违反协议的callback隐藏分配或未完成清理称为可恢复。
+
+本次实际编译增加GS展开/安全cookie引用。依据[Microsoft GS说明](https://learn.microsoft.com/en-us/cpp/build/reference/gs-buffer-security-check?view=msvc-170)及[cookie初始化说明](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/security-init-cookie?view=msvc-170)，结合实际链接的`gshandlereh4`、`amdsecgs`及`gs_cookie`对象，将其逐项归为语言展开/平台保护原语；不关闭GS，不把可变cookie当不可变影像常量。未知指令顺序先拒绝，再按实际固定对象核对，不用通配std放行。
+
+缺失catch的隔离源变体先被正常准备器拒绝新增`__std_terminate`；仅在负向副本加入该具名保留后，真实普通工作控制通过、错误路径发生原生终止，证明noexcept单独不构成封闭。该诊断工具返回0不意味着变体可恢复，也不计入后端通过数。接受/观察两套源和模式身份、真实释放屏障及原单调期限的结果见[STATUS](STATUS.md)；不将本片推为真实PROJ全量资源、任何指令OOM或其他平台通过。
 
 ## 4. 研究专题与产物入口
 

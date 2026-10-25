@@ -66,4 +66,8 @@ void MapWeaverOperationFree(void* memory) noexcept;
 std::size_t MapWeaverOperationAllocationSize(const void* memory) noexcept;
 /** @brief 检查当前同步Scope的首失败/停止；缺Scope返回InvalidArgument，不创建隐含拥有者。 */
 mapweaver::detail::OperationStatus MapWeaverOperationCheckStop() noexcept;
+/** @brief 登记当前Scope首失败，未知状态归NativeFailure；不捕获或传递异常对象。 */
+mapweaver::detail::OperationStatus MapWeaverOperationFail(mapweaver::detail::OperationStatus failure) noexcept;
+/** @brief 仅写固定有界诊断，不申请内存、不回显原生文本；error为空允许，容量包含终止符。 */
+void MapWeaverOperationWriteError(mapweaver::detail::OperationStatus status, mapweaver::detail::OperationError* error) noexcept;
 }

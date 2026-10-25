@@ -1,4 +1,5 @@
 #include "NativeFixture.h"
+#include "warp/native/OperationBoundary.h"
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -33,102 +34,6 @@ struct alignas(64) AlignedValue
     unsigned char bytes[64];
 };
 
-void ThrowPrivateException()
-{
-    throw std::bad_alloc();
-}
-
-void ThrowPrivateOwnedError(const char* message)
-{
-    throw std::runtime_error(message);
-}
-}
-
-std::uint32_t OperationFixtureCatchHostErrorByValue(void (*callback)(const char*), const char* message) noexcept
-{
-    try
-    {
-        callback(message);
-    }
-    catch (std::runtime_error error)
-    {
-        return std::strcmp(error.what(), message) == 0 ? 1 : 0;
-    }
-    catch (...)
-    {
-        return 0;
-    }
-    return 0;
-}
-
-std::uint32_t OperationFixtureThrowOwnedErrorToHost(const char* message, std::uint32_t (*catcher)(void (*)(const char*), const char*)) noexcept
-{
-    try
-    {
-        return catcher(ThrowPrivateOwnedError, message);
-    }
-    catch (...)
-    {
-        return 0;
-    }
-}
-
-std::uint32_t OperationFixtureCatchHostErrorByReference(void (*callback)(const char*), const char* message) noexcept
-{
-    try
-    {
-        callback(message);
-    }
-    catch (const std::runtime_error& error)
-    {
-        return std::strcmp(error.what(), message) == 0 ? 1 : 0;
-    }
-    catch (...)
-    {
-        return 0;
-    }
-    return 0;
-}
-
-std::uint32_t OperationFixtureErrorCopies(const char* message, void* userData, void (*observe)(void*, std::uint32_t, const char*)) noexcept
-{
-    try
-    {
-        const std::runtime_error original(message);
-        observe(userData, 0, original.what());
-        {
-            const std::runtime_error copy(original);
-            observe(userData, 1, copy.what());
-            std::runtime_error assigned("previous");
-            assigned = original;
-            observe(userData, 2, assigned.what());
-        }
-        observe(userData, 3, original.what());
-        return 1;
-    }
-    catch (...)
-    {
-        return 0;
-    }
-}
-
-std::uint32_t OperationFixtureLengthError(void* userData, void (*observe)(void*, std::uint32_t, const char*)) noexcept
-{
-    try
-    {
-        std::string text;
-        text.reserve(std::numeric_limits<std::size_t>::max());
-    }
-    catch (const std::length_error& error)
-    {
-        observe(userData, 0, error.what());
-        return 1;
-    }
-    catch (...)
-    {
-        return 0;
-    }
-    return 0;
 }
 
 std::uint32_t OperationFixtureCreate(void** output) noexcept
@@ -200,54 +105,25 @@ std::uint32_t OperationFixtureAllocationProtocol(const std::uint32_t mode) noexc
     }
 }
 
-std::uint32_t OperationFixtureCatchHost(void (*callback)()) noexcept
+std::uint32_t OperationFixtureCAllocation(void* userData) noexcept
 {
-    try
-    {
-        callback();
-        return 0;
-    }
-    catch (const std::runtime_error&)
-    {
-        return 1;
-    }
-    catch (...)
-    {
-        return 0;
-    }
-}
-
-std::uint32_t OperationFixtureCAllocation(void* userData, std::uint64_t (*getUsed)(void*)) noexcept
-{
-    const auto before = getUsed(userData);
+    const auto before = OperationFixtureReadUsed(userData);
     void* const memory = std::calloc(4, 32);
     if (memory == nullptr)
     {
         return 0;
     }
-    const bool charged = getUsed(userData) > before + 128;
+    const bool charged = OperationFixtureReadUsed(userData) > before + 128;
     void* const replacement = std::realloc(memory, 256);
-    const bool grown = replacement != nullptr && getUsed(userData) > before + 256;
+    const bool grown = replacement != nullptr && OperationFixtureReadUsed(userData) > before + 256;
     std::free(replacement == nullptr ? memory : replacement);
-    return charged && grown && getUsed(userData) == before ? 1 : 0;
+    return charged && grown && OperationFixtureReadUsed(userData) == before ? 1 : 0;
 }
 
-std::uint32_t OperationFixtureThrowToHost(std::uint32_t (*catcher)(void (*)())) noexcept
-{
-    try
-    {
-        return catcher(ThrowPrivateException);
-    }
-    catch (...)
-    {
-        return 0;
-    }
-}
-
-std::uint32_t OperationFixtureMemoryForms(const std::uint32_t mode, void* userData, std::uint64_t (*getUsed)(void*)) noexcept
+std::uint32_t OperationFixtureMemoryForms(const std::uint32_t mode, void* userData) noexcept
 {
     constexpr auto alignment = static_cast<std::align_val_t>(64);
-    const auto before = getUsed(userData);
+    const auto before = OperationFixtureReadUsed(userData);
     void* memory = nullptr;
     try
     {
@@ -267,7 +143,7 @@ std::uint32_t OperationFixtureMemoryForms(const std::uint32_t mode, void* userDa
         {
             return 0;
         }
-        const bool charged = getUsed(userData) > before + 128;
+        const bool charged = OperationFixtureReadUsed(userData) > before + 128;
         const bool aligned = (mode < 4 || mode == 8 || mode == 9) || reinterpret_cast<std::uintptr_t>(memory) % 64 == 0;
         switch (mode)
         {
@@ -285,10 +161,115 @@ std::uint32_t OperationFixtureMemoryForms(const std::uint32_t mode, void* userDa
         case 11: ::operator delete[](memory, std::size_t(128), alignment); break;
         default: return 0;
         }
-        return charged && aligned && getUsed(userData) == before ? 1 : 0;
+        return charged && aligned && OperationFixtureReadUsed(userData) == before ? 1 : 0;
     }
     catch (...)
     {
         return 0;
     }
+}
+
+namespace
+{
+void ObserveError(void* ledger, OperationFixtureErrorStats* statistics, const std::uint32_t stage, const char* message, const char* expected) noexcept
+{
+    statistics->usedBytes[stage] = OperationFixtureReadUsed(ledger);
+    statistics->textMatches[stage] = message != nullptr && (expected == nullptr ? message[0] != '\0' : std::strcmp(message, expected) == 0);
+    statistics->numObservations++;
+}
+
+std::uint64_t RunBoundaryWork(const std::uint32_t mode, const char* message)
+{
+    if (mode == 0)
+    {
+        const NativeValue value;
+        return value.text.size() + value.numbers.size() + *value.shared;
+    }
+    if (mode == 1)
+    {
+        throw std::runtime_error(message);
+    }
+    if (mode == 2)
+    {
+        std::string text;
+        text.reserve(std::numeric_limits<std::size_t>::max());
+    }
+    if (mode == 3)
+    {
+        throw std::bad_alloc();
+    }
+    if (mode == 4)
+    {
+        try
+        {
+            throw std::runtime_error(message);
+        }
+        catch (const std::runtime_error error)
+        {
+            const std::runtime_error copied(error);
+            return std::strcmp(error.what(), message) == 0 && std::strcmp(copied.what(), message) == 0 ? 17 : 0;
+        }
+    }
+    return 0;
+}
+}
+
+std::uint32_t OperationFixtureErrorCopies(const char* message, void* ledger, OperationFixtureErrorStats* statistics) noexcept
+{
+    try
+    {
+        const std::runtime_error original(message);
+        ObserveError(ledger, statistics, 0, original.what(), message);
+        {
+            const std::runtime_error copy(original);
+            ObserveError(ledger, statistics, 1, copy.what(), message);
+            std::runtime_error assigned("previous");
+            assigned = original;
+            ObserveError(ledger, statistics, 2, assigned.what(), message);
+        }
+        ObserveError(ledger, statistics, 3, original.what(), message);
+        return 1;
+    }
+    catch (...)
+    {
+        return 0;
+    }
+}
+
+std::uint32_t OperationFixtureLengthError(void* ledger, OperationFixtureErrorStats* statistics) noexcept
+{
+    try
+    {
+        std::string text;
+        text.reserve(std::numeric_limits<std::size_t>::max());
+    }
+    catch (const std::length_error& error)
+    {
+        ObserveError(ledger, statistics, 0, error.what(), nullptr);
+        return 1;
+    }
+    catch (...)
+    {
+        return 0;
+    }
+    return 0;
+}
+
+mapweaver::detail::OperationStatus OperationFixtureRunBoundary(const std::uint32_t mode, const char* message, std::uint64_t* output, mapweaver::detail::OperationError* error) noexcept
+{
+    std::uint64_t candidate = 0;
+    const auto status = mapweaver::detail::GuardOperation(error, [&]()
+    {
+        if (output == nullptr || message == nullptr || mode > 4)
+        {
+            return mapweaver::detail::OperationStatus::InvalidArgument;
+        }
+        candidate = RunBoundaryWork(mode, message);
+        return mapweaver::detail::OperationStatus::Ok;
+    });
+    if (status == mapweaver::detail::OperationStatus::Ok)
+    {
+        *output = candidate;
+    }
+    return status;
 }
