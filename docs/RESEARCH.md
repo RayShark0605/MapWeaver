@@ -402,6 +402,20 @@ MSVC实测暴露原生分配块头破坏16字节jump-buffer对齐的问题：调
 
 新增维护边界见[范围补充](superpowers/specs/2026-10-24-strict-operation-resource-admission-addendum.md)及[完整资源后端设计](superpowers/specs/2026-10-24-strict-operation-resource-backend-design.md)；推荐显式代租约持有共享不可变初始化，最后真实拥有者退出后清理。具体数值、原失败、当前是否已获准及下一步只在[项目状态](STATUS.md)维护。不将研究或设计当作实施许可/完整B通过，不改旧报告。
 
+### 3.17 私有操作归档与初始化清点
+
+访问日2026-10-25。本片为既已批准的资源路线补充可重放观察，不重选后端或把归档清点当拥有期证明。
+
+| 一手资料 | 用途与边界 |
+| --- | --- |
+| [Microsoft PE/COFF格式](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format)的Archive、Symbols、Auxiliary、Relocations部分 | 核对两个linker成员的不同字节序、长名、原符号索引和辅助记录、weak目标、COMDAT关联及重定位溢出。工具逐范围/引用验证，不跳过未知对象后生成成功清单；文档本身也不保证穷尽全部扩展 |
+| [Microsoft CRT初始化](https://learn.microsoft.com/en-us/cpp/c-runtime-library/crt-initialization?view=msvc-170) | `.CRT$XCU`包含编译器生成的动态初始化引用；仅此表不能证明局部static/TLS、实际链接保留或堆拥有闭包。清点结果只是后续逐源目录的入口 |
+| LLVM固定`llvmorg-21.1.0`的[COFF结构](https://github.com/llvm/llvm-project/blob/llvmorg-21.1.0/llvm/include/llvm/Object/COFF.h)、[读取实现](https://github.com/llvm/llvm-project/blob/llvmorg-21.1.0/llvm/lib/Object/COFFObjectFile.cpp)及[工具说明](https://llvm.org/docs/CommandGuide/llvm-readobj.html) | 定向比较符号/aux宽度、段关联和扩展重定位计数，区别结构边界检查与链接/执行判断；只研究，不引入LLVM运行时或复制其实现，滚动工具说明不充作固定版本运行证据 |
+| [SQLite互斥方法](https://sqlite.org/c3ref/mutex_methods.html)、[分配方法](https://sqlite.org/c3ref/mem_methods.html)与[查询进度](https://sqlite.org/c3ref/progress_handler.html) | 再核全实例初始化/收尾、真实锁和原分配协议，以及prepare/step回调覆盖的限制；这些接口不能补足C++运行库隐藏堆或任意原生区段的停止证明 |
+| 固定本地QGIS的[上下文实现](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/proj/qgsprojutils.cpp#L34-L70) | 按线程持有上下文，并在destroy前移除本线程相关缓存。借鉴拥有/清理次序，不继承Qt线程存储、全局缓存或把线程上下文当原任务预算域；没有运行、修改或复制QGIS |
+
+独立只读工具的输出始终`NotQualified`，原归档摘要、逐成员/符号/启动引用及错误原件在忽略输出保留。实际315条初始化引用已逐名称与前序清单核对，但不是315个已分类拥有对象；57,350份PROJ外部定义包含跨对象重复，不能当独立API数量。合成微型COFF、原真实归档及正式回归分别统计；完整C++符号隔离、动态运行库拥有路径和显式代仍是后续硬门。执行命令及语义见[独立验证说明](../tests/operation_backend/README.md)，当前结果只在[项目状态](STATUS.md)维护。
+
 ## 4. 研究专题与产物入口
 
 | 专题 | 要回答的问题 | 预期产物 |
