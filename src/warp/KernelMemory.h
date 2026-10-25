@@ -3,7 +3,6 @@
 #include "../budget/BudgetLedger.h"
 #include <cstddef>
 #include <cstdint>
-#include <memory>
 
 namespace mapweaver
 {
@@ -15,12 +14,20 @@ struct KernelMemoryState;
  * @brief 私有核的原账本分配域；门面复制不重复计量，真实块保留原域至最后free。
  * @details 本类不设置宿主allocator，也不是GDAL全部分配已经覆盖的证明。
  * 域元数据和每块物理容量/对齐填充先预留，后端未使用的保留内存不提前退额。
+ * 状态存储真实释放后才归还域租约；不同合法副本可跨线程退出，同一对象的修改须同步。
  */
 class KernelMemoryDomain
 {
 public:
     /** @brief 保留域元数据；账本不足或实际分配失败抛std::bad_alloc，由上层受控入口封闭。 */
     explicit KernelMemoryDomain(BudgetLedger ledger);
+    /** @brief 共享同一物理状态，不申请新状态或重复计费；移动后来源为空。 */
+    KernelMemoryDomain(const KernelMemoryDomain& other) noexcept;
+    KernelMemoryDomain(KernelMemoryDomain&& other) noexcept;
+    KernelMemoryDomain& operator=(const KernelMemoryDomain& other) noexcept;
+    KernelMemoryDomain& operator=(KernelMemoryDomain&& other) noexcept;
+    /** @brief 释放本门面引用；尚有块或其他门面时不销毁状态。 */
+    ~KernelMemoryDomain();
     /** @return 借用的分配身份；调用Allocate期间必须保留本域门面或其合法副本。 */
     void* GetUserData() const noexcept;
     /** @return 当前仍存活的块数/调用者请求字节；不等于账本含元数据的计量字节。 */
@@ -38,7 +45,7 @@ public:
     static void* Reallocate(void* userData, void* memory, std::size_t numBytes, std::size_t alignment) noexcept;
 
 private:
-    std::shared_ptr<KernelMemoryState> state;
+    KernelMemoryState* state = nullptr;
 };
 } // namespace detail
 } // namespace mapweaver

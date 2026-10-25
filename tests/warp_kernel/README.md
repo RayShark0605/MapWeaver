@@ -12,6 +12,7 @@
 - `KernelRequest`拥有者保留交错RGBA输入/目标缓冲，桥另计量planar源、目标、有效性哨兵和交错候选。原生scratch与部分构造均从原账本分配，真实free后退额；固定线程栈由调用者工作域负责，不声称进程RSS逐字节硬上限。
 - 变换有SourceToTarget角点探测及TargetToSource采样，两方向必须应用同一已选操作。成功却返回非有限坐标是TransformFailure，不成为自然透明；逐点明确不可计算与整体变换失败分开。
 - 原生清理及源/目标平面释放后再作最终成功门控、复制候选。成功线性化后不倒退成失败；最后候选块仍保留至同步返回，正式核心的StopRecord/绝对deadline发布门控不可省略。
+- 核内存域状态与预留记录是不同物理存储；状态由项目控制的单块强引用拥有，最后真实delete状态后才退出其原租约。门面复制不申请新状态，块和栈守卫保持原属；不把状态析构、数据块free或账本记录free互相替代。
 
 ## 固定核的可达责任表
 
@@ -54,3 +55,19 @@ ctest --test-dir "$kernelBuild" --output-on-failure --no-tests=error
 - 面积核在独立CTest进程内遍历所选真实分配故障和停止ordinal，任意崩溃令整项失败；另验证实际清理屏障、双域、原绝对期限、行填充、独立覆盖、最终舍入和跨像元总操作配额。不是声称该循环为每个ordinal创建了子进程，也不外推到未到达的后端路径。
 
 通过的数值、独立项数及当前恢复入口只在[项目状态](../../docs/STATUS.md)维护；本页规定如何验证，不另维护当前阶段。Windows Release、C++14消费者/C++17桥、动态CRT是当前取证组合，其他平台/配置不能由此推断通过。
+
+## 核状态物理释放观察
+
+Windows独立程序`kernel_state_retirement`只链接当前显式CoreSdk和同一`KernelMemory.cpp`，使用C++14，不链接GDAL/Qt。构造窗口记录两个实际C++块，并核对目标状态地址确实位于最后那块存储中；对象布局/分配形状变化或未到达屏障退出3，不能当成通过。另一线程最后free状态前/后分别建立事件屏障，直接核对原账本、下一笔全额入场和真实free/join。
+
+```powershell
+& (Join-Path $kernelBuild 'kernel_state_retirement.exe')
+& (Join-Path $kernelBuild 'kernel_state_retirement.exe') --after-free-control
+& (Join-Path $kernelBuild 'kernel_state_retirement.exe') --copies
+& (Join-Path $kernelBuild 'kernel_state_retirement.exe') --allocation-failures
+ctest --test-dir $kernelBuild -L kernel_state --output-on-failure --no-tests=error
+```
+
+`--copies`核对复制/移动/自赋值实际零新增分配、原属及被覆盖域归还；构造故障在实际记录/状态new中重入读账本后分别拒绝，核对回滚和后续足额入场。free后控制组允许保守晚退，不以worker尚未返回时未归零判失败。原生契约失败退出2，CTest不设WILL_FAIL/skip；测试观察器不进入产品。MEMORY_ONLY和正常核模式均注册这组观察，EXACT_ONLY/PROBE_ONLY不据此获得资源证明。具体边界见[核状态设计](../../docs/superpowers/specs/2026-10-25-kernel-state-physical-retirement-design.md)。
+
+`--reject-observation-control`在真实状态构造后主动拒绝观察，原生必须退出3并输出具名标记；它不是后端成功。单独的`kernel_observation.RejectedObservationIsNotSuccess`以子进程核对原退出及标记，未支持参数、超时、fatal或0均不能通过。拒绝时先撤销尚未启用的free屏障，避免当前线程在析构中等待尚不存在的worker；该诊断驱动数量与原生资格分开。

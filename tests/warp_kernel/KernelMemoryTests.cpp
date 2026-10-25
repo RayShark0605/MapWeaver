@@ -5,6 +5,7 @@
 #include <limits>
 #include <new>
 #include <thread>
+#include <utility>
 
 using mapweaver::detail::BudgetLedger;
 using mapweaver::detail::KernelMemoryDomain;
@@ -87,4 +88,33 @@ TEST_CASE("KernelMemoryBudgetAndInvalidAlignmentCannotProduceUnchargedBlock")
     CHECK(KernelMemoryDomain::Allocate(nullptr, 64, 16) == nullptr);
     CHECK(ledger.GetUsedBytes() == initial);
     CHECK(domain.GetNumLiveBlocks() == 0);
+}
+
+TEST_CASE("KernelMemoryCopiesShareCountersAndReleaseOverwrittenDomain")
+{
+    const BudgetLedger ledger(65536);
+    const BudgetLedger unrelated(65536);
+    {
+        const KernelMemoryDomain first(ledger);
+        KernelMemoryDomain overwritten(unrelated);
+        auto alias = first;
+        const auto initial = ledger.GetUsedBytes();
+        overwritten = alias;
+        CHECK(unrelated.GetUsedBytes() == 0);
+        CHECK(ledger.GetUsedBytes() == initial);
+        void* const memory = KernelMemoryDomain::Allocate(overwritten.GetUserData(), 64, 16);
+        REQUIRE(memory != nullptr);
+        CHECK(first.GetNumLiveBlocks() == 1);
+        CHECK(alias.GetNumLiveBytes() == 64);
+        auto moved = std::move(alias);
+        CHECK(alias.GetUserData() == nullptr);
+        CHECK(alias.GetNumLiveBlocks() == 0);
+        CHECK(moved.GetNumLiveBytes() == 64);
+        KernelMemoryDomain::Free(nullptr, memory);
+        CHECK(first.GetNumLiveBlocks() == 0);
+        CHECK(overwritten.GetNumLiveBytes() == 0);
+        CHECK(ledger.GetUsedBytes() == initial);
+    }
+    CHECK(ledger.GetUsedBytes() == 0);
+    CHECK(unrelated.GetUsedBytes() == 0);
 }

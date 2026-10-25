@@ -426,7 +426,7 @@ MSVC实测暴露原生分配块头破坏16字节jump-buffer对齐的问题：调
 
 修正需要控制真实释放与原账本扣减的先后，并保持复制共享、独占拆分、失败回滚和跨线程最后释放；增大常数不改变该顺序。候选和兼容边界见[共享账本设计](superpowers/specs/2026-10-25-ledger-physical-retirement-design.md)，重放见[独立工程](../tests/operation_backend/README.md)。具体大小/次数、已执行平台与当前准入只记[STATUS](STATUS.md)；源解释服从实际观察，不用标准库的一般说明覆盖受测实现。
 
-进一步沿同一释放链观察发现，修正账本记录本身不自动修正持有租约的其他共享存储。[核内存域](../src/warp/KernelMemory.cpp)将域租约放在`make_shared`状态成员中；状态对象析构会释放该租约，而状态与控制块的共同存储在后续deallocate才释放。新账本下的free前/后单变量屏障仍能区分这两个时点，不能拿记录free或原生数据块free替代状态存储free。该窄观察不是所有核心共享对象的审计，也不否定既有数值测试。
+进一步沿同一释放链观察发现，修正账本记录本身不自动修正持有租约的其他共享存储。修正前[核内存域](../src/warp/KernelMemory.cpp)将域租约放在`make_shared`状态成员中；状态对象析构会释放该租约，而状态与控制块的共同存储在后续deallocate才释放。新账本下的free前/后单变量屏障区分了这两个时点，不能拿记录free或原生数据块free替代状态存储free。已批修正采用项目控制的单块强引用状态，栈上租约跨越状态真实delete；块及临时守卫保持原状态，最后释放不依赖当前请求者。该窄观察不是所有核心共享对象的审计，也不否定既有数值测试。
 
 [Microsoft STL实现](https://github.com/microsoft/STL/blob/main/stl/inc/memory)的强引用析构与弱引用控制块释放次序是定位入口，滚动Context7结果不替代实际固定工具链头及原生观察。[C++ Core Guidelines CP.22](https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines#Rconc-unknown)支持避免持锁调用未知代码，但是否存在分配器重入死锁仍须由真实new入口读账本的失败探针判定。[Boost.SmartPtr的intrusive_ref_counter说明](https://www.boost.org/doc/libs/1_92_0/libs/smart_ptr/doc/html/smart_ptr.html#intrusive_ref_counter)提供内嵌强引用的设计对照，本片不因此引入或复制Boost.SmartPtr。核状态的限定维护方案见[补充设计](superpowers/specs/2026-10-25-kernel-state-physical-retirement-design.md)，范围选择与具体稿审批分开。
 

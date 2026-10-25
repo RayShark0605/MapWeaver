@@ -11,12 +11,13 @@ namespace mapweaver
 {
 namespace detail
 {
-struct KernelMemoryState : std::enable_shared_from_this<KernelMemoryState>
+struct KernelMemoryState
 {
     KernelMemoryState(BudgetLedger ledger, AllocationLease lease)
         : ledger(std::move(ledger)), lease(std::move(lease))
     {
     }
+    std::atomic<std::uint64_t> numReferences{1};
     BudgetLedger ledger;
     AllocationLease lease;
     std::atomic<std::uint64_t> numLiveBlocks{0};
@@ -26,10 +27,43 @@ struct KernelMemoryState : std::enable_shared_from_this<KernelMemoryState>
 
 namespace
 {
+void RetainState(KernelMemoryState* const state) noexcept
+{
+    if (state != nullptr)
+    {
+        state->numReferences.fetch_add(1, std::memory_order_relaxed);
+    }
+}
+
+void ReleaseState(KernelMemoryState* const state) noexcept
+{
+    if (state != nullptr && state->numReferences.fetch_sub(1, std::memory_order_acq_rel) == 1)
+    {
+        const auto lease = std::move(state->lease);
+        // 状态与账本记录是两块存储；局部租约必须晚于状态的真实delete退出。
+        delete state;
+    }
+}
+
+struct StateReference
+{
+    explicit StateReference(KernelMemoryState* const state) noexcept : state(state)
+    {
+        RetainState(state);
+    }
+    ~StateReference()
+    {
+        ReleaseState(state);
+    }
+    StateReference(const StateReference&) = delete;
+    StateReference& operator=(const StateReference&) = delete;
+    KernelMemoryState* const state;
+};
+
 struct KernelBlock
 {
     AllocationLease lease;
-    std::shared_ptr<KernelMemoryState> owner;
+    KernelMemoryState* owner;
     std::size_t numBytes;
 };
 
@@ -41,18 +75,50 @@ KernelBlock* ReadBlock(void* memory) noexcept
 
 KernelMemoryDomain::KernelMemoryDomain(BudgetLedger ledger)
 {
-    // 固定实现的共享控制块和账本记录保守预留；不是malloc/OS内部开销的进程RSS保证。
+    // 保留既有具名元数据余量，不以增额掩盖释放时序；不是进程RSS保证。
     const auto reserved = ledger.TryReserve(sizeof(KernelMemoryState) + 512);
     if (!reserved.IsSuccess())
     {
         throw std::bad_alloc();
     }
-    state = std::make_shared<KernelMemoryState>(std::move(ledger), *reserved.GetValue());
+    state = new KernelMemoryState(std::move(ledger), *reserved.GetValue());
+}
+
+KernelMemoryDomain::KernelMemoryDomain(const KernelMemoryDomain& other) noexcept : state(other.state)
+{
+    RetainState(state);
+}
+KernelMemoryDomain::KernelMemoryDomain(KernelMemoryDomain&& other) noexcept : state(other.state)
+{
+    other.state = nullptr;
+}
+KernelMemoryDomain& KernelMemoryDomain::operator=(const KernelMemoryDomain& other) noexcept
+{
+    RetainState(other.state);
+    auto* const previous = state;
+    state = other.state;
+    ReleaseState(previous);
+    return *this;
+}
+KernelMemoryDomain& KernelMemoryDomain::operator=(KernelMemoryDomain&& other) noexcept
+{
+    if (this != &other)
+    {
+        auto* const previous = state;
+        state = other.state;
+        other.state = nullptr;
+        ReleaseState(previous);
+    }
+    return *this;
+}
+KernelMemoryDomain::~KernelMemoryDomain()
+{
+    ReleaseState(state);
 }
 
 void* KernelMemoryDomain::GetUserData() const noexcept
 {
-    return state.get();
+    return state;
 }
 std::uint64_t KernelMemoryDomain::GetNumLiveBlocks() const noexcept
 {
@@ -97,8 +163,8 @@ void* KernelMemoryDomain::Allocate(void* userData, const std::size_t numBytes, c
     }
     try
     {
-        const auto owner = domain->shared_from_this();
-        const auto reserved = owner->ledger.TryReserve(static_cast<std::uint64_t>(numPhysicalBytes) + 256);
+        const StateReference owner(domain);
+        const auto reserved = domain->ledger.TryReserve(static_cast<std::uint64_t>(numPhysicalBytes) + 256);
         if (!reserved.IsSuccess())
         {
             return deny();
@@ -108,14 +174,15 @@ void* KernelMemoryDomain::Allocate(void* userData, const std::size_t numBytes, c
         {
             return deny();
         }
-        auto* const block = new (physical) KernelBlock{*reserved.GetValue(), owner, numBytes};
+        auto* const block = new (physical) KernelBlock{*reserved.GetValue(), domain, numBytes};
+        RetainState(domain);
         const auto firstAddress = reinterpret_cast<std::uintptr_t>(physical) + numHeaderBytes;
         const auto alignedAddress = (firstAddress + effectiveAlignment - 1) & ~(static_cast<std::uintptr_t>(effectiveAlignment) - 1);
         auto* const result = reinterpret_cast<void*>(alignedAddress);
         using BlockPointer = KernelBlock*;
         new (static_cast<unsigned char*>(result) - sizeof(BlockPointer)) BlockPointer(block);
-        owner->numLiveBlocks.fetch_add(1);
-        owner->numLiveBytes.fetch_add(numBytes);
+        domain->numLiveBlocks.fetch_add(1);
+        domain->numLiveBytes.fetch_add(numBytes);
         return result;
     }
     catch (...)
@@ -132,12 +199,13 @@ void KernelMemoryDomain::Free(void*, void* memory) noexcept
     }
     auto* const block = ReadBlock(memory);
     const auto numBytes = block->numBytes;
-    const auto owner = std::move(block->owner);
+    auto* const owner = block->owner;
     const auto lease = std::move(block->lease);
     block->~KernelBlock();
     std::free(block);
     owner->numLiveBlocks.fetch_sub(1);
     owner->numLiveBytes.fetch_sub(numBytes);
+    ReleaseState(owner);
     // 局部lease晚于真正物理free销毁；owner亦保留到计数完成。
 }
 
@@ -153,9 +221,10 @@ void* KernelMemoryDomain::Reallocate(void* userData, void* memory, const std::si
         return nullptr;
     }
     const auto* const oldBlock = ReadBlock(memory);
-    const auto owner = oldBlock->owner;
+    auto* const owner = oldBlock->owner;
+    const StateReference keepAlive(owner);
     const auto numCopyBytes = std::min(oldBlock->numBytes, numBytes);
-    void* const replacement = Allocate(owner.get(), numBytes, alignment);
+    void* const replacement = Allocate(owner, numBytes, alignment);
     if (replacement != nullptr)
     {
         std::memcpy(replacement, memory, numCopyBytes);
