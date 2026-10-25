@@ -25,6 +25,50 @@ ctest --test-dir $inventoryBuild -L operation_inventory --output-on-failure --no
 
 内部unittest数量不叠加到外层CTest独立项数。夹具仅在临时目录生成微型ar/COFF字节，不提交本机原生对象；正向核对具名符号、weak目标、真实索引和启动重定位，负向核对输入拒绝与不覆盖行为。原始失败输出、固定真实库观察和后续修复结果分别保存，不能用合成夹具通过替代实际归档或运行库隔离。
 
+## 显式代控制原语
+
+`MAPWEAVER_OPERATION_LIFETIME_PRIMITIVES=ON`是单独的控制原语配置，不可与`MAPWEAVER_OPERATION_PRIMITIVES`或被否定的跨域异常观察模式混用；混用在配置期拒绝，不静默忽略参数。该模式编译同一`src/warp/native/OperationLifetime.cpp`，C++14调用者与私有C++17控制器分开，使用明确CoreSdk/Catch2输入，不下载、准备或链接新的PROJ后端。
+
+控制器只保存常量初始化的门/状态/裸指针和非拥有TLS指针。首次创建先计量代头、槽、对齐及对象存储，按实际构造完成链逆向回滚；只有整体完成才发布Ready。共享代块持续归首原账本，不捕获第一次调用的停止对象；最后真实free结束前保持Retiring，等待者使用自己的停止/期限。目录及回调是私有模块内部协议，不能作为接收宿主任意C++回调的POD入口。
+
+`LifetimeTests.cpp`中的目录对象是自有夹具，只验证真实控制器，不是PROJ/SQLite对象。原域门面退出不等于实际Runtime/后端都已收束；独立代控制器通过、归档无启动引用或驱动退出0，均不签发OR-03/04/14或完整Task3。真实目录、全部原生入口/回调、异常封闭及数据库仍须后续独立验证，不生成accepted后端回执。
+
+以下仍先加载明确MSVC x64动态CRT环境，使用新的`$lifetimeBuild`；执行整个独立配置的测试，不把标签子集当完整后端准入：
+
+```powershell
+cmake -S tests/operation_backend -B $lifetimeBuild -G Ninja -DCMAKE_BUILD_TYPE=Release -DMAPWEAVER_OPERATION_LIFETIME_PRIMITIVES=ON "-DPython3_EXECUTABLE:FILEPATH=$pythonExecutable" "-DMAPWEAVER_CORE_SDK_PREFIX:PATH=$coreSdkPrefix" "-DMAPWEAVER_TEST_DEPENDENCY_PREFIX:PATH=$testDependencyPrefix"
+cmake --build $lifetimeBuild --parallel 2
+ctest --test-dir $lifetimeBuild --output-on-failure --no-tests=error
+```
+
+`LastLeaseRetiresBeforeNewEpoch`暂停provider的真实free，完整冷启动的实际检查数作为等待进展控制，确认等待者尚未取得新代后才触发它自己的停止；放行旧free/join后再证明新冷启动。等待次数不增加独立用例数，未到达物理屏障/未实际等待不能判通过。真实PROJ原路径另有[内部noexcept查询范围反例](../../docs/superpowers/specs/2026-10-25-operation-noexcept-lookup-scope.md)，不得以本控制原语通过覆盖该No-Go。
+
+`BorrowOperationEpochObject`只读取已整体发布的存活槽，不调用懒构造入口或控制门；Initializing中的已完成单槽也不代表整个注册集合就绪。真实析构线程可在停止/缺Scope时读取仍存活的依赖，其他缺Scope新工作准确失败。该原语为后续查询目录接线准备，不表示真实PROJ注册表已发布。
+
+## 两处查询的原/派生观察
+
+依据[已批准NL补充](../../docs/superpowers/specs/2026-10-25-operation-noexcept-lookup-design.md)，`support/prepare_lookup_observation.py`仅在新的忽略证据树准备两套**未作全量符号/资源隔离**的观察库：从显式锁定PROJ包新解压，baseline保持原文，adapted只按固定SHA/唯一锚点改变`coordinatesystem.cpp`的两处查询与非拥有helper。逐文件原/派生、完整安装文件、真实编译命令和引用SQLite输入绑定到本地回执，额外源差异、错库、旧工具/源码或覆盖输出均拒绝。
+
+这里的SQLite仅是独立观察构建的显式只读输入；观察进程不链接Core，不把原A实例带入B，也没有安装新的私有SQLite/VFS或建立真实B代。准备/verify输出始终`NotQualified`、`completeDirectory=false`，无accepted后端入口。不能将查询无临时分配误写为启动/整个PROJ无堆、所有OOM可恢复或OR-01—18通过。
+
+先加载同配置MSVC x64环境；`$lookupRoot`、`$lookupBuild`为新的忽略输出，`$projArchive`须是显式固定本地包，`$referenceSqlitePrefix`为已验证参考前缀，不搜索其他GIS或系统库：
+
+```powershell
+& $pythonExecutable -X utf8 -B tests/operation_backend/support/prepare_lookup_observation.py prepare --source-root $sourceRoot --archive $projArchive --sqlite-prefix $referenceSqlitePrefix --output-root $lookupRoot --cmake $cmakeExecutable
+& $pythonExecutable -X utf8 -B tests/operation_backend/support/prepare_lookup_observation.py verify --source-root $sourceRoot --archive $projArchive --sqlite-prefix $referenceSqlitePrefix --output-root $lookupRoot --cmake $cmakeExecutable
+$lookupReceipt = Get-Content (Join-Path $lookupRoot 'receipt.json') -Raw | ConvertFrom-Json
+$lookupHash = $lookupReceipt.files.'adapted/prefix/lib/proj.lib'
+cmake -S tests/operation_backend/observation/lookup -B $lookupBuild -G Ninja -DCMAKE_BUILD_TYPE=Release "-DMAPWEAVER_LOOKUP_INCLUDE:PATH=$lookupRoot/adapted/prefix/include" "-DMAPWEAVER_LOOKUP_PROJ_LIBRARY:FILEPATH=$lookupRoot/adapted/prefix/lib/proj.lib" "-DMAPWEAVER_LOOKUP_SQLITE_LIBRARY:FILEPATH=$referenceSqlitePrefix/lib/sqlite3.lib" "-DMAPWEAVER_LOOKUP_EXPECTED_PROJ_SHA256=$lookupHash"
+cmake --build $lookupBuild --parallel 2
+ctest --test-dir $lookupBuild --output-on-failure --no-tests=error
+```
+
+baseline重放时三处`adapted`及对应摘要同时换为`baseline`，不可混用cache、头、库或回执。原全套查询观察包含真实零堆断言与两项拒额原生终止，必须保留其非零CTest；没有WILL_FAIL/skip，不能只报告正常语义/解析控制。`semantics`和`semantics-noheap`各自逐项核对本代原常量指针，后者还逐查询断言0新申请；全大小写语料与内部准备unittest数不叠加外层测试数。
+
+WKT的申请序号仅绑定当前实际程序/map。`wkt <ordinal>`用于一次手工选定拒绝；先从该程序正常输出的32B栈及其实际map找到目标，再复测，不能复用旧二进制的序号。成功解析中的其他申请/未知原生段仍未因此全部恢复，外层catch退出3只是捕获失败观察，不算正常成功。测试专用new观察器仅进入该独立程序，不进入Core/SDK或宿主。
+
+`test_lookup_preparation.py`通过显式`--archive/--cmake/--output-root`运行真实CMake派生正负向，`test_lookup_identity.py`覆盖旧文件/库/命令/路径和错误资格。普通原语配置仅加入身份用例；提供`MAPWEAVER_OPERATION_LOOKUP_SOURCE_ARCHIVE`时才加入实际固定源派生测试，不从缓存自动找包。缺完整资源目录时，这两组GREEN仍只验证准备/绑定而不是后端。
+
 ## 原域、符号接缝及原生夹具
 
 `MAPWEAVER_OPERATION_PRIMITIVES=ON`才启用原生测试。C++14的`OperationMemoryDomain`消费原`BudgetLedger`，真实块保留原域；同步`OperationScope`仅借用本次停止状态。物理块、头、对齐与具名预留记录开销先计量；跨域realloc不借第二账本，失败保留旧块；calloc清零及realloc复制后再次检查停止。当前对账记录开销的测试不替代其真实释放时序门槛。

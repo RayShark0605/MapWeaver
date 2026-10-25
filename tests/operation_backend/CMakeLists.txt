@@ -21,6 +21,27 @@ set_tests_properties(operation_isolation.FixtureIdentity PROPERTIES LABELS opera
 add_test(NAME operation_isolation.ClosedSurface
     COMMAND "${Python3_EXECUTABLE}" -X utf8 -B -m unittest discover -s "${CMAKE_CURRENT_SOURCE_DIR}" -p test_fixture_surface.py -v)
 set_tests_properties(operation_isolation.ClosedSurface PROPERTIES LABELS operation_isolation TIMEOUT 60)
+add_test(NAME operation_preparation.LookupObservationIdentity
+    COMMAND "${Python3_EXECUTABLE}" -X utf8 -B -m unittest discover -s "${CMAKE_CURRENT_SOURCE_DIR}" -p test_lookup_identity.py -v)
+set_tests_properties(operation_preparation.LookupObservationIdentity PROPERTIES LABELS operation_preparation TIMEOUT 60)
+if(DEFINED MAPWEAVER_OPERATION_LOOKUP_SOURCE_ARCHIVE)
+    if(NOT IS_ABSOLUTE "${MAPWEAVER_OPERATION_LOOKUP_SOURCE_ARCHIVE}" OR NOT EXISTS "${MAPWEAVER_OPERATION_LOOKUP_SOURCE_ARCHIVE}")
+        message(FATAL_ERROR "The optional lookup patch test requires an explicit absolute fixed source archive")
+    endif()
+    add_test(NAME operation_preparation.LookupPatch
+        COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_CURRENT_SOURCE_DIR}/test_lookup_preparation.py"
+            --archive "${MAPWEAVER_OPERATION_LOOKUP_SOURCE_ARCHIVE}" --cmake "${CMAKE_COMMAND}" --output-root "${CMAKE_CURRENT_BINARY_DIR}")
+    set_tests_properties(operation_preparation.LookupPatch PROPERTIES LABELS operation_preparation TIMEOUT 60)
+endif()
+endif()
+
+option(MAPWEAVER_OPERATION_LIFETIME_PRIMITIVES "Build only the epoch control primitive, not a PROJ backend" OFF)
+if(MAPWEAVER_OPERATION_LIFETIME_PRIMITIVES)
+    if(MAPWEAVER_OPERATION_EXCEPTION_OBSERVATION OR MAPWEAVER_OPERATION_PRIMITIVES)
+        message(FATAL_ERROR "Epoch control primitives require their own profile, without native-fixture or crossing observation mode")
+    endif()
+    include(LifetimeTests.cmake)
+    return()
 endif()
 
 option(MAPWEAVER_OPERATION_PRIMITIVES "Build the private operation memory primitives, not the PROJ backend" OFF)

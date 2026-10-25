@@ -448,6 +448,20 @@ MSVC实测暴露原生分配块头破坏16字节jump-buffer对齐的问题：调
 
 缺失catch的隔离源变体先被正常准备器拒绝新增`__std_terminate`；仅在负向副本加入该具名保留后，真实普通工作控制通过、错误路径发生原生终止，证明noexcept单独不构成封闭。该诊断工具返回0不意味着变体可恢复，也不计入后端通过数。接受/观察两套源和模式身份、真实释放屏障及原单调期限的结果见[STATUS](STATUS.md)；不将本片推为真实PROJ全量资源、任何指令OOM或其他平台通过。
 
+### 3.20 内部noexcept查询与可恢复资源边界
+
+访问日2026-10-25。定向核对固定PROJ提交的[`coordinatesystem.cpp`](https://github.com/OSGeo/PROJ/blob/1df2be61c0e4732aa1326126113776b291ae7657/src/iso19111/coordinatesystem.cpp)、[`internal.cpp`](https://github.com/OSGeo/PROJ/blob/1df2be61c0e4732aa1326126113776b291ae7657/src/iso19111/internal.cpp)和[`io.cpp`](https://github.com/OSGeo/PROJ/blob/1df2be61c0e4732aa1326126113776b291ae7657/src/iso19111/io.cpp)，新取得的原文均与固定原包对应文件逐字节相同。`AxisDirection::valueOf()`及`RangeMeaning::valueOf()`的不抛出查询，实际通过`tolower()`复制完整字符串；长输入有临时堆申请。只将静态registry换成Getter或接管new，不能自行保证该内部区段在拒额时安全返回。
+
+独立观察先取得两处直接查询的正确返回，再在同一程序拒绝唯一32B申请，均原生终止。另取实际可成功解析的Cartesian工程WKT，以真实link map/栈定位到轴查询申请，再只改变拒绝序号：查询点终止，而邻近普通申请失败能进入外层catch。具体输入、次数及原退出见[范围影响说明](superpowers/specs/2026-10-25-operation-noexcept-lookup-scope.md)与[STATUS](STATUS.md)。原polar夹具的普通解析失败和旧配置拆参/链接错误各自保留，不混成运行成功或算法RED；观察器只在单独测试进程，不修改正式A的allocator。
+
+[Microsoft异常规格说明](https://learn.microsoft.com/en-us/cpp/cpp/exception-specifications-throw-cpp?view=msvc-170)支持这一失败机制：异常若已越过内部noexcept，外层捕获不能使程序恢复。Context7的PROJ滚动索引只用于定位AxisDirection/错误状态概念，结论回到固定源码及实际原生输出；不从文档说明推出所有OOM、所有方法或正式产品均有相同故障。必要查询实现适配超出单纯静态引用转换，范围选择与具体设计批准须分开。
+
+所有者已选择最小范围并认可[具体补充](superpowers/specs/2026-10-25-operation-noexcept-lookup-design.md)，NL门槛补入原资源任务3。两处查询采用原registry的只读视图，比较完整长度并逐字节即时折叠ASCII，不复制字符串，不使用会改变零字节/locale含义的C字符串比较。固定原包的新原始/派生完整源码仅该文件不同，两套相同配置实际构建/安装并独立链接观察；原语义/原拒额失败与派生窄GREEN分别保留。原始启动拥有、真正私有SQLite、就绪注册集合和全部故障闭包并未因此满足，当前准备回执明确不具资源资格，实际次数与结果只在STATUS维护。
+
+新归档进一步按启动指针定位具体初始化符号并由同工具链解名，另列函数局部guard/TLS/atexit线索。原表13个单元之外，`phi2.cpp`和`projections/gnom.cpp`有数值POD的局部初始化guard，`sqlite3_utils.cpp`还有logger单例；不能只凭guard存在推成拥有堆，也不能只数315个启动指针就宣布目录完整。原/派生同一`gridshift.cpp`匿名命名空间的编译器限定名存在差异，原始符号及相同源摘要/解名分别保留；不通过归一化抹掉身份核对，不把该对照当所有静态对象已分类。
+
+同时复核[SQLite初始化/关闭](https://sqlite.org/c3ref/initialize.html)及[真实mutex方法](https://sqlite.org/c3ref/mutex_methods.html)：有效shutdown要求全部连接/资源先结束，且不能并发调用；mutex初始化/销毁有真实回调寿命。滚动页面不替代固定amalgamation，尤其不能从OS_OTHER/THREADSAFE推导锁已就绪。本地固定QGIS的上下文创建、当前线程缓存移除和销毁只作清理顺序对照，不提供本项目的预算或失败恢复证书。
+
 ## 4. 研究专题与产物入口
 
 | 专题 | 要回答的问题 | 预期产物 |

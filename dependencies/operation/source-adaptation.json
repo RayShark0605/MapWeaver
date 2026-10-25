@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "kind": "operation-lookup-resource-patch",
+  "qualification": "NotQualified",
+  "completeDirectory": false,
+  "sourcePackage": "proj-9.9.0.tar.gz",
+  "sourceCommit": "1df2be61c0e4732aa1326126113776b291ae7657",
+  "sources": [
+    {
+      "path": "src/iso19111/coordinatesystem.cpp",
+      "originalSha256": "3579d5fc014b7a89d0b920298233db313d62a25f810300ff8722cedcba658c2e",
+      "functions": ["AxisDirection::valueOf", "RangeMeaning::valueOf"],
+      "resourceKind": "readonly-enumeration-lookup"
+    }
+  ]
+}
