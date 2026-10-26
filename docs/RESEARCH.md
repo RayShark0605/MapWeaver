@@ -468,6 +468,21 @@ MSVC实测暴露原生分配块头破坏16字节jump-buffer对齐的问题：调
 
 同时复核[SQLite初始化/关闭](https://sqlite.org/c3ref/initialize.html)及[真实mutex方法](https://sqlite.org/c3ref/mutex_methods.html)：有效shutdown要求全部连接/资源先结束，且不能并发调用；mutex初始化/销毁有真实回调寿命。滚动页面不替代固定amalgamation，尤其不能从OS_OTHER/THREADSAFE推导锁已就绪。本地固定QGIS的上下文创建、当前线程缓存移除和销毁只作清理顺序对照，不提供本项目的预算或失败恢复证书。
 
+数值文本的后续实际对照进一步显示，固定原流转换与`charconv`并非在任意宿主舍入环境下等价：最近舍入控制相同，而向负无穷/向零解析与向正无穷格式化已有位模式或文本差异。[Microsoft charconv说明](https://learn.microsoft.com/en-us/cpp/standard-library/charconv-functions?view=msvc-170)明确其不敏感于运行时舍入模式，与观察吻合。固定慢解析还接纳十六进制；原短字符串快路径的特殊结果须保留，不能顺带改语法。具体输入、原生退出、原格式化吞下申请失败的观察及范围选择见[影响说明](superpowers/specs/2026-10-25-operation-numeric-rounding-scope.md)。匹配工具链头的`num_get/strtod`只读追踪用于解释，不复制或预先放行CRT拥有资源；不通过临时改宿主舍入、仅支持默认模式或换成SQLite格式化绕过原契约。
+
+
+### 3.21 数值文本字段归约与CRT拥有边界
+
+访问日2026-10-26。重新取得固定PROJ的[`internal.cpp`](https://github.com/OSGeo/PROJ/blob/1df2be61c0e4732aa1326126113776b291ae7657/src/iso19111/internal.cpp)，与原包逐字节相同；核对Microsoft STL固定提交的[`xlocnum`](https://github.com/microsoft/STL/blob/b6f01e438b68ee497f9c08313e49d12bb2f0d8e0/stl/inc/xlocnum)与[`charconv`](https://github.com/microsoft/STL/blob/b6f01e438b68ee497f9c08313e49d12bb2f0d8e0/stl/inc/charconv)，并回到实际匹配工具链头和真实原库对照。在线固定提交不是本机运行库逐字节来源证明，不能据相似代码放行CRT。
+
+原classic流不是只把小数点映射后调用strtod；它还将数字字段归约为有限有效数字与调整后的指数。因此`空格+0.+6000个0+1e6001`在原PROJ成功为1，而候选原文直交CRT失败。十六进制及反方向抵消分别复现，原生正常No-Go与崩溃/驱动错误分开；补齐原double慢字段的有界系数、尾部标记及先抵消后限界，属于[已授权数值文本补充](superpowers/specs/2026-10-25-operation-numeric-text-design.md)的原值保持，不扩通用parser或复制标准库。原短快路径未变。新增大词法空间、有效位边界、四模式与高精度、再解析比较是有限差分证据，不是任意输入/平台证明；准确次数、RED→GREEN及完整回归只记STATUS。
+
+[Microsoft strtod说明](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/strtod-strtod-l-wcstod-wcstod-l?view=msvc-170)明确LC_NUMERIC与errno/范围失败；[localeconv说明](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/localeconv?view=msvc-170)又涉及线程局部locale状态。新的整数系数加指数不需要locale小数点，已去掉组件的localeconv导入，但**strtod、errno及运行库内部PTD/locale更新仍须审计**。实际文本对象只见具名分配、strtod/errno/舍入读取、内存/扫描原语和只读charconv表，无stream/locale拥有接口及启动节；这不是整个动态CRT无拥有堆、无锁或全部失败可恢复的证明。随SDK提供的UCRT源只能解释路径，未与当前动态库建立完整实现身份，不用静态搜索或有限零new观察签发OR-09/17。
+
+另比较[Ryu作者工程说明](https://github.com/ulfjack/ryu)中shortest与指定精度转换的区分、平台NaN与旧MSVC差异，以及[SQLite printf](https://sqlite.org/printf.html)的独立格式化规则。它们说明“采用同一种数值算法/输出可往返”不能替代原general/舍入/失败语义；本片不引入Ryu、double-conversion、Boost.Charconv或SQLite格式化替代。论文出版页访问被拒，未阅读正文，不将工程摘要当论文证明。
+
+本地固定QGIS的[`qgsDoubleToString`](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/qgis.h)采用Qt定点输出、去尾零并消除负零；[`qgsPermissiveToDouble`](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/qgis.cpp)移除当前locale分组符。它们适用于不同的界面/序列化需求，不能作为本项目保留PROJ general、负零、严格完整字段及无Qt核心的等价实现。QGIS只读、身份/工作树保持，未复制或运行其代码。
+
 ## 4. 研究专题与产物入口
 
 | 专题 | 要回答的问题 | 预期产物 |

@@ -59,6 +59,27 @@ ctest --test-dir $lifetimeBuild --output-on-failure --no-tests=error
 
 `BorrowOperationEpochObject`只读取已整体发布的存活槽，不调用懒构造入口或控制门；Initializing中的已完成单槽也不代表整个注册集合就绪。真实析构线程可在停止/缺Scope时读取仍存活的依赖，其他缺Scope新工作准确失败。该原语为后续查询目录接线准备，不表示真实PROJ注册表已发布。
 
+## 数值文本组件与真实原库对照
+
+同一lifetime配置编译私有`OperationText.h/.cpp`及C++14的`TextTests.cpp`；私有实现独立采用C++17，不安装、不加入正式Core/GUI，也没有替换PROJ快/慢调用。慢解析的原域输入副本在返回前真实释放；固定Windows原流的有效数字/指数归约与CRT解释分开，保留前导ASCII空白、符号、十六进制、完整尾部、错误及四舍入模式。格式化只支持原int/double的general及15→14规则，不是通用stream、printf或新的数学后端。
+
+长小数字段与显式指数抵消不能省略：原文直接交CRT曾使原库成功返回1的合法输入被候选拒绝。`SlowNumericExponentCancellationKeepsOriginalValue`固定十进制/十六进制及两个抵消方向；具名原始失败和修正分开保留。归约只对通过语法门的原double字段保存最多768个有效数字并保持原尾部标记，在抵消后应用原指数界；它的778字节固定数组与格式化的显式3280字节数组分别计，不将其当完整栈、堆或整个后端上界。
+
+`TextFailureNeverPublishesPartialOutput`对合法长字段逐实际停止检查序号验证原原因、数值哨兵与清理；`TextScratchCleanupStopPreventsPublication`在真实free回调完成后登记停止，最终数值仍不得发布。errno、缺Scope、容量失败、原模式保持和明确原域申请另有独立控制。C++ new观察器只排除已经由真实provider计量的块；**没有隐藏C++ new不等于没有C/CRT内部申请**。
+
+可选的真实原库对照目前仅接受Windows/MSVC Release。`$originalProjArchive`是固定原包、同配置、未做数值文本适配的观察归档；`$originalProjSha256`来自已核验原件记录，不因当前文件改变而自动刷新。它与lifetime/CoreSdk分别显式提供，不能把Core自带PROJ当作未绑定的参考库：
+
+```powershell
+cmake -S tests/operation_backend -B $textBuild -G Ninja -DCMAKE_BUILD_TYPE=Release -DMAPWEAVER_OPERATION_LIFETIME_PRIMITIVES=ON "-DPython3_EXECUTABLE:FILEPATH=$pythonExecutable" "-DMAPWEAVER_CORE_SDK_PREFIX:PATH=$coreSdkPrefix" "-DMAPWEAVER_TEST_DEPENDENCY_PREFIX:PATH=$testDependencyPrefix" "-DMAPWEAVER_OPERATION_TEXT_REFERENCE_LIBRARY:FILEPATH=$originalProjArchive" "-DMAPWEAVER_OPERATION_TEXT_REFERENCE_SHA256=$originalProjSha256"
+cmake --build $textBuild --parallel 2
+ctest --test-dir $textBuild --output-on-failure --no-tests=error
+& $pythonExecutable -X utf8 -B tests/operation_backend/test_numeric_reference.py --cmake $cmakeExecutable -v
+```
+
+配置与链接后分别核对原归档、具名副本SHA及实际map中的`c_locale_stod`、int/double两种`toString`来源，错误摘要、缺任一入口或误取另一归档均失败；独立内部测试运行真实CMake检查，不以源码存在代替门控行为。错profile不能静默忽略参考参数。构建失败后不执行遗留程序，变更参考输入后必须重新配置/构建，不消费旧cache或原二进制。
+
+`NumericComparison.cpp`使用同一进程的固定原库作为独立预期，比较词法/成功标志/参数位模式、完整文本与长度、再解析位模式、int边界及原模式/账本保持。语料包括四种模式、16种指定字节组成的0—4字节穷举词法、有序有效数字边界、长字段抵消、非有限位模式和高精度；内部语料/迭代数不叠加到外层CTest或产品验收数。结果始终标`NotQualified`。真实CRT的PTD/locale拥有与不可中断区段、原/派生PROJ精确接线、完整静态目录/SQLite以及OR-01—18仍分别保留，不因本组件通过生成accepted回执或接正式B。
+
 ## 两处查询的原/派生观察
 
 依据[已批准NL补充](../../docs/superpowers/specs/2026-10-25-operation-noexcept-lookup-design.md)，`support/prepare_lookup_observation.py`仅在新的忽略证据树准备两套**未作全量符号/资源隔离**的观察库：从显式锁定PROJ包新解压，baseline保持原文，adapted只按固定SHA/唯一锚点改变`coordinatesystem.cpp`的两处查询与非拥有helper。逐文件原/派生、完整安装文件、真实编译命令和引用SQLite输入绑定到本地回执，额外源差异、错库、旧工具/源码或覆盖输出均拒绝。
