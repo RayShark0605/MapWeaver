@@ -1,10 +1,9 @@
 #include "OperationText.h"
+#include "OperationNumeric.h"
 #include <algorithm>
-#include <cerrno>
 #include <cfenv>
 #include <charconv>
 #include <cstdint>
-#include <cstdlib>
 #include <cstring>
 #include <limits>
 
@@ -483,13 +482,11 @@ OperationStatus ParseOperationSlowDouble(const char* data, const std::size_t num
         {
             return normalizedStatus;
         }
-        const int originalErrno = errno;
-        errno = 0;
-        char* end = nullptr;
-        candidate = std::strtod(normalized, &end);
-        const int conversionError = errno;
-        errno = originalErrno;
-        candidateValid = conversionError == 0 && end != normalized && *end == '\0';
+        const auto conversionStatus = ConvertOperationSlowField(normalized, candidate, candidateValid);
+        if (conversionStatus != OperationStatus::Ok)
+        {
+            return conversionStatus;
+        }
     }
     const auto finalStatus = MapWeaverOperationCheckStop();
     if (finalStatus != OperationStatus::Ok)

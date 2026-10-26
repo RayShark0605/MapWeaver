@@ -10,10 +10,10 @@ namespace detail
  * @brief 在当前原域中解释原PROJ的慢速double字段，不替代其短字符串快路径。
  * @param data 借用的原始字节区间，允许非终止字符串；numBytes为0时允许空指针。
  * @param numBytes 实际字节数；内嵌零与尾随字符不能被strlen隐式截断。
- * @param valueOut 语法成功的原CRT结果；正常语法失败写0，工作失败保持原数值。
+ * @param valueOut 与受测原库兼容的解释结果；正常语法失败写0，工作失败保持原数值。
  * @param validOut 正常语法成功为true；入口在非空指针上先写false。
  * @return 原Scope首失败，或Ok；Ok不代表语法一定有效。
- * @details 明确计量的临时副本在返回前真实释放；保存/恢复errno，不改locale或舍入模式。
+ * @details 明确计量的临时副本在返回前真实释放；不调用CRT strtod/errno，不改locale或舍入模式。
  * 当前字段归约绑定受测Windows原流；其他平台/标准库与真实PROJ接线不能由该组件证据代签。
  * 仅为私有原语，CRT拥有/停止区段与真实后端接线仍须另行准入，不安装到公开SDK。
  */

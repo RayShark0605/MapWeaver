@@ -6,10 +6,13 @@
 #include <array>
 #include <cerrno>
 #include <cfenv>
+#include <chrono>
+#include <cstdio>
 #include <cstdint>
 #include <cstring>
 #include <limits>
 #include <string>
+#include <thread>
 
 using namespace mapweaver::detail;
 static_assert(__cplusplus == 201402L, "The text caller must remain an actual C++14 consumer");
@@ -253,6 +256,50 @@ TEST_CASE("SlowNumericCrtErrorsPreserveCallerErrno")
     }
 }
 
+TEST_CASE("SlowNumericExtremeRoundingKeepsOriginalRangePolicy")
+{
+    const BudgetLedger ledger(65536);
+    const OperationMemoryDomain domain(ledger);
+    TextRoundingRestore restore;
+    struct ParseCase
+    {
+        const char* input;
+        int mode;
+        bool valid;
+        std::uint64_t bits;
+    };
+    const ParseCase cases[] =
+    {
+        {"1e-340", FE_UPWARD, false, 0}, {"-1e-340", FE_DOWNWARD, false, 0},
+        {"0x1p-1100", FE_UPWARD, true, 1}, {"-0x1p-1100", FE_DOWNWARD, true, 0x8000000000000001ULL},
+        {"0x1p-1138", FE_UPWARD, false, 0}, {"0x1p-1137", FE_UPWARD, true, 1},
+        {"0x10000000000000p-1160", FE_UPWARD, true, 1},
+        {"0xffffffffffffff1p-1082", FE_TONEAREST, true, 0x0030000000000000ULL},
+        {"-0xffffffffffffff1p-1082", FE_DOWNWARD, true, 0x8030000000000000ULL},
+        {"0x1fffffffffffffp-1075", FE_UPWARD, true, 0},
+        {"1.00000000000000001", FE_UPWARD, true, 0x3ff0000000000000ULL},
+        {"-1.00000000000000001", FE_DOWNWARD, true, 0xbff0000000000000ULL},
+        {"1.0000000000000001", FE_UPWARD, true, 0x3ff0000000000001ULL},
+        {"-1.5", FE_DOWNWARD, true, 0xbff8000000000001ULL},
+        {"0.5", FE_UPWARD, true, 0x3fe0000000000001ULL},
+        {"0x1fffffffffffff8p967", FE_TOWARDZERO, true, 0x7fefffffffffffffULL},
+        {"0x1fffffffffffff8p967", FE_TONEAREST, false, 0},
+        {"0x1p1024", FE_TOWARDZERO, false, 0}
+    };
+    for (const auto& entry : cases)
+    {
+        CAPTURE(entry.input, entry.mode);
+        REQUIRE(std::fesetround(entry.mode) == 0);
+        OperationScope scope(domain.GetProvider(), {});
+        double value = 7;
+        bool valid = false;
+        REQUIRE(ParseOperationSlowDouble(entry.input, std::strlen(entry.input), &value, &valid) == OperationStatus::Ok);
+        CHECK(valid == entry.valid);
+        CHECK(GetTextDoubleBits(value) == entry.bits);
+        CHECK(std::fegetround() == entry.mode);
+    }
+}
+
 TEST_CASE("TextFailureNeverPublishesPartialOutput")
 {
     const BudgetLedger ledger(65536);
@@ -321,6 +368,77 @@ TEST_CASE("TextScratchCleanupStopPreventsPublication")
     CHECK(provider.numAllocations == 1);
     CHECK(provider.numFrees == 1);
     CHECK(ledger.GetUsedBytes() == before);
+}
+
+TEST_CASE("NumericComparisonChecksStopInsideBoundedWork")
+{
+    const BudgetLedger ledger(65536);
+    const OperationMemoryDomain domain(ledger);
+    const auto before = ledger.GetUsedBytes();
+    const std::string input = "1." + std::string(500, '0') + "1";
+    TextRoundingRestore restore;
+    REQUIRE(std::fesetround(FE_UPWARD) == 0);
+    TextStop baseline;
+    {
+        OperationScope scope(domain.GetProvider(), {&baseline, TextStop::Check});
+        double value = 7;
+        bool valid = false;
+        REQUIRE(ParseOperationSlowDouble(input.data(), input.size(), &value, &valid) == OperationStatus::Ok);
+        REQUIRE(valid);
+        REQUIRE(GetTextDoubleBits(value) == 0x3ff0000000000000ULL);
+    }
+    REQUIRE(baseline.numChecks > 100);
+    for (std::size_t ordinal = 1; ordinal <= baseline.numChecks; ordinal++)
+    {
+        TextStop stop;
+        stop.stopAt = ordinal;
+        OperationScope scope(domain.GetProvider(), {&stop, TextStop::Check});
+        double value = 7;
+        bool valid = true;
+        REQUIRE(ParseOperationSlowDouble(input.data(), input.size(), &value, &valid) == OperationStatus::Canceled);
+        CHECK(value == 7);
+        CHECK_FALSE(valid);
+        CHECK(scope.GetStatus() == OperationStatus::Canceled);
+        CHECK(ledger.GetUsedBytes() == before);
+    }
+    struct ClockStop
+    {
+        std::size_t numChecks = 0;
+        std::size_t gateOrdinal = 0;
+        std::chrono::steady_clock::time_point deadline{};
+        bool crossed = false;
+        static OperationStatus Check(void* userData) noexcept
+        {
+            auto& stop = *static_cast<ClockStop*>(userData);
+            stop.numChecks++;
+            if (stop.numChecks < stop.gateOrdinal)
+            {
+                return OperationStatus::Ok;
+            }
+            if (!stop.crossed)
+            {
+                while (std::chrono::steady_clock::now() < stop.deadline)
+                {
+                    std::this_thread::yield();
+                }
+                stop.crossed = true;
+            }
+            return std::chrono::steady_clock::now() >= stop.deadline ? OperationStatus::DeadlineExceeded : OperationStatus::Ok;
+        }
+    };
+    ClockStop clock;
+    clock.gateOrdinal = baseline.numChecks / 2;
+    clock.deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(2);
+    OperationScope scope(domain.GetProvider(), {&clock, ClockStop::Check});
+    double value = 7;
+    bool valid = true;
+    REQUIRE(ParseOperationSlowDouble(input.data(), input.size(), &value, &valid) == OperationStatus::DeadlineExceeded);
+    CHECK(clock.crossed);
+    CHECK(clock.numChecks >= clock.gateOrdinal);
+    CHECK(value == 7);
+    CHECK_FALSE(valid);
+    CHECK(ledger.GetUsedBytes() == before);
+    std::printf("NUMERIC_STOP checked=%zu deadlineGate=%zu crossed=%d qualifier=NotQualified\n", baseline.numChecks, clock.gateOrdinal, clock.crossed ? 1 : 0);
 }
 
 TEST_CASE("MissingTextScopeDoesNotAllocateOrModify")

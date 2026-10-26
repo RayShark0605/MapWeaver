@@ -553,6 +553,18 @@ PROJ的[原始RFC 2](https://proj.org/en/stable/community/rfc/rfc-2.html#a-few-d
 
 源码身份分别绑定到四个实际COFF成员中的独立摘要符号与字节，不能让单个新C标记替旧C++成员签配；私有派生逐符号改名并保留明确分类的桥/平台入口，还检查实际改写对象与链接来源。准备、编译身份和运行结果须分别核对。当前受测Windows组合仍导入`_localtime64_s`，其CRT/PTD拥有与停止边界保留为deferred；[InitializeCriticalSectionEx](https://learn.microsoft.com/en-us/windows/win32/api/synchapi/nf-synchapi-initializecriticalsectionex)的调用者存储也不证明系统内部资源/争用等待已全部受原账本与绝对期限约束。独立SQLite子目录不是完整PROJ初始化目录，不安装、不接入正式Core/GUI、不签发完整资源后端或B准入。
 
+### 3.26 数值候选与固定运行库兼容判定
+
+访问日2026-10-26。继续核对[Microsoft strtod](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/strtod-strtod-l-wcstod-wcstod-l?view=msvc-170)、[errno](https://learn.microsoft.com/en-us/cpp/c-runtime-library/errno-doserrno-sys-errlist-and-sys-nerr?view=msvc-170)及[线程locale](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/configthreadlocale?view=msvc-170)。所读UCRT源的`_errno`经线程状态获取、慢路径分配及线程/FLS退出清理；`strtod`还有locale更新分支。当前DLL的离线导出入口与源文件分别绑定身份，但SDK原文不是该动态库的完整逐字节来源证明；不复用停用探针、注入CRT堆故障或据此声称已复现宿主崩溃。整数系数没有小数点，不能单凭这一点豁免PTD拥有责任。
+
+所有者已授权[私有有界数值解释](superpowers/specs/2026-10-26-operation-numeric-conversion-design.md)补充，自行审计后实施。[Microsoft charconv](https://learn.microsoft.com/en-us/cpp/standard-library/charconv-functions?view=msvc-170)的无分配、无异常、无locale及不敏感于运行时舍入模式，适合作最近候选，不直接保证与原PROJ/CRT等价。[fegetround契约](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/fegetround-fesetround2?view=msvc-170)只用于只读获取模式；测试中的切换与期限门留在独立调用者，不进入产品。候选通过精确十进制/二进制比较、按位相邻调整及固定原兼容判定保持结果；原快路径、768位归约及上游解析/投影公式不动。
+
+原库扩展对照暴露的细节不是新算法可自行修正的错误：十六进制系数在原路径先去尾零，次正规进位结果还受原积累宽度影响；例如`0xffffffffffffff1p-1082`最近舍入原位模式为`0030000000000000`，不能拿数学最近值`0010000000000000`替换。另有整数部分后过远的小数被忽略，以及单字分母/多字被除数的零余数标记；`-1.5`在原慢路径向负无穷可得到`bff8000000000001`，精确值比较本身不足以复刻。实际原库是判据，UCRT源用于解释原分支，不复制其除法、存储布局或运行库实现。完整边界、原始RED及本轮对照数量由STATUS维护。
+
+数学阈值由独立整数恒等式形成，比较工作区固定；位宽辅助只计算最多768位系数及10^1100的位数，不引入通用大整数引擎。真实候选归档仅检查两个数值对象的实际导入及启动段，原strtod/errno归档被同门拒绝，未知导入仍拒绝；它不替代所有CRT、模板/COMDAT隔离或真实PROJ接线。忽略副本移除具名位宽循环停止检查会使实际C++14行为测试失败，脚本验证该RED不是后端通过；正常对象逐实际停止点和真实单调期限另测。
+
+另阅读[fast_float作者工程](https://github.com/fastfloat/fast_float)与[Ryu作者工程](https://github.com/ulfjack/ryu)的转换契约，并查阅Lemire[论文摘要](https://arxiv.org/abs/2101.11408)：最近偶数、最短往返和指定精度不是当前原CRT四模式及错误策略的同一个契约。此次未通读论文正文，不引用其性能数据作为本项目证据，不增加这些库或复制代码。本地固定QGIS上下文的线程持有/清理顺序仅作只读对照，不能解开本项目原账本或文本兼容问题。SQLite[localtime裁剪选项](https://www.sqlite.org/compile.html#omit_localtime)会改变函数修饰符语义，本片没有启用它来制造零导入；SQLite时区、系统锁及完整PROJ目录仍是独立门槛。
+
 ## 4. 研究专题与产物入口
 
 | 专题 | 要回答的问题 | 预期产物 |

@@ -142,7 +142,7 @@ ctest --test-dir $lifetimeBuild --output-on-failure --no-tests=error
 
 ## 数值文本组件与真实原库对照
 
-同一lifetime配置编译私有`OperationText.h/.cpp`及C++14的`TextTests.cpp`；私有实现独立采用C++17，不安装、不加入正式Core/GUI，也没有替换PROJ快/慢调用。慢解析的原域输入副本在返回前真实释放；固定Windows原流的有效数字/指数归约与CRT解释分开，保留前导ASCII空白、符号、十六进制、完整尾部、错误及四舍入模式。格式化只支持原int/double的general及15→14规则，不是通用stream、printf或新的数学后端。
+同一lifetime配置编译私有`OperationText.h/.cpp`、`OperationNumeric.h/.cpp`及C++14的`TextTests.cpp`；私有实现独立采用C++17，不安装、不加入正式Core/GUI，也没有替换PROJ快/慢调用。慢解析的原域输入副本在返回前真实释放；原有效数字/指数归约与数值解释分开。新的[有界数值补充](../../docs/superpowers/specs/2026-10-26-operation-numeric-conversion-design.md)不调用CRT strtod/errno，用charconv最近候选、精确比较及原范围/舍入判定保持结果，不等同于改为数学正确舍入。前导ASCII空白、符号、十六进制、完整尾部及四模式保持；格式化仍仅为原int/double的general及15→14，不扩通用stream/printf。
 
 长小数字段与显式指数抵消不能省略：原文直接交CRT曾使原库成功返回1的合法输入被候选拒绝。`SlowNumericExponentCancellationKeepsOriginalValue`固定十进制/十六进制及两个抵消方向；具名原始失败和修正分开保留。归约只对通过语法门的原double字段保存最多768个有效数字并保持原尾部标记，在抵消后应用原指数界；它的778字节固定数组与格式化的显式3280字节数组分别计，不将其当完整栈、堆或整个后端上界。
 
@@ -159,7 +159,11 @@ ctest --test-dir $textBuild --output-on-failure --no-tests=error
 
 配置与链接后分别核对原归档、具名副本SHA及实际map中的`c_locale_stod`、int/double两种`toString`来源，错误摘要、缺任一入口或误取另一归档均失败；独立内部测试运行真实CMake检查，不以源码存在代替门控行为。错profile不能静默忽略参考参数。构建失败后不执行遗留程序，变更参考输入后必须重新配置/构建，不消费旧cache或原二进制。
 
-`NumericComparison.cpp`使用同一进程的固定原库作为独立预期，比较词法/成功标志/参数位模式、完整文本与长度、再解析位模式、int边界及原模式/账本保持。语料包括四种模式、16种指定字节组成的0—4字节穷举词法、有序有效数字边界、长字段抵消、非有限位模式和高精度；内部语料/迭代数不叠加到外层CTest或产品验收数。结果始终标`NotQualified`。真实CRT的PTD/locale拥有与不可中断区段、原/派生PROJ精确接线、完整静态目录/SQLite以及OR-01—18仍分别保留，不因本组件通过生成accepted回执或接正式B。
+`NumericComparison.cpp`使用同一进程的固定原库作为独立预期，比较词法/成功标志/参数位模式、完整文本与长度、再解析位模式、int边界及原模式/账本保持。语料包括四模式、16种指定字节组成的0—4字节穷举词法、有序有效数字边界、长字段抵消、独立整数恒等式产生的极小/溢出/半ULP两侧、十六进制积累宽度、十进制分支、固定种子长系数、非有限位模式和高精度。原库不直观的成功零值、指数进位及精确小数定向结果均按原位模式核对，不改真值。内部语料/迭代数不叠加到外层CTest或产品验收数。
+
+`operation_text.NumericImports`复用原归档解析器，检查两个实际数值对象的导入、未知符号和启动段；原含strtod/errno归档实际非零，正常候选不含这两个入口。四项内部微型归档/CLI测试只验证门控，不是四个后端用例。`NumericComparisonChecksStopInsideBoundedWork`遍历新增比较/位宽工作的全部实际检查点，并在具名点跨越固定steady_clock期限；移除位宽循环检查的忽略副本必须真实失败，不能只重算一个更小的检查点数后仍判通过。此处的回调控制观察不代签正式B的TaskId/deadline接线或任意charconv内部区段可中断。
+
+结果始终标`NotQualified`。删除候选两个CRT导入不等于整个动态CRT、系统锁或进程RSS已受控；原/派生PROJ精确接线、完整static/TLS/guard、SQLite时区及OR-01—18仍分别保留，不生成accepted回执、不接正式B。两份此前被拦截实验源码继续保留，不通过本组件配置重建或执行。
 
 ## 两处查询的原/派生观察
 

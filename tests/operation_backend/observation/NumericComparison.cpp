@@ -1,5 +1,6 @@
 #include "warp/OperationMemory.h"
 #include "warp/native/OperationText.h"
+#include "../support/NumericEdgeInputs.h"
 #include <cfenv>
 #include <charconv>
 #include <cstdint>
@@ -78,6 +79,82 @@ int main()
     inputs.push_back(" " + std::string(65520, '0') + "1e0");
     inputs.push_back(" 0e99999999999999999999999999999999999999999");
     inputs.push_back(" -0x0p-99999999999999999999999999999999999999999");
+    for (const char* const input : numericEdgeInputs)
+    {
+        inputs.push_back(" " + std::string(input));
+        inputs.push_back(" -" + std::string(input));
+    }
+    for (int exponent = -350; exponent <= -308; exponent++)
+    {
+        for (const std::string coefficient : {"1", "5", "9", "12345678901234567"})
+        {
+            for (const std::string sign : {"", "-"})
+            {
+                inputs.push_back(" " + sign + coefficient + "e" + std::to_string(exponent));
+            }
+        }
+    }
+    for (int exponent = -1160; exponent <= -1010; exponent++)
+    {
+        for (const std::string coefficient : {"1", "8", "f", "10", "10000000000000", "100000000000001", "800000000000001", "ffffffffffffff1"})
+        {
+            for (const std::string sign : {"", "-"})
+            {
+                inputs.push_back(" " + sign + "0x" + coefficient + "p" + std::to_string(exponent));
+            }
+        }
+    }
+    for (const std::string coefficient : {"1fffffffffffff", "1fffffffffffff1", "1fffffffffffff7", "1fffffffffffff8", "1ffffffffffffff", "20000000000000"})
+    {
+        for (const std::string sign : {"", "-"})
+        {
+            inputs.push_back(" " + sign + "0x" + coefficient + "p971");
+        }
+    }
+    for (int exponent = -1085; exponent <= -1070; exponent++)
+    {
+        for (const std::string coefficient : {"1fffffffffffff", "3fffffffffffff", "7fffffffffffff", "ffffffffffffff", "ffffffffffffff1"})
+        {
+            for (const std::string sign : {"", "-"})
+            {
+                inputs.push_back(" " + sign + "0x" + coefficient + "p" + std::to_string(exponent));
+            }
+        }
+    }
+    for (const std::string integer : {"0", "1", "2", "3", "17", "4503599627370496", "9007199254740991", "9007199254740992"})
+    {
+        for (std::size_t numZeros = 0; numZeros < 65; numZeros++)
+        {
+            for (const char digit : {'1', '5', '9'})
+            {
+                inputs.push_back(" " + integer + "." + std::string(numZeros, '0') + digit);
+                inputs.push_back(" -" + integer + "." + std::string(numZeros, '0') + digit);
+            }
+        }
+    }
+    for (const std::string fraction : {"994140625", "998046875", "123046875", "5", "25", "125", "0625", "0009765625"})
+    {
+        inputs.push_back(" 17592186044416." + fraction);
+        inputs.push_back(" -17592186044416." + fraction);
+    }
+    for (std::size_t index = 0; index < 2048; index++)
+    {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        const auto numDigits = 1 + state % 820;
+        const int exponent = static_cast<int>((state >> 16) % 1800) - 900;
+        std::string coefficient;
+        for (std::size_t digit = 0; digit < numDigits; digit++)
+        {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            coefficient += static_cast<char>('0' + state % 10);
+        }
+        inputs.push_back(" " + coefficient + "e" + std::to_string(exponent));
+        inputs.push_back(" -" + coefficient + "e" + std::to_string(exponent));
+    }
     for (const std::size_t numZeros : {36, 37, 766, 767, 768, 769, 1200, 2048})
     {
         for (const char lastDigit : {'0', '1', '5', '8', '9'})
@@ -132,7 +209,7 @@ int main()
                 numMismatches++;
                 if (numMismatches <= 16)
                 {
-                    std::fprintf(stderr, "PARSE_MISMATCH mode=%d index=%zu bytes=%zu expectedValid=%d actualValid=%d expected=%016llx actual=%016llx status=%u\n", mode, numParsed, input.size(), expectedValid ? 1 : 0, actualValid ? 1 : 0, static_cast<unsigned long long>(GetBits(expected)), static_cast<unsigned long long>(GetBits(actual)), static_cast<unsigned int>(status));
+                    std::fprintf(stderr, "PARSE_MISMATCH mode=%d index=%zu bytes=%zu expectedValid=%d actualValid=%d expected=%016llx actual=%016llx status=%u input=%s\n", mode, numParsed, input.size(), expectedValid ? 1 : 0, actualValid ? 1 : 0, static_cast<unsigned long long>(GetBits(expected)), static_cast<unsigned long long>(GetBits(actual)), static_cast<unsigned int>(status), input.c_str());
                 }
             }
             numParsed++;
