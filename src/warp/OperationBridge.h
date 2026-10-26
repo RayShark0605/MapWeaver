@@ -68,6 +68,14 @@ std::size_t MapWeaverOperationAllocationSize(const void* memory) noexcept;
 mapweaver::detail::OperationStatus MapWeaverOperationCheckStop() noexcept;
 /** @brief 登记当前Scope首失败，未知状态归NativeFailure；不捕获或传递异常对象。 */
 mapweaver::detail::OperationStatus MapWeaverOperationFail(mapweaver::detail::OperationStatus failure) noexcept;
+/**
+ * @brief 读取当前同步Scope的私有数值错误槽，缺Scope/停止/空输出明确失败。
+ * @details 错误槽初值0，不是宿主errno或PROJ context状态；失败不改valueOut。
+ * 不返回内部地址、不申请堆，不允许将槽状态保存为跨POD调用的隐含协议。
+ */
+mapweaver::detail::OperationStatus MapWeaverOperationReadErrno(std::int32_t* valueOut) noexcept;
+/** @brief 原Scope仍合法且未失败时写私有错误槽；不改宿主errno或覆盖操作首失败。 */
+mapweaver::detail::OperationStatus MapWeaverOperationWriteErrno(std::int32_t value) noexcept;
 /** @brief 仅写固定有界诊断，不申请内存、不回显原生文本；error为空允许，容量包含终止符。 */
 void MapWeaverOperationWriteError(mapweaver::detail::OperationStatus status, mapweaver::detail::OperationError* error) noexcept;
 }

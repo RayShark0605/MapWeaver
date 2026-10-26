@@ -15,6 +15,9 @@ set_tests_properties(operation_inventory.ArchiveStructure PROPERTIES LABELS oper
 add_test(NAME operation_inventory.SourceDefinitions
     COMMAND "${Python3_EXECUTABLE}" -X utf8 -B -m unittest discover -s "${CMAKE_CURRENT_SOURCE_DIR}" -p test_source_directory.py -v)
 set_tests_properties(operation_inventory.SourceDefinitions PROPERTIES LABELS operation_inventory TIMEOUT 60)
+add_test(NAME operation_inventory.GuardedLocalDefinitions
+    COMMAND "${Python3_EXECUTABLE}" -X utf8 -B -m unittest discover -s "${CMAKE_CURRENT_SOURCE_DIR}" -p test_local_static_directory.py -v)
+set_tests_properties(operation_inventory.GuardedLocalDefinitions PROPERTIES LABELS operation_inventory TIMEOUT 60)
 add_test(NAME operation_inventory.SymbolReferences
     COMMAND "${Python3_EXECUTABLE}" -X utf8 -B -m unittest discover -s "${CMAKE_CURRENT_SOURCE_DIR}" -p test_symbol_references.py -v)
 set_tests_properties(operation_inventory.SymbolReferences PROPERTIES LABELS operation_inventory TIMEOUT 60)

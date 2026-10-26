@@ -50,11 +50,17 @@ public:
     const OperationMemoryProvider& GetMemoryProvider() const noexcept;
     static OperationScope* GetCurrent() noexcept;
 
+    /** @brief 检查原停止/首失败后读取本栈帧错误整数；失败不写输出，不访问宿主CRT。 */
+    OperationStatus ReadNativeErrorNumber(std::int32_t* valueOut) noexcept;
+    /** @brief 检查原停止/首失败后写本栈帧错误整数；不改变PROJ context或操作终态。 */
+    OperationStatus WriteNativeErrorNumber(std::int32_t value) noexcept;
+
 private:
     OperationMemoryProvider memory;
     OperationStopProvider stop;
     OperationScope* previous;
     OperationStatus status = OperationStatus::Ok;
+    std::int32_t nativeErrorNumber = 0;
     bool retained = false;
 };
 } // namespace detail

@@ -290,6 +290,32 @@ OperationScope* OperationScope::GetCurrent() noexcept
 {
     return currentScope;
 }
+
+OperationStatus OperationScope::ReadNativeErrorNumber(std::int32_t* valueOut) noexcept
+{
+    const auto observed = CheckStop();
+    if (observed != OperationStatus::Ok)
+    {
+        return observed;
+    }
+    if (valueOut == nullptr)
+    {
+        Fail(OperationStatus::InvalidArgument);
+        return GetStatus();
+    }
+    *valueOut = nativeErrorNumber;
+    return OperationStatus::Ok;
+}
+
+OperationStatus OperationScope::WriteNativeErrorNumber(const std::int32_t value) noexcept
+{
+    const auto observed = CheckStop();
+    if (observed == OperationStatus::Ok)
+    {
+        nativeErrorNumber = value;
+    }
+    return observed;
+}
 } // namespace detail
 } // namespace mapweaver
 
@@ -380,6 +406,18 @@ OperationStatus MapWeaverOperationCheckStop() noexcept
 {
     auto* const scope = OperationScope::GetCurrent();
     return scope == nullptr ? OperationStatus::InvalidArgument : scope->CheckStop();
+}
+
+OperationStatus MapWeaverOperationReadErrno(std::int32_t* valueOut) noexcept
+{
+    auto* const scope = OperationScope::GetCurrent();
+    return scope == nullptr ? OperationStatus::InvalidArgument : scope->ReadNativeErrorNumber(valueOut);
+}
+
+OperationStatus MapWeaverOperationWriteErrno(const std::int32_t value) noexcept
+{
+    auto* const scope = OperationScope::GetCurrent();
+    return scope == nullptr ? OperationStatus::InvalidArgument : scope->WriteNativeErrorNumber(value);
 }
 
 OperationStatus MapWeaverOperationFail(const OperationStatus failure) noexcept

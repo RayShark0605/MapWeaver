@@ -565,6 +565,31 @@ PROJ的[原始RFC 2](https://proj.org/en/stable/community/rfc/rfc-2.html#a-few-d
 
 另阅读[fast_float作者工程](https://github.com/fastfloat/fast_float)与[Ryu作者工程](https://github.com/ulfjack/ryu)的转换契约，并查阅Lemire[论文摘要](https://arxiv.org/abs/2101.11408)：最近偶数、最短往返和指定精度不是当前原CRT四模式及错误策略的同一个契约。此次未通读论文正文，不引用其性能数据作为本项目证据，不增加这些库或复制代码。本地固定QGIS上下文的线程持有/清理顺序仅作只读对照，不能解开本项目原账本或文本兼容问题。SQLite[localtime裁剪选项](https://www.sqlite.org/compile.html#omit_localtime)会改变函数修饰符语义，本片没有启用它来制造零导入；SQLite时区、系统锁及完整PROJ目录仍是独立门槛。
 
+### 3.27 具名局部guard的原二进制与源定义
+
+访问日2026-10-26。重新查阅Microsoft[局部static初始化](https://learn.microsoft.com/en-us/cpp/build/reference/zc-threadsafeinit-thread-safe-local-static-initialization?view=msvc-170)、[CRT初始化](https://learn.microsoft.com/en-us/cpp/c-runtime-library/crt-initialization?view=msvc-170)与[PE/COFF说明](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format)。局部static的首次初始化可调用UCRT并使用TLS；只有初始化同步不代表后续可变对象访问或退出拥有期已安全。`.CRT$XCU`启动清单不能取代局部guard目录，也不通过关闭线程安全编译选项消掉证据。
+
+同一固定PROJ归档的七个函数作用域有九个具名`$TSS`guard和九个局部static；复用原解析器将十八个原符号/八十三条重定位与七份固定原文件关联。原名、对象摘要、符号索引和匿名限定名保留；多guard函数仅分到函数作用域，不按编号猜测对象配对。源类型/初始化式是逐字节锚点，词法函数名检查不是C++语义解析、布局、依赖或运行证明。
+
+| 原定义 | 对目录责任的解释，不是已实施分类 |
+| --- | --- |
+| `oputils.cpp`的`setEquivalentParameters` | const set仍有节点和字符串拥有者；构造helper及同代依赖须继续闭合 |
+| `factory.cpp`的`gSQLiteHandleCache` | LRU、shared_ptr和mutex可增长；原数据库窄派生已去除此缓存，不能据原静态类型让它常驻首账本 |
+| `filemanager.cpp`的relative-share `path` | 首次调用用当时context检查目录后保存字符串；禁用网络不证明路径/缓存不可达 |
+| `ctx.cpp`的`default_context` | `createDefault`、复制及全局寿命不同于直接空context与当前Scope绑定 |
+| `sqlite3_utils.cpp`的`installSqliteLogger` | 空类仍可检查环境并配置SQLite日志；不能按没有拥有成员免除初始化副作用 |
+| `gnom.cpp`及`phi2.cpp`的四个double | POD也有动态初始化guard和数值/舍入依赖；不改原公式或以字面量猜测其值 |
+
+新关联是此前手工线索的可复核工具化，不把这些局部对象的发现重新包装为首次研究。输出始终NotQualified，完整static/TLS/guard/CRT、所有引用、析构及Ready/bootstrap尚未由此闭合。QGIS固定源码的context/缓存退出顺序再次只读核对，未复制、构建或运行其代码；其清理会创建临时context的限制保持。
+
+### 3.28 原生参数前缀与错误状态的另一条CRT链
+
+固定[`strtod.cpp`](https://github.com/OSGeo/PROJ/blob/1df2be61c0e4732aa1326126113776b291ae7657/src/strtod.cpp)、[`param.cpp`](https://github.com/OSGeo/PROJ/blob/1df2be61c0e4732aa1326126113776b291ae7657/src/param.cpp)、[`init.cpp`](https://github.com/OSGeo/PROJ/blob/1df2be61c0e4732aa1326126113776b291ae7657/src/init.cpp)及[`ctx.cpp`](https://github.com/OSGeo/PROJ/blob/1df2be61c0e4732aa1326126113776b291ae7657/src/ctx.cpp)与实际原成员/导入对应：`pj_param → pj_atof → pj_strtod`仍经locale/CRT，context错误设置/重置还写系统errno。NC的组件零导入不覆盖此链。单位比值消费者使用结束指针继续解析，直接用完整字段的`valid=false`协议替换会改变合法输入。
+
+普通C++14原库调用者仅增加`+to_meter=1/2`，同一输入的投影输出真实为原来的两倍；两种定义正/逆状态均0，非法纬度100°分别取得错误2049及非有限坐标，原生均0。实际map与原归档绑定，没有CRT堆/线程状态拦截、故障注入、调试或Fiber探针。这里支持原参数与错误分支实际存在，不证明隐藏拥有堆、故障恢复、区域误差或资源Go。
+
+[范围影响说明](superpowers/specs/2026-10-26-operation-native-parameter-error-scope.md)与[具体设计](superpowers/specs/2026-10-26-operation-native-parameter-error-design.md)将原生参数前缀/角度调用和错误状态分别设门。自审选择在已有Scope中保存固定整数而非第二条TLS栈；C++17只走已有风格的POD接口，不能让未改CRT转换与私有错误消费方混用后宣布通过。原前缀词法、范围结果、locale及真实接线仍须独立差分；不复制运行库、不改宿主全局状态或以更准确的数学值替换原行为。
+
 ## 4. 研究专题与产物入口
 
 | 专题 | 要回答的问题 | 预期产物 |

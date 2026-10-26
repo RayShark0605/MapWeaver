@@ -39,6 +39,18 @@ ctest --test-dir $inventoryBuild -L operation_inventory --output-on-failure --no
 & $pythonExecutable -X utf8 -B dependencies/operation/SourceDirectory.py --source-root $originalSourceRoot --source-package $projArchive --archive $originalArchive --sha256 $expectedArchiveSha256 --undname $undnameExecutable --output $sourceObservationFile
 ```
 
+### 局部guard对应的固定原包定义
+
+同一`SourceDirectory.py`增加显式`--guarded-locals`模式，仍消费唯一的COFF解析结构，不解析或执行机器指令。它从实际MSVC `$TSS`数据符号出发，保留成员摘要、原索引、完整原名及匿名限定名，以同一函数/块作用域收集具名局部static；被读取原文件先与固定源包逐字节比较，再记录定义/类型原文、UTF-8字节span和词法函数头。复用`SymbolReferences.py`保留这些原符号的真实引用，不按短名跨对象合并。
+
+```powershell
+& $pythonExecutable -X utf8 -B dependencies/operation/SourceDirectory.py --guarded-locals --source-root $originalSourceRoot --source-package $projArchive --archive $originalArchive --sha256 $expectedArchiveSha256 --undname $undnameExecutable --output $localStaticObservationFile
+```
+
+输出为`operation-guarded-local-source-observation/NotQualified/completeDirectory=false`。`guardAssociation=FunctionScopeOnly`不推定守卫序号与对象的一一配对；函数头只是具名词法锚点，不是编译器名字空间/重载语义证明。没有具名guard、缺同作用域对象、缺/歧义定义、未知解名形式、错包/错源/错摘要或已有输出均拒绝。非拥有的数值POD也可能有动态初始化guard；logger的配置副作用不能按`sizeof`或空类当作无责任。该模式不覆盖所有局部static、TLS、析构、隐藏缓存及拥有闭包，不生成Ready registry或accepted后端。
+
+`operation_inventory.GuardedLocalDefinitions`包含微型源/原字节测试，验证注释/raw字符串、UTF-8、函数作用域、原索引、跨对象同名、匿名限定名和多个guard不猜配对。内部unittest数量不叠加到外层CTest/PROJ验收数；完整固定原归档与真实CLI负向另保留本地证据。
+
 ### 非启动符号的只读引用观察
 
 `SymbolReferences.py`复用同一`ArchiveInventory`结果，按调用者给出的**完整原始符号名**记录定义、未定义声明、弱别名及逐节重定位；不解析机器指令、不链接或执行归档对象。保留对象摘要、原符号索引、节索引、偏移和重定位类型，辅助记录不导致索引重排；同名局部符号、同地址别名及weak目标仍分别保留，不替最终链接器选择定义。
@@ -92,6 +104,22 @@ baseline重放同时替换三处`adapted`及对应摘要，使用另一新构建
 这里的VFS只从预读且已绑定固定身份的只读字节提供主库，记录实际`xOpen/xRead/xClose`，不是正式B VFS。`xClose`计数证明所测主库文件退出，不等于全部SQLite/CRT物理堆归零或真实账本退额；观察器只在自身单线程进程的普通C++ new入口于VFS打开后拒绝具名申请，不使用调试器、Fiber、系统堆钩子或此前被拦截探针。必须另重放前节四个清理模式、核对异常后的重试及真实map，完整mem/mutex/VFS源租约、逐点故障/期限、静态目录和后端代仍由后续任务闭合。
 
 `test_database_preparation.py`通过显式`--archive/--cmake/--output-root`运行真实CMake派生正负向；`test_database_identity.py`核对原/派生完整树、安装树及源/工具/库身份，不把合成字节当原生库。纯观察配置默认仅加入身份测试，显式提供`MAPWEAVER_OPERATION_DATABASE_SOURCE_ARCHIVE`才加入固定源派生检查；内部unittest数量不加到外层CTest或后端通过数。
+
+## 同步私有错误状态的独立原语
+
+[原生参数与错误状态具体设计](../../docs/superpowers/specs/2026-10-26-operation-native-parameter-error-design.md)在既有C++14 `OperationScope`中增加初始化为0的固定整数，经私有POD `MapWeaverOperationReadErrno/WriteErrno`由C++17调用。没有第二条TLS链、宿主`errno`别名、槽地址外泄、动态块或隐式Scope；无效内层不能回落写外层，首失败和原停止先于读取/写入，失败不发布观察输出。
+
+测试在单独工程编译同一`OperationMemory.cpp`及具名C++17夹具，不改正式Core/SDK目标，不构造真实PROJ。先显式准备当前CoreSdk/Catch2，并在已加载约定编译环境的终端提供绝对工具/前缀和新输出位置：
+
+```powershell
+cmake -S tests/operation_backend/error_state -B $errorStateBuild -G Ninja -DCMAKE_BUILD_TYPE=Release "-DPython3_EXECUTABLE=$pythonExecutable" "-DMAPWEAVER_CORE_SDK_PREFIX=$coreSdkPrefix" "-DMAPWEAVER_TEST_DEPENDENCY_PREFIX=$testDependencyPrefix"
+cmake --build $errorStateBuild
+ctest --test-dir $errorStateBuild --output-on-failure --no-tests=error
+```
+
+独立集合将缺Scope、初值/宿主哨兵、嵌套/无效内层、双线程确定性门、停止/首原因、空输出及零观察申请分别验证。具名C++17夹具的实际归档仅允许五个POD导入，无新增CRT/TLS启动状态或拥有型导入；微型COFF控制拒绝`_errno/strtod/localeconv/malloc`、未知导入及新增生命周期状态。这里的零申请窗口与结构门都不代签全部动态CRT、OS或任何宿主回调。
+
+本组件尚未改`ctx.cpp`或`pj_strtod/dmstor`，不冒称原生参数已经脱离CRT，也不与未适配前缀转换半接线后作为接受后端。真实上游差分、前缀/角度/范围、完整目录与Ready/bootstrap继续按设计门控。桥/Scope输入改变时，原native/SQLite回执应准确拒绝；必须重新编译具名成员、形成新准备结果和新消费者，不刷新旧回执来漂白旧对象。
 
 ## 私有SQLite组件的独立子目录
 
