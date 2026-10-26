@@ -33,6 +33,9 @@ set_tests_properties(operation_preparation.LookupObservationIdentity PROPERTIES 
 add_test(NAME operation_preparation.DatabaseObservationIdentity
     COMMAND "${Python3_EXECUTABLE}" -X utf8 -B -m unittest discover -s "${CMAKE_CURRENT_SOURCE_DIR}" -p test_database_identity.py -v)
 set_tests_properties(operation_preparation.DatabaseObservationIdentity PROPERTIES LABELS operation_preparation TIMEOUT 60)
+add_test(NAME operation_preparation.SqliteComponentIdentity
+    COMMAND "${Python3_EXECUTABLE}" -X utf8 -B -m unittest discover -s "${CMAKE_CURRENT_SOURCE_DIR}" -p test_sqlite_component.py -v)
+set_tests_properties(operation_preparation.SqliteComponentIdentity PROPERTIES LABELS operation_preparation TIMEOUT 60)
 if(DEFINED MAPWEAVER_OPERATION_LOOKUP_SOURCE_ARCHIVE)
     if(NOT IS_ABSOLUTE "${MAPWEAVER_OPERATION_LOOKUP_SOURCE_ARCHIVE}" OR NOT EXISTS "${MAPWEAVER_OPERATION_LOOKUP_SOURCE_ARCHIVE}")
         message(FATAL_ERROR "The optional lookup patch test requires an explicit absolute fixed source archive")
@@ -51,6 +54,16 @@ if(DEFINED MAPWEAVER_OPERATION_DATABASE_SOURCE_ARCHIVE)
             --archive "${MAPWEAVER_OPERATION_DATABASE_SOURCE_ARCHIVE}" --cmake "${CMAKE_COMMAND}" --output-root "${CMAKE_CURRENT_BINARY_DIR}")
     set_tests_properties(operation_preparation.DatabasePatch PROPERTIES LABELS operation_preparation TIMEOUT 60)
 endif()
+endif()
+
+option(MAPWEAVER_OPERATION_SQLITE_COMPONENT "Build only the independent private SQLite component observation" OFF)
+option(MAPWEAVER_OPERATION_SQLITE_RAW "Build the explicit raw archive for the independent SQLite component observation" OFF)
+if(MAPWEAVER_OPERATION_SQLITE_COMPONENT OR MAPWEAVER_OPERATION_SQLITE_RAW)
+    if((MAPWEAVER_OPERATION_SQLITE_COMPONENT AND MAPWEAVER_OPERATION_SQLITE_RAW) OR MAPWEAVER_OPERATION_LIFETIME_PRIMITIVES OR MAPWEAVER_OPERATION_PRIMITIVES OR MAPWEAVER_OPERATION_EXCEPTION_OBSERVATION OR DEFINED MAPWEAVER_OPERATION_TEXT_REFERENCE_LIBRARY OR DEFINED MAPWEAVER_OPERATION_TEXT_REFERENCE_SHA256)
+        message(FATAL_ERROR "The SQLite component requires its own independent profile")
+    endif()
+    include(SqliteTests.cmake)
+    return()
 endif()
 
 option(MAPWEAVER_OPERATION_LIFETIME_PRIMITIVES "Build only the epoch control primitive, not a PROJ backend" OFF)

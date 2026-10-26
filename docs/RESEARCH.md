@@ -541,6 +541,18 @@ PROJ的[原始RFC 2](https://proj.org/en/stable/community/rfc/rfc-2.html#a-few-d
 
 本轮重新只读核对固定本地[QGIS context销毁次序](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/proj/qgsprojutils.cpp)及[GDAL线程context缓存](https://github.com/OSGeo/gdal/blob/v3.13.3/ogr/ogr_proj_p.cpp)，并查阅[PROJ VFS接口](https://proj.org/en/stable/development/reference/functions.html#c.proj_context_set_sqlite3_vfs_name)、[SQLite初始化](https://sqlite.org/c3ref/initialize.html)、[互斥方法](https://sqlite.org/c3ref/mutex_methods.html)和[OS_OTHER配置](https://sqlite.org/compile.html#os_other)。它们支持按依赖次序收束的研究方向，但没有提供本项目原账本、显式代、真实锁或完整CRT闭包的现成保证。Context7仅定位官方接口，判定仍以锁包、实际编译/链接和运行观察为准；未运行QGIS、复制参考代码或引入新依赖，也不新增论文结论。
 
+### 3.25 私有SQLite初始化、真实互斥与固定字节VFS
+
+访问日2026-10-26。固定SQLite 3.54.1 amalgamation逐字节来自锁定包，本项目仅通过独立C99包装单元和自有C++17桥提供回调，不改查询/存储引擎源码。[内存方法](https://www.sqlite.org/c3ref/mem_methods.html)要求malloc/realloc/free/size/roundup协议一致，允许用故障分配器检验恢复；原域桥在原账本预留实际块、头和填充，free/realloc由旧块原提供者负责，不因当前Scope切换而迁移。[互斥方法](https://www.sqlite.org/c3ref/mutex_methods.html)又禁止在静态锁分配或锁初始化中反过来申请SQLite内存，因此十二把静态锁和配置状态先放入显式代；动态递归锁使用原域块，实际使用Windows原语而不是空操作。
+
+[OS_OTHER及ZERO_MALLOC配置](https://www.sqlite.org/compile.html)不能只看THREADSAFE标记：固定源在未安装真实回调时允许NOOP mutex路线。独立原配置控制实际观察到跨线程try错误地成功；另一个控制表明，仅提供返回OK的os_init、又不提供下层默认VFS，内建memdb初始化仍会失败。组件显式安装真实mem/mutex方法，使用ZERO_MALLOC禁止默认CRT堆回落，并用OMIT_DESERIALIZE去掉未使用的内建memdb VFS依赖；不是去掉SQL查询、progress或localtime来制造零导入。自定义编译组合仍须实际测试，不能从上游一般保证外推。
+
+固定源的`sqlite3_vfs_register(...,0)`在尚无VFS时也会把首个注册项设为默认；只给每个上下文取不同名称并不足以禁止默认名回落。显式代先注册始终拒绝的默认VFS，随后才注册独立连接的只读字节VFS；只接受固定身份的主库名、拒绝写入/辅助路径/未知VFS，不使用磁盘回落。但同名库或`:memory:`仍能通过SQL附加，不能用错文件名的拒绝测试代签ATTACH禁止；复核中这两个变体实际成功且database_list为3。连接发布前用[SQLITE_LIMIT_ATTACHED](https://www.sqlite.org/c3ref/c_limit_attached.html)设为0并读取核对，随后重测三种附加和最终仅主库状态。资源输入仅借用已由C++14层验证的不可变字节，连接在最终xClose、注销VFS之后才release资源与代，不把输出文件关闭等同全部CRT/OS物理堆闭合。
+
+[初始化/退出契约](https://www.sqlite.org/c3ref/initialize.html)要求shutdown前结束连接和其他资源，而且shutdown自身不具备并发安全保证；组件仅在本私有显式代最后租约退出时收束，不能调用宿主或正式A的config/shutdown。[progress契约](https://www.sqlite.org/c3ref/progress_handler.html)的指令间隔为近似值，组件每1000条VM指令查询当前同步Scope，不捕获首任务StopRecord。void互斥enter不能因停止而假装成功，测试必须证明它实际持锁、退出后再保留原停止原因；这不是任意系统锁等待的绝对期限证明。
+
+源码身份分别绑定到四个实际COFF成员中的独立摘要符号与字节，不能让单个新C标记替旧C++成员签配；私有派生逐符号改名并保留明确分类的桥/平台入口，还检查实际改写对象与链接来源。准备、编译身份和运行结果须分别核对。当前受测Windows组合仍导入`_localtime64_s`，其CRT/PTD拥有与停止边界保留为deferred；[InitializeCriticalSectionEx](https://learn.microsoft.com/en-us/windows/win32/api/synchapi/nf-synchapi-initializecriticalsectionex)的调用者存储也不证明系统内部资源/争用等待已全部受原账本与绝对期限约束。独立SQLite子目录不是完整PROJ初始化目录，不安装、不接入正式Core/GUI、不签发完整资源后端或B准入。
+
 ## 4. 研究专题与产物入口
 
 | 专题 | 要回答的问题 | 预期产物 |

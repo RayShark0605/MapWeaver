@@ -93,6 +93,33 @@ baseline重放同时替换三处`adapted`及对应摘要，使用另一新构建
 
 `test_database_preparation.py`通过显式`--archive/--cmake/--output-root`运行真实CMake派生正负向；`test_database_identity.py`核对原/派生完整树、安装树及源/工具/库身份，不把合成字节当原生库。纯观察配置默认仅加入身份测试，显式提供`MAPWEAVER_OPERATION_DATABASE_SOURCE_ARCHIVE`才加入固定源派生检查；内部unittest数量不加到外层CTest或后端通过数。
 
+## 私有SQLite组件的独立子目录
+
+本模式编译真实、未改动的锁定SQLite amalgamation，不把微型COFF或目录原语当SQLite实现。自有`OperationSqlite.c`为C99，mem/mutex/VFS桥为C++17，独立调用者与资源/原账本层实际采用C++14；正式Core/GUI、完整PROJ目录和原A依赖均不接线。组件只观察固定只读主库，不安装测试接缝或生成accepted后端回执，始终`NotQualified/completeDirectory=false/realProjBackendPrepared=false`。
+
+先加载明确的Windows/MSVC Release环境，准备显式Python、当前匹配的CoreSdk、测试前缀及源码锁中的SQLite包。所有输入/输出变量均为绝对路径，三个构建/派生目录相互分开；原始包和原目录不修改。源目录应是新解压包下的`sqlite-amalgamation-3540100`，不是宿主安装目录或手工修改副本：
+
+```powershell
+cmake -S tests/operation_backend -B $sqliteRawBuild -G Ninja -DCMAKE_BUILD_TYPE=Release -DMAPWEAVER_OPERATION_SQLITE_RAW=ON "-DPython3_EXECUTABLE:FILEPATH=$pythonExecutable" "-DMAPWEAVER_OPERATION_SQLITE_SOURCE_ARCHIVE:FILEPATH=$sqliteArchive" "-DMAPWEAVER_OPERATION_SQLITE_SOURCE_DIRECTORY:PATH=$sqliteSourceDirectory"
+cmake --build $sqliteRawBuild --parallel 3
+$sqlitePreparationArgs = @('--source-root', $sourceRoot, '--archive', $sqliteArchive, '--sqlite-source', $sqliteSourceDirectory, '--raw-library', "$sqliteRawBuild/operation_sqlite_raw.lib", '--compile-commands', "$sqliteRawBuild/compile_commands.json", '--raw-binding', "$sqliteRawBuild/raw-binding.json", '--output-directory', $sqlitePreparedDirectory)
+& $pythonExecutable -X utf8 -B tests/operation_backend/support/prepare_sqlite_component.py prepare @sqlitePreparationArgs
+& $pythonExecutable -X utf8 -B tests/operation_backend/support/prepare_sqlite_component.py verify @sqlitePreparationArgs
+cmake -S tests/operation_backend -B $sqliteConsumerBuild -G Ninja -DCMAKE_BUILD_TYPE=Release -DMAPWEAVER_OPERATION_SQLITE_COMPONENT=ON "-DPython3_EXECUTABLE:FILEPATH=$pythonExecutable" "-DMAPWEAVER_CORE_SDK_PREFIX:PATH=$coreSdkPrefix" "-DMAPWEAVER_TEST_DEPENDENCY_PREFIX:PATH=$testDependencyPrefix" "-DMAPWEAVER_OPERATION_SQLITE_SOURCE_ARCHIVE:FILEPATH=$sqliteArchive" "-DMAPWEAVER_OPERATION_SQLITE_SOURCE_DIRECTORY:PATH=$sqliteSourceDirectory" "-DMAPWEAVER_OPERATION_SQLITE_RAW_LIBRARY:FILEPATH=$sqliteRawBuild/operation_sqlite_raw.lib" "-DMAPWEAVER_OPERATION_SQLITE_COMPILE_COMMANDS:FILEPATH=$sqliteRawBuild/compile_commands.json" "-DMAPWEAVER_OPERATION_SQLITE_RAW_BINDING:FILEPATH=$sqliteRawBuild/raw-binding.json" "-DMAPWEAVER_OPERATION_SQLITE_PREPARED_DIRECTORY:PATH=$sqlitePreparedDirectory"
+cmake --build $sqliteConsumerBuild --parallel 3
+ctest --test-dir $sqliteConsumerBuild --output-on-failure --no-tests=error --parallel 3
+```
+
+源码包SHA3/长度、三份原文摘要、独立profile和准确编译定义先核对，才选择C/C++编译器。配置时把自有源/头、准备器/COFF工具、锁与CMake身份合成摘要，四个编译单元各自嵌入独立标记；准备和消费逐个核对所属成员、唯一符号及真实摘要字节，不能仅用新C对象替三个旧C++成员签配。派生的实际对象字节与索引须匹配确定性命名空间改写，deferred分类/计数也从实际policy重核。准备只创建新派生目录、拒绝覆盖；消费者在启用C++编译器前再次验证，不回落原库。源码/工具变化后须真实重建原归档并使用新的派生目录，不能只刷新receipt。
+
+SQLite先安装原账本mem方法和十二把代内静态锁；OS_OTHER/THREADSAFE本身不保证不是NOOP。动态互斥实际支持递归和跨线程busy，void enter在取消时仍必须真实持锁。先注册拒绝默认VFS，再注册上下文非默认VFS，明确名字打开固定主库；拒绝未知VFS、默认回落、错名和写入。文件名过滤不能禁止同名库或内存库ATTACH，故连接发布前显式设置并读取`SQLITE_LIMIT_ATTACHED=0`；三种附加均拒绝后还核对`PRAGMA database_list`仍仅一库。连接结束所有自身语句并真实close后注销VFS、release不可变资源，最后退出显式代并shutdown本私有SQLite。输入字节身份由资源层验证，private seam不是任意数据库/SQL的公开产品接口。
+
+测试分别覆盖冷启动/退出/同进程重启、缺Scope/错身份、真实递归互斥及取消enter、两个独立句柄与两个原账本、首域门面退出后代仍留原账本、另一域继续查询、无Scope外线程最终关闭及退额；正式宿主SQLite的存活语句在私有shutdown前后仍可运行。SQL中取消与实际steady-clock期限必须有真实VM步数、输出哨兵不变和后续查询控制，不能只注入DeadlineExceeded原因。
+
+故障扫描先取得同一固定冷启动→打开→真实metadata查询的实际provider申请数，再按`ordinal = shard + 1 + 64k`分成64个有界CTest进程；每个已到达拒绝点检查首原因、不发布输出、实际退额，并在同进程无故障重试。分片不删点、不增大单例超时；这些分片不是64条新产品需求。逐点原始日志、link map和编译命令只留忽略证据，不安装或提交本机信息。map须同时确认私有`MapWeaverOperationSqlitePrivate_sqlite3_*`来自派生C对象，宿主`sqlite3_*`来自原Sdk的SQLite，而非互相解析。
+
+编译配置保留SQL/progress/localtime；ZERO_MALLOC禁止默认堆回落，OMIT_DESERIALIZE去掉未使用的内建memdb VFS依赖。当前动态CRT的`_localtime64_s`仍明确deferred，Windows系统锁内部拥有/争用等待和Linux未证；完整PROJ getter/registry/CRT图也未闭合。组件用例通过不能外推任意OOM、任意SQL、进程RSS硬上界、全路径绝对期限或完整M01-B准入。
+
 ## 显式代控制原语
 
 `MAPWEAVER_OPERATION_LIFETIME_PRIMITIVES=ON`是单独的控制原语配置，不可与`MAPWEAVER_OPERATION_PRIMITIVES`或被否定的跨域异常观察模式混用；混用在配置期拒绝，不静默忽略参数。该模式编译同一`src/warp/native/OperationLifetime.cpp`，C++14调用者与私有C++17控制器分开，使用明确CoreSdk/Catch2输入，不下载、准备或链接新的PROJ后端。

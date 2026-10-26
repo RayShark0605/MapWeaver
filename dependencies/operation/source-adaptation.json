@@ -13,6 +13,20 @@
       "resourceKind": "readonly-enumeration-lookup"
     }
   ],
+  "sqliteComponent": {
+    "schemaVersion": 1,
+    "kind": "operation-sqlite-component-observation",
+    "qualification": "NotQualified",
+    "completeDirectory": false,
+    "sourcePackage": "sqlite-amalgamation-3540100.zip",
+    "sourceChanges": [],
+    "files": {
+      "sqlite3.c": "0c657666d819f261cc4007526ad57e1669de9949df7a8ea847aa284a2bf0ee52",
+      "sqlite3.h": "d6c84557261893439b341d2e6c35187ae3ea24fbfd843ad94616f72d89242b8c",
+      "sqlite3ext.h": "48963abfefb41ac329ef9d706acb5eadba952a99a748285c9ded6b5e0942721b"
+    },
+    "definitions": ["SQLITE_THREADSAFE=1", "SQLITE_OS_OTHER=1", "SQLITE_OMIT_SHARED_CACHE=1", "SQLITE_OMIT_LOAD_EXTENSION=1", "SQLITE_DEFAULT_CACHE_SIZE=-2048", "SQLITE_MAX_MMAP_SIZE=0", "SQLITE_USE_URI=0", "SQLITE_TEMP_STORE=3", "SQLITE_ZERO_MALLOC=1", "SQLITE_OMIT_DESERIALIZE=1"]
+  },
   "databaseLifetimePatch": {
     "schemaVersion": 1,
     "kind": "operation-database-lifetime-resource-patch",
