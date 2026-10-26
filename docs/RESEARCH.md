@@ -497,6 +497,40 @@ MSVC实测暴露原生分配块头破坏16字节jump-buffer对齐的问题：调
 
 此前独立CRT探针的后续版本在链接后被安全工具删除，启动记录是文件不存在；没有成功的Fiber/关闭debug heap对照。早期默认调试会话观察到的底层重入与重复释放地址不等于多份独立payload，更不能推成全部CRT无拥有堆。后续接续保留原处置及未提交源码，只做静态核对；不恢复、换名规避、加白或修改安全设置，也不预判为误报。NT-06、真实后端故障/停止及完整目录门槛保持未证。
 
+### 3.23 类型拥有图、晚初始化与清理中的首次构造
+
+访问日2026-10-26。固定源码的[ISO19111静态对象](https://github.com/OSGeo/PROJ/blob/1df2be61c0e4732aa1326126113776b291ae7657/src/iso19111/static.cpp)与原数据符号、既有实际类型布局逐项对应。原完整符号/对象索引保留，不能用短名将不同类的registry合并；同一节标为writable也不代表每个字段都可变或拥有堆。具体观察数量及回执范围由STATUS维护。本节的“目标责任”是原设计内的适配依据，**不是已实现目录或新的准入分类**；只读工具原输出仍保留Unclassified/Unproven。
+
+| 对象族 | 已核实的拥有边或语义约束 | 目标责任及尚须证明的部分 |
+| --- | --- | --- |
+| ParamMapping及文字/数值表 | 固定结构是指针、整数及枚举，实际类型可平凡复制/析构；动态初始化指针不是拥有型构造的充分条件 | POD/图像数据；保留字段值、指针来源、初始化依赖及实际引用，不按节尺寸估算对象 |
+| 固定字符串、CodeList及单位 | CodeList直接保存string；UnitOfMeasure即使文本为空仍构造Private；Measure又包含单位值 | 代内不可变；对象、Private、字符串容量和构造临时块均须归原域，不能按短字符串/const判零堆 |
+| NameSpace、Extent、基准与预定义CRS图 | BaseObject有Private及内部weak引用；名字/标识/轴/域和共享控制记录还有下层拥有。NameSpace构造GLOBAL用的是单参数LocalName，而非回读GLOBAL的带scope构造 | 按实际依赖构造、逆实际完成顺序退代；不能仅以最外层shared_ptr大小代表完整闭包。canonicalBoundCRS已核实改在浅克隆对象上，不凭该setter认定预定义原对象被修改 |
+| 空shared_ptr、PropertyMap、WKT哨兵 | 空指针不等于分配了目标；但PropertyMap构造Private，null_node也实际持有空WKTNode及其Private。isNull比较的是智能指针包装对象的地址，而非pointee | 分开记录空句柄与真实空对象；Getter必须保留包装对象的同代引用/地址，不能返回拷贝替代 |
+| WKT常量向量、方向/range注册表、固定S2映射 | WKT宏构造同时向向量写入；有名方向构造函数为private且填充相应map。初始化中的写入与Ready后查找是两个阶段 | 代内不可变；依赖容器先就绪，全部注册完成后整体发布。成功构造一个枚举对象不等于全部registry已Ready |
+| 已知格网及网络缓存 | 字符串键、map/set、LRU及内部mutex实际可保留/增长；禁IO不消除这些原启动构造 | 上下文可变，或由完整入口/最终链接/运行证据证明不可达；不可让业务增长落到首共享代的账本 |
+
+PROJ的[原始RFC 2](https://proj.org/en/stable/community/rfc/rfc-2.html#a-few-design-principles)区分不可变模型和可变formatter/database/factory，这有助于确定方向，但不是固定版本的资源闭包证明；实际Private、setter、浅克隆及控制记录仍逐源核对，不把“不变”解释为“不拥有”。
+
+启动目录之外还须包含以下责任：
+
+| 固定源入口 | 不能漏掉的事实 | 适配约束 |
+| --- | --- | --- |
+| [oputils.cpp](https://github.com/OSGeo/PROJ/blob/1df2be61c0e4732aa1326126113776b291ae7657/src/iso19111/operation/oputils.cpp)的areEquivalentParameters | 局部static set由固定别名组、canonicalizeName及字符串拼接建立，带独立守卫；不是启动表中的nullExtent | 原词义保留，固定集合须在代发布前完整建立；失败回滚并允许新代重试，不能在Ready后的首业务查询才向首账本增长 |
+| [filemanager.cpp](https://github.com/OSGeo/PROJ/blob/1df2be61c0e4732aa1326126113776b291ae7657/src/filemanager.cpp)的relative-share path | 局部static string保存首次带ctx的查找结果；返回空值也会完成初始化。file_finder返回空指针会继续其他搜索分支；底层open拒绝也不能反推上游没有构造路径/读取环境 | 显式资源配置必须在首次查找前生效，并实际阻断不适用分支；不从“没有打开文件”推断没有全局状态。编译期布尔开关/文字指针只见读取，不因writable标志冒称动态缓存 |
+| ctx/default、initcache/info与SQLiteHandleCache | 显式context析构不是这些原全局对象的销毁；SQLite句柄LRU和锁还有独立函数局部守卫 | B使用自己的上下文/连接/清理责任，不借A全局缓存，不在任意Runtime关闭时清理同伴 |
+| [sqlite3_utils.cpp](https://github.com/OSGeo/PROJ/blob/1df2be61c0e4732aa1326126113776b291ae7657/src/sqlite3_utils.cpp)的InstallSqliteLogger | 空结构的构造会根据环境调用sqlite3_config；无payload成员不等于没有配置副作用 | 私有SQLite初始化归本代，不能以结构小/没有new略过；原默认VFS和ostringstream路线也不能冒充本项目受控字节VFS |
+| geodesic/phi2/gnom、DMS与生成parser的局部POD | 标量、固定数组或阈值守卫不同于可变长拥有块；有的首次计算还涉及libm、舍入或可变格式配置 | 单列初始化/线程/停止与数值兼容责任，不将guard都计为拥有对象，也不为消除guard擅改公式、常量或首次舍入语义 |
+| 编译器/运行库数据 | 原归档还有stdio选项、CRT分派状态及应用辅助对象的codecvt facet指针/转换状态 | spelling分组仅为候选定位；逐实际声明/导入/最终链接确认，不能把所有标准库或只读节统一放行 |
+
+一个新的实际反证来自原[factory.cpp](https://github.com/OSGeo/PROJ/blob/1df2be61c0e4732aa1326126113776b291ae7657/src/iso19111/factory.cpp)：pj_clear_sqlite_cache通过SQLiteHandleCache::get().clear()工作，get本身含函数局部static。因此“仅调用清理”也可能首次构造拥有型容器；clear清空元素不等于销毁容器的固定拥有块。新的[独立观察](../tests/operation_backend/observation/CleanupObservation.cpp)用固定原库实际验证冷/热清理及清理返回后的已观察块，原库真实失败保留，不以WILL_FAIL或报告驱动0漂绿。实际link map把清理/Get指向原factory对象、普通new指向自有观察对象；没有修改上游、正式A或宿主。
+
+观察仅替换自身单线程测试进程的普通scalar/array new及对应delete，固定记录表溢出即失败，记录在真实free之后退掉；没有调试器、Fiber、地址回显、系统钩子或C/CRT内部堆覆盖。请求payload、已观察未释放块、预算物理块和整个进程RSS不是同一个量；没有注入OOM，也没有据此推断已修好B清理或证明其他原生路径可恢复。该观察与先前被拦截的CRT探针是独立源码/入口，后者及其安全处置保持不变。
+
+[C++17工作草案的局部static规则](https://timsong-cpp.github.io/cppwp/n4659/stmt.dcl)区分构造抛出后的重试与正常完成；返回空路径不是构造失败。清理函数若经Getter首次构造对象，热路径不再申请也不能代证冷路径或物理退完。B必须按显式完成记录只销毁实际拥有者，不以调用原全局cleanup代替目录析构；原cleanup还不能覆盖这些全部C++静态对象。
+
+固定[QGIS的QgsProjContext](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/proj/qgsprojutils.cpp)在Windows使用QThreadStorage，销毁时先移除对应线程的变换/CRS缓存再销毁context；固定[GDAL的线程context持有者](https://github.com/OSGeo/gdal/blob/v3.13.3/ogr/ogr_proj_p.cpp)也先清缓存再destroy，并另有TLS清理。这些实现支持“被引用对象先退出、context最后退出”的检查方向，但其线程/应用缓存拥有期不等于本项目首原账本/最后真实租约，不直接采用Qt/TLS持久拥有或调用其清理函数。QGIS仅静态只读研究，不复制、编译或运行。
+
 ## 4. 研究专题与产物入口
 
 | 专题 | 要回答的问题 | 预期产物 |

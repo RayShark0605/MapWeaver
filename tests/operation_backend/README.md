@@ -53,6 +53,20 @@ ctest --test-dir $inventoryBuild -L operation_inventory --output-on-failure --no
 
 `operation_inventory.SymbolReferences`只运行Python微型ar/COFF字节测试，包含真实CLI退出、不覆盖、原索引、跨对象同名、代码/数据/调试节与weak控制；不链接或启动任何本机探针。普通纯观察配置不查找C++编译器、CoreSdk、PROJ或GUI。
 
+### 原库清理的独立反证
+
+`observation/cleanup`是另外显式配置的原库观察，不进入正式Core、SDK、普通纯观察配置或接受后端。它只调用固定原PROJ内部`pj_clear_sqlite_cache()`；实际map核对该函数/Get来自原factory对象，普通new来自自有观察对象，不借Core中的另一份PROJ。PROJ和SQLite均须给绝对库路径和完整SHA256；错误摘要在选择C++编译器前拒绝，不能用旧cache接错库。目前入口只覆盖Windows/MSVC Release、C++17/MD。
+
+```powershell
+cmake -S tests/operation_backend/observation/cleanup -B $cleanupObservationBuild -G Ninja -DCMAKE_BUILD_TYPE=Release "-DMAPWEAVER_CLEANUP_PROJ_LIBRARY:FILEPATH=$originalProjLibrary" "-DMAPWEAVER_CLEANUP_PROJ_LIBRARY_SHA256=$originalProjSha256" "-DMAPWEAVER_CLEANUP_SQLITE_LIBRARY:FILEPATH=$originalSqliteLibrary" "-DMAPWEAVER_CLEANUP_SQLITE_LIBRARY_SHA256=$originalSqliteSha256"
+cmake --build $cleanupObservationBuild
+ctest --test-dir $cleanupObservationBuild --output-on-failure --no-tests=error
+```
+
+四个独立进程模式分别验证`cold-noheap`首次清理不申请、`warm-noheap`同进程第二次清理不申请、`warm-retired`第二次清理返回后已观察块全部释放，以及`record-control`具名申请在窗口外释放后确实退掉记录。最后一项不调用待测清理函数，只核对观测器。原库并非这套资源要求的实现：失败原样保留，不能给CTest设置WILL_FAIL或把外层预期非零的驱动当后端通过。实际数量/退出由STATUS维护。输出是`NotQualified`观察，不是已修复的B、故障恢复或完整停止证明。
+
+观测器只在自身单线程进程替换普通scalar/array new及四种对应delete；32槽POD表是观察记录容量，不是产品预算，原库清理模式溢出会返回3而非丢记录后继续成功。窗口中的成功申请在delete真实free后退记录，输出区分请求字节与仍存活的已观察块；不回显地址，不安装系统钩子、不启动调试器、不使用Fiber，也不覆盖C/CRT内部堆或签发全进程物理上界。未注入OOM；原库清理抛出或记录溢出返回3，属性不满足返回2，错误模式返回64。记录控制的普通申请不作为系统OOM恢复证据。输出、map和本机编译信息仍只留忽略证据目录，不安装或提交。
+
 ## 显式代控制原语
 
 `MAPWEAVER_OPERATION_LIFETIME_PRIMITIVES=ON`是单独的控制原语配置，不可与`MAPWEAVER_OPERATION_PRIMITIVES`或被否定的跨域异常观察模式混用；混用在配置期拒绝，不静默忽略参数。该模式编译同一`src/warp/native/OperationLifetime.cpp`，C++14调用者与私有C++17控制器分开，使用明确CoreSdk/Catch2输入，不下载、准备或链接新的PROJ后端。
