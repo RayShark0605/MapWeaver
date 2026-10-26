@@ -483,6 +483,20 @@ MSVC实测暴露原生分配块头破坏16字节jump-buffer对齐的问题：调
 
 本地固定QGIS的[`qgsDoubleToString`](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/qgis.h)采用Qt定点输出、去尾零并消除负零；[`qgsPermissiveToDouble`](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/qgis.cpp)移除当前locale分组符。它们适用于不同的界面/序列化需求，不能作为本项目保留PROJ general、负零、严格完整字段及无Qt核心的等价实现。QGIS只读、身份/工作树保持，未复制或运行其代码。
 
+### 3.22 非启动缓存、符号引用与清理边界
+
+访问日2026-10-26。按固定PROJ原包核对[`init.cpp`](https://github.com/OSGeo/PROJ/blob/1df2be61c0e4732aa1326126113776b291ae7657/src/init.cpp)、[`initcache.cpp`](https://github.com/OSGeo/PROJ/blob/1df2be61c0e4732aa1326126113776b291ae7657/src/initcache.cpp)、[`info.cpp`](https://github.com/OSGeo/PROJ/blob/1df2be61c0e4732aa1326126113776b291ae7657/src/info.cpp)、[`mutex.cpp`](https://github.com/OSGeo/PROJ/blob/1df2be61c0e4732aa1326126113776b291ae7657/src/mutex.cpp)、[`malloc.cpp`](https://github.com/OSGeo/PROJ/blob/1df2be61c0e4732aa1326126113776b291ae7657/src/malloc.cpp)、ctx/内部头及apps辅助实现，原始字节与源码包绑定，不修改参考树。
+
+`get_init`先查询全局init缓存，再处理文件或数据库分支。当特定EPSG/IGNF条件及allow标志允许时，它可通过proj_create、序列化及参数列表物化得到定义，最终仍调用缓存插入。因此“禁止普通文件读取”不能单独证明initcache不可达；allow条件、实际输入及私有入口尚须共同证明，本片没有运行该分支。四个常量初始化的计数/指针实际保存后续动态链；复制、增长与插入中的assert在已核对的Release定义下不构成可恢复拒额协议，且插入会先改容量状态。这是必须处理或证明不可达的源级资源风险，不是本轮已复现原生崩溃。
+
+[`proj_cleanup`官方语义](https://proj.org/en/stable/development/reference/functions.html#c.proj_cleanup)明确针对全局资源、在全部PJ/context释放之后使用；固定malloc.cpp还会访问默认上下文并清理init/格网/SQLite/info缓存。ctx析构的局部清理不能替代它，反过来也不能在一个Runtime退出时调用全局cleanup破坏仍存活的同伴。B仍须只清理自己的副本/代，并保持首原账本至最后真实拥有者释放。
+
+固定归档实际包含`apps/projinfo_lib.cpp`辅助对象，`proj_info`的原始重定位来自该对象；目录名或BUILD_APPS等配置名不能替代归档/最终链接证据。默认上下文引用又超出原启动单元，须逐实际引用替换/约束，不能只改最外层create。准确计数、原对象身份和当前验证范围见STATUS，不将源代码可见、归档存在、最终保留、调用可达与实际执行混为一层。
+
+新的[SymbolReferences只读工具](../dependencies/operation/SymbolReferences.py)只消费既有COFF解析结果，保留原名/索引/弱别名及逐节重定位。同名局部定义或同地址别名不被合并成拥有对象，编译器thunk不被按短名归一化。可执行节标志不证明引用是call，数据/调试引用和无入边也不提供不可达证明。所有目标继续标Unproven/Unclassified，输出NotQualified/completeDirectory=false，不作为完整资源目录或accepted后端输入。
+
+此前独立CRT探针的后续版本在链接后被安全工具删除，启动记录是文件不存在；没有成功的Fiber/关闭debug heap对照。早期默认调试会话观察到的底层重入与重复释放地址不等于多份独立payload，更不能推成全部CRT无拥有堆。后续接续保留原处置及未提交源码，只做静态核对；不恢复、换名规避、加白或修改安全设置，也不预判为误报。NT-06、真实后端故障/停止及完整目录门槛保持未证。
+
 ## 4. 研究专题与产物入口
 
 | 专题 | 要回答的问题 | 预期产物 |

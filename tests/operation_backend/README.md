@@ -39,6 +39,20 @@ ctest --test-dir $inventoryBuild -L operation_inventory --output-on-failure --no
 & $pythonExecutable -X utf8 -B dependencies/operation/SourceDirectory.py --source-root $originalSourceRoot --source-package $projArchive --archive $originalArchive --sha256 $expectedArchiveSha256 --undname $undnameExecutable --output $sourceObservationFile
 ```
 
+### 非启动符号的只读引用观察
+
+`SymbolReferences.py`复用同一`ArchiveInventory`结果，按调用者给出的**完整原始符号名**记录定义、未定义声明、弱别名及逐节重定位；不解析机器指令、不链接或执行归档对象。保留对象摘要、原符号索引、节索引、偏移和重定位类型，辅助记录不导致索引重排；同名局部符号、同地址别名及weak目标仍分别保留，不替最终链接器选择定义。
+
+请求最多512个不重复目标，各名称最多4096字符；未知或不完整目标、错误摘要、相对路径及已有输出均拒绝。以下变量均由调用者显式提供；目标可以重复指定`--symbol`，不能用解名后的短名称、前缀或编译器thunk子串替代原身份：
+
+```powershell
+& $pythonExecutable -X utf8 -B dependencies/operation/SymbolReferences.py --archive $originalArchive --sha256 $expectedArchiveSha256 --symbol "$rawOriginalSymbol" --output $symbolReferenceObservation
+```
+
+结果固定为`symbol-reference-observation/NotQualified/completeDirectory=false`。可执行节中的重定位不等于调用或运行，数据/调试/启动引用也不应混成执行次数；没有入边不证明不可达，符号数和节大小不证明拥有对象数或对象布局。逐目标`executionReachability=Unproven`、`ownershipClassification=Unclassified`明确保留，完整源码/实际接缝/最终链接与运行证据仍须另外闭合。原输出可能含原成员名和环境资料，只留忽略证据目录，不安装或提交。
+
+`operation_inventory.SymbolReferences`只运行Python微型ar/COFF字节测试，包含真实CLI退出、不覆盖、原索引、跨对象同名、代码/数据/调试节与weak控制；不链接或启动任何本机探针。普通纯观察配置不查找C++编译器、CoreSdk、PROJ或GUI。
+
 ## 显式代控制原语
 
 `MAPWEAVER_OPERATION_LIFETIME_PRIMITIVES=ON`是单独的控制原语配置，不可与`MAPWEAVER_OPERATION_PRIMITIVES`或被否定的跨域异常观察模式混用；混用在配置期拒绝，不静默忽略参数。该模式编译同一`src/warp/native/OperationLifetime.cpp`，C++14调用者与私有C++17控制器分开，使用明确CoreSdk/Catch2输入，不下载、准备或链接新的PROJ后端。
