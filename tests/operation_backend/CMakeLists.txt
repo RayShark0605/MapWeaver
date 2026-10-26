@@ -30,6 +30,9 @@ set_tests_properties(operation_isolation.ClosedSurface PROPERTIES LABELS operati
 add_test(NAME operation_preparation.LookupObservationIdentity
     COMMAND "${Python3_EXECUTABLE}" -X utf8 -B -m unittest discover -s "${CMAKE_CURRENT_SOURCE_DIR}" -p test_lookup_identity.py -v)
 set_tests_properties(operation_preparation.LookupObservationIdentity PROPERTIES LABELS operation_preparation TIMEOUT 60)
+add_test(NAME operation_preparation.DatabaseObservationIdentity
+    COMMAND "${Python3_EXECUTABLE}" -X utf8 -B -m unittest discover -s "${CMAKE_CURRENT_SOURCE_DIR}" -p test_database_identity.py -v)
+set_tests_properties(operation_preparation.DatabaseObservationIdentity PROPERTIES LABELS operation_preparation TIMEOUT 60)
 if(DEFINED MAPWEAVER_OPERATION_LOOKUP_SOURCE_ARCHIVE)
     if(NOT IS_ABSOLUTE "${MAPWEAVER_OPERATION_LOOKUP_SOURCE_ARCHIVE}" OR NOT EXISTS "${MAPWEAVER_OPERATION_LOOKUP_SOURCE_ARCHIVE}")
         message(FATAL_ERROR "The optional lookup patch test requires an explicit absolute fixed source archive")
@@ -38,6 +41,15 @@ if(DEFINED MAPWEAVER_OPERATION_LOOKUP_SOURCE_ARCHIVE)
         COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_CURRENT_SOURCE_DIR}/test_lookup_preparation.py"
             --archive "${MAPWEAVER_OPERATION_LOOKUP_SOURCE_ARCHIVE}" --cmake "${CMAKE_COMMAND}" --output-root "${CMAKE_CURRENT_BINARY_DIR}")
     set_tests_properties(operation_preparation.LookupPatch PROPERTIES LABELS operation_preparation TIMEOUT 60)
+endif()
+if(DEFINED MAPWEAVER_OPERATION_DATABASE_SOURCE_ARCHIVE)
+    if(NOT IS_ABSOLUTE "${MAPWEAVER_OPERATION_DATABASE_SOURCE_ARCHIVE}" OR NOT EXISTS "${MAPWEAVER_OPERATION_DATABASE_SOURCE_ARCHIVE}")
+        message(FATAL_ERROR "The optional database patch test requires an explicit absolute fixed source archive")
+    endif()
+    add_test(NAME operation_preparation.DatabasePatch
+        COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_CURRENT_SOURCE_DIR}/test_database_preparation.py"
+            --archive "${MAPWEAVER_OPERATION_DATABASE_SOURCE_ARCHIVE}" --cmake "${CMAKE_COMMAND}" --output-root "${CMAKE_CURRENT_BINARY_DIR}")
+    set_tests_properties(operation_preparation.DatabasePatch PROPERTIES LABELS operation_preparation TIMEOUT 60)
 endif()
 endif()
 

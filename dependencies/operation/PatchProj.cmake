@@ -15,6 +15,99 @@ function(MapWeaverReplaceUniqueOperationBlock original oldBlock newBlock outputN
     set(${outputName} "${result}" PARENT_SCOPE)
 endfunction()
 
+# 已批factory资源种类的独立派生，不隐式混用两查询候选或生成完整B后端。
+function(MapWeaverPatchOperationDatabaseLifetime sourceDirectory derivedDirectory)
+    if(NOT IS_ABSOLUTE "${sourceDirectory}" OR NOT IS_ABSOLUTE "${derivedDirectory}" OR NOT IS_DIRECTORY "${sourceDirectory}")
+        message(FATAL_ERROR "Operation database patch requires explicit absolute source and derived directories")
+    endif()
+    if(EXISTS "${derivedDirectory}")
+        message(FATAL_ERROR "Operation database derived directory already exists; refusing to overwrite")
+    endif()
+    file(REAL_PATH "${sourceDirectory}" originalAbsolute)
+    file(REAL_PATH "${derivedDirectory}" derivedAbsolute)
+    cmake_path(IS_PREFIX originalAbsolute "${derivedAbsolute}" NORMALIZE outputInsideSource)
+    if(outputInsideSource)
+        message(FATAL_ERROR "Operation database derived directory must not overlap its original source")
+    endif()
+    file(READ "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/source-adaptation.json" manifest)
+    string(JSON patch GET "${manifest}" databaseLifetimePatch)
+    string(JSON schema GET "${patch}" schemaVersion)
+    string(JSON kind GET "${patch}" kind)
+    string(JSON qualification GET "${patch}" qualification)
+    string(JSON completeDirectory GET "${patch}" completeDirectory)
+    string(JSON resourceKind GET "${patch}" resourceKind)
+    string(JSON numSources LENGTH "${patch}" sources)
+    if(NOT schema EQUAL 1 OR NOT kind STREQUAL "operation-database-lifetime-resource-patch" OR NOT qualification STREQUAL "NotQualified" OR completeDirectory OR NOT numSources EQUAL 1 OR NOT resourceKind STREQUAL "context-database-ownership")
+        message(FATAL_ERROR "Invalid or prematurely qualified operation database manifest")
+    endif()
+    string(JSON relativeFile GET "${patch}" sources 0 path)
+    string(JSON expectedHash GET "${patch}" sources 0 originalSha256)
+    string(JSON numRegions LENGTH "${patch}" sources 0 regions)
+    if(NOT relativeFile STREQUAL "src/iso19111/factory.cpp" OR NOT numRegions EQUAL 5)
+        message(FATAL_ERROR "Operation database manifest scope mismatch")
+    endif()
+    set(expectedRegions "SQLiteHandleCache" "DatabaseContext::Private::open" "SQLiteHandle::open" "DatabaseContext::create" "pj_clear_sqlite_cache")
+    foreach(index RANGE 0 4)
+        string(JSON actualRegion GET "${patch}" sources 0 regions ${index})
+        list(GET expectedRegions ${index} expectedRegion)
+        if(NOT actualRegion STREQUAL expectedRegion)
+            message(FATAL_ERROR "Operation database manifest region mismatch")
+        endif()
+    endforeach()
+    file(SHA256 "${sourceDirectory}/${relativeFile}" originalHash)
+    if(NOT originalHash STREQUAL expectedHash OR NOT originalHash STREQUAL "3445c3306d64e9b5a74239c8115e4a06327e1b4931bfdc69d808ab630e6edb67")
+        message(FATAL_ERROR "Operation database source identity mismatch")
+    endif()
+    file(READ "${sourceDirectory}/${relativeFile}" original)
+    string(FIND "${original}" "class SQLiteHandleCache {" cacheStart)
+    string(FIND "${original}" "struct DatabaseContext::Private {" cacheEnd)
+    if(cacheStart LESS 0 OR NOT cacheEnd GREATER cacheStart)
+        message(FATAL_ERROR "Operation database cache ownership anchors missing")
+    endif()
+    math(EXPR cacheLength "${cacheEnd} - ${cacheStart}")
+    string(SUBSTRING "${original}" ${cacheStart} ${cacheLength} cacheBlock)
+    string(SHA256 cacheBlockHash "${cacheBlock}")
+    if(NOT cacheBlockHash STREQUAL "727af759e737b01fbecffbd69e2d4b0000dac2953c7b04e38488c3fbac419f30")
+        message(FATAL_ERROR "Operation database cache ownership span mismatch")
+    endif()
+    MapWeaverReplaceUniqueOperationBlock("${original}" "${cacheBlock}" "// MapWeaver私有资源适配：数据库连接由各DatabaseContext持有，不建立全局句柄缓存。\n\n" adapted)
+    MapWeaverReplaceUniqueOperationBlock("${adapted}" "    sqlite_handle_ = SQLiteHandleCache::get().getHandle(path, ctx);" "    sqlite_handle_ = SQLiteHandle::open(ctx, path);" adapted)
+    set(oldOwner [=[    auto handle =
+        std::shared_ptr<SQLiteHandle>(new SQLiteHandle(sqlite_handle, true));
+]=])
+    set(newOwner [=[    // SQLite已经成功打开；外层C++拥有者物化失败也必须关闭原连接。
+    std::unique_ptr<sqlite3, decltype(&sqlite3_close)> pendingHandle(sqlite_handle, sqlite3_close);
+    SQLiteHandle* const newHandle = new SQLiteHandle(pendingHandle.get(), true);
+    pendingHandle.release();
+    const auto handle = std::shared_ptr<SQLiteHandle>(newHandle);
+]=])
+    MapWeaverReplaceUniqueOperationBlock("${adapted}" "${oldOwner}" "${newOwner}" adapted)
+    set(oldAux [=[    if (auxDbs.empty()) {
+        const char *auxDbStr = getenv("PROJ_AUX_DB");
+        if (auxDbStr) {
+#ifdef _WIN32
+            const char *delim = ";";
+#else
+            const char *delim = ":";
+#endif
+            auxDbs = split(auxDbStr, delim);
+        }
+    }
+]=])
+    MapWeaverReplaceUniqueOperationBlock("${adapted}" "${oldAux}" "    // MapWeaver私有资源适配：辅助库只由显式输入决定，不继承宿主环境。\n" adapted)
+    set(oldCleanup "void pj_clear_sqlite_cache() { NS_PROJ::io::SQLiteHandleCache::get().clear(); }")
+    set(newCleanup [=[void pj_clear_sqlite_cache()
+{
+    // 本副本没有全局句柄缓存；真实连接由DatabaseContext析构，清理不经懒Getter创建对象。
+}]=])
+    MapWeaverReplaceUniqueOperationBlock("${adapted}" "${oldCleanup}" "${newCleanup}" adapted)
+    file(COPY "${sourceDirectory}/" DESTINATION "${derivedDirectory}")
+    file(WRITE "${derivedDirectory}/${relativeFile}" "${adapted}")
+    file(SHA256 "${derivedDirectory}/${relativeFile}" derivedHash)
+    set(MAPWEAVER_OPERATION_DATABASE_ORIGINAL_SHA256 "${originalHash}" PARENT_SCOPE)
+    set(MAPWEAVER_OPERATION_DATABASE_DERIVED_SHA256 "${derivedHash}" PARENT_SCOPE)
+endfunction()
+
 function(MapWeaverPatchOperationLookups sourceDirectory derivedDirectory)
     if(NOT IS_ABSOLUTE "${sourceDirectory}" OR NOT IS_ABSOLUTE "${derivedDirectory}" OR NOT IS_DIRECTORY "${sourceDirectory}")
         message(FATAL_ERROR "Operation lookup patch requires explicit absolute source and derived directories")

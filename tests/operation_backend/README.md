@@ -67,6 +67,32 @@ ctest --test-dir $cleanupObservationBuild --output-on-failure --no-tests=error
 
 观测器只在自身单线程进程替换普通scalar/array new及四种对应delete；32槽POD表是观察记录容量，不是产品预算，原库清理模式溢出会返回3而非丢记录后继续成功。窗口中的成功申请在delete真实free后退记录，输出区分请求字节与仍存活的已观察块；不回显地址，不安装系统钩子、不启动调试器、不使用Fiber，也不覆盖C/CRT内部堆或签发全进程物理上界。未注入OOM；原库清理抛出或记录溢出返回3，属性不满足返回2，错误模式返回64。记录控制的普通申请不作为系统OOM恢复证据。输出、map和本机编译信息仍只留忽略证据目录，不安装或提交。
 
+## 数据库连接拥有期的独立切片
+
+`support/prepare_database_observation.py`从同一显式锁定PROJ包建立新的原始/派生、两套构建及安装树；baseline保持原文，adapted仅改变`factory.cpp`。独立`databaseLifetimePatch` profile逐项限定全局句柄缓存、连接打开后的拥有者建立、上下文打开、辅助库环境回落和清理入口，不隐式叠加两查询派生，也不升级依赖。准备回执绑定完整原/派生树、安装文件、真实C++17/MD编译命令、参考SQLite及本观察源码/工具；旧源码/工具、额外差异、错库或已有输出均拒绝。
+
+该派生只让各`DatabaseContext`持有独立连接，去掉全局句柄LRU，并用栈上临时拥有者覆盖SQLite成功打开到C++拥有者构造之间的异常窗口。控制记录申请失败仍由标准`shared_ptr`构造的删除协议收束，临时拥有者先交接避免重复关闭；它不改变查询/投影含义，也不把异常接缝、全部SQLite堆或完整资源后端自动计为通过。`pj_clear_sqlite_cache`不再构造全局缓存，但必须与真实连接退出测试一起重放，不能只凭空清理函数签发释放证明。
+
+先加载明确的Windows/MSVC Release环境。`$databasePairRoot`、`$databaseObservationBuild`为新的忽略输出；参考库和数据库摘要须来自已核验记录/源码锁，不随当前文件变动而自动刷新。观察入口不链接Core，也不安装私有SQLite、真实B代或受控分配后端：
+
+```powershell
+& $pythonExecutable -X utf8 -B tests/operation_backend/support/prepare_database_observation.py prepare --source-root $sourceRoot --archive $projArchive --sqlite-prefix $referenceSqlitePrefix --output-root $databasePairRoot --cmake $cmakeExecutable
+& $pythonExecutable -X utf8 -B tests/operation_backend/support/prepare_database_observation.py verify --source-root $sourceRoot --archive $projArchive --sqlite-prefix $referenceSqlitePrefix --output-root $databasePairRoot --cmake $cmakeExecutable
+$databaseReceipt = Get-Content (Join-Path $databasePairRoot 'receipt.json') -Raw | ConvertFrom-Json
+$databaseProjSha256 = $databaseReceipt.files.'adapted/prefix/lib/proj.lib'
+cmake -S tests/operation_backend/observation/database -B $databaseObservationBuild -G Ninja -DCMAKE_BUILD_TYPE=Release "-DMAPWEAVER_DATABASE_PROJ_INCLUDE:PATH=$databasePairRoot/adapted/prefix/include" "-DMAPWEAVER_DATABASE_PROJ_LIBRARY:FILEPATH=$databasePairRoot/adapted/prefix/lib/proj.lib" "-DMAPWEAVER_DATABASE_PROJ_LIBRARY_SHA256=$databaseProjSha256" "-DMAPWEAVER_DATABASE_SQLITE_INCLUDE:PATH=$referenceSqlitePrefix/include" "-DMAPWEAVER_DATABASE_SQLITE_LIBRARY:FILEPATH=$referenceSqlitePrefix/lib/sqlite3.lib" "-DMAPWEAVER_DATABASE_SQLITE_LIBRARY_SHA256=$referenceSqliteSha256" "-DMAPWEAVER_DATABASE_BYTES:FILEPATH=$databaseBytes" "-DMAPWEAVER_DATABASE_BYTES_SHA256=$databaseBytesSha256"
+cmake --build $databaseObservationBuild --parallel 2
+ctest --test-dir $databaseObservationBuild -V --output-on-failure --no-tests=error
+```
+
+baseline重放同时替换三处`adapted`及对应摘要，使用另一新构建目录；PROJ、SQLite和数据库错摘要均在选择C++编译器前拒绝，数据库还须匹配固定长度/摘要。实际map须确认`DatabaseContext::create/getMetadata`和清理来自具名库的factory对象、普通new/delete来自本观察对象；编译器的导入槽和展开辅助符号不冒充另一份函数实现。准备/verify始终`NotQualified/completeDirectory=false/realBackendPrepared=false`，不生成accepted回执。
+
+八个进程模式包括正常查询控制、实际句柄及VFS打开均独立、首数据库和首PJ上下文退出后同伴继续查询、最后拥有者关闭，以及两个具名拥有者/控制记录拒额和同进程重试。重试仅在实际到达具名拒绝、捕获申请失败且原context尚未退出时执行；取消注入的独立源副本必须准确返回不满足，不能复用已退出的context或把观察器失配归因给后端。`auxiliary-environment-ignored`由CTest只对本测试子进程设置固定不存在的辅助库标记，确认空显式列表不继承它；其他模式显式清空该变量，不修改宿主环境。观察输出只报告句柄是否不同，不回显地址。合法普通查询和控制记录拒绝的原库控制不能抵消其余真实失败；原非零退出保持，无WILL_FAIL/skip。
+
+这里的VFS只从预读且已绑定固定身份的只读字节提供主库，记录实际`xOpen/xRead/xClose`，不是正式B VFS。`xClose`计数证明所测主库文件退出，不等于全部SQLite/CRT物理堆归零或真实账本退额；观察器只在自身单线程进程的普通C++ new入口于VFS打开后拒绝具名申请，不使用调试器、Fiber、系统堆钩子或此前被拦截探针。必须另重放前节四个清理模式、核对异常后的重试及真实map，完整mem/mutex/VFS源租约、逐点故障/期限、静态目录和后端代仍由后续任务闭合。
+
+`test_database_preparation.py`通过显式`--archive/--cmake/--output-root`运行真实CMake派生正负向；`test_database_identity.py`核对原/派生完整树、安装树及源/工具/库身份，不把合成字节当原生库。纯观察配置默认仅加入身份测试，显式提供`MAPWEAVER_OPERATION_DATABASE_SOURCE_ARCHIVE`才加入固定源派生检查；内部unittest数量不加到外层CTest或后端通过数。
+
 ## 显式代控制原语
 
 `MAPWEAVER_OPERATION_LIFETIME_PRIMITIVES=ON`是单独的控制原语配置，不可与`MAPWEAVER_OPERATION_PRIMITIVES`或被否定的跨域异常观察模式混用；混用在配置期拒绝，不静默忽略参数。该模式编译同一`src/warp/native/OperationLifetime.cpp`，C++14调用者与私有C++17控制器分开，使用明确CoreSdk/Catch2输入，不下载、准备或链接新的PROJ后端。

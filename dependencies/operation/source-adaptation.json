@@ -12,5 +12,19 @@
       "functions": ["AxisDirection::valueOf", "RangeMeaning::valueOf"],
       "resourceKind": "readonly-enumeration-lookup"
     }
-  ]
+  ],
+  "databaseLifetimePatch": {
+    "schemaVersion": 1,
+    "kind": "operation-database-lifetime-resource-patch",
+    "qualification": "NotQualified",
+    "completeDirectory": false,
+    "resourceKind": "context-database-ownership",
+    "sources": [
+      {
+        "path": "src/iso19111/factory.cpp",
+        "originalSha256": "3445c3306d64e9b5a74239c8115e4a06327e1b4931bfdc69d808ab630e6edb67",
+        "regions": ["SQLiteHandleCache", "DatabaseContext::Private::open", "SQLiteHandle::open", "DatabaseContext::create", "pj_clear_sqlite_cache"]
+      }
+    ]
+  }
 }

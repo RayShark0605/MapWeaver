@@ -531,6 +531,16 @@ PROJ的[原始RFC 2](https://proj.org/en/stable/community/rfc/rfc-2.html#a-few-d
 
 固定[QGIS的QgsProjContext](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/proj/qgsprojutils.cpp)在Windows使用QThreadStorage，销毁时先移除对应线程的变换/CRS缓存再销毁context；固定[GDAL的线程context持有者](https://github.com/OSGeo/gdal/blob/v3.13.3/ogr/ogr_proj_p.cpp)也先清缓存再destroy，并另有TLS清理。这些实现支持“被引用对象先退出、context最后退出”的检查方向，但其线程/应用缓存拥有期不等于本项目首原账本/最后真实租约，不直接采用Qt/TLS持久拥有或调用其清理函数。QGIS仅静态只读研究，不复制、编译或运行。
 
+### 3.24 数据库连接交接与异常窗口
+
+访问日2026-10-26。继续按固定PROJ原包核对[factory.cpp](https://github.com/OSGeo/PROJ/blob/1df2be61c0e4732aa1326126113776b291ae7657/src/iso19111/factory.cpp)的`SQLiteHandle::open`、全局句柄缓存、`DatabaseContext::Private::open/closeDB`及辅助库处理。原缓存键由路径和VFS名称组成，并不包含上下文身份；Private先结束自己的缓存语句再退出共享句柄，不能由一个上下文析构推断全局缓存不再持有连接。SQLite已经打开后，紧接的`new SQLiteHandle`若失败也尚无C++拥有者负责关闭。独立原库观察与单文件派生分别记录正常查询、具名失败、实际关闭及后续重试，准确数量/退出见STATUS；不把正常共享策略称为正式A回归。
+
+[SQLite打开接口](https://sqlite.org/c3ref/open.html)要求即使打开返回错误也处理可能留下的连接；[关闭接口](https://sqlite.org/c3ref/close.html)又区分未结束语句使`sqlite3_close`返回BUSY，以及`close_v2`只进入等待子对象退出的zombie状态。因此本切片不把调用cleanup、返回OK或只读元数据正确当物理释放，而从受控只读字节VFS观察实际主库`xClose`，同时保留普通查询和首方退出后同伴查询控制。[VFS方法契约](https://sqlite.org/c3ref/io_methods.html)还允许在xOpen报错但已设置pMethods时调用xClose，观察器拒绝打开时先置空，避免将失败回调误记成成功连接。主库xClose仍不是全部SQLite/CRT堆或预算退额证明。
+
+新派生在成功打开后立即由栈上`unique_ptr`临时持有连接，C++对象构造成功后才交接；随后`shared_ptr`控制记录失败按[C++17构造异常协议](https://timsong-cpp.github.io/cppwp/n4659/util.smartptr.shared.const)删除已交接对象。两个实际申请点及同进程重试分别验证，不能仅从RAII拼写推导安全。去掉全局缓存后，每个DatabaseContext独立持有连接，清理不经懒Getter首次物化；辅助库仅由显式输入决定。准备使用独立profile，不混合查询候选、不修改原A前缀或宿主SQLite配置/环境，完整资源后端仍未准入。
+
+本轮重新只读核对固定本地[QGIS context销毁次序](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/proj/qgsprojutils.cpp)及[GDAL线程context缓存](https://github.com/OSGeo/gdal/blob/v3.13.3/ogr/ogr_proj_p.cpp)，并查阅[PROJ VFS接口](https://proj.org/en/stable/development/reference/functions.html#c.proj_context_set_sqlite3_vfs_name)、[SQLite初始化](https://sqlite.org/c3ref/initialize.html)、[互斥方法](https://sqlite.org/c3ref/mutex_methods.html)和[OS_OTHER配置](https://sqlite.org/compile.html#os_other)。它们支持按依赖次序收束的研究方向，但没有提供本项目原账本、显式代、真实锁或完整CRT闭包的现成保证。Context7仅定位官方接口，判定仍以锁包、实际编译/链接和运行观察为准；未运行QGIS、复制参考代码或引入新依赖，也不新增论文结论。
+
 ## 4. 研究专题与产物入口
 
 | 专题 | 要回答的问题 | 预期产物 |
