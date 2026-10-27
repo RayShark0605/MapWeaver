@@ -586,6 +586,21 @@ PROJ的[原始RFC 2](https://proj.org/en/stable/community/rfc/rfc-2.html#a-few-d
 
 固定[`strtod.cpp`](https://github.com/OSGeo/PROJ/blob/1df2be61c0e4732aa1326126113776b291ae7657/src/strtod.cpp)、[`param.cpp`](https://github.com/OSGeo/PROJ/blob/1df2be61c0e4732aa1326126113776b291ae7657/src/param.cpp)、[`init.cpp`](https://github.com/OSGeo/PROJ/blob/1df2be61c0e4732aa1326126113776b291ae7657/src/init.cpp)及[`ctx.cpp`](https://github.com/OSGeo/PROJ/blob/1df2be61c0e4732aa1326126113776b291ae7657/src/ctx.cpp)与实际原成员/导入对应：`pj_param → pj_atof → pj_strtod`仍经locale/CRT，context错误设置/重置还写系统errno。NC的组件零导入不覆盖此链。单位比值消费者使用结束指针继续解析，直接用完整字段的`valid=false`协议替换会改变合法输入。
 
+访问日2026-10-27，进一步核对固定[`src/internal.cpp`](https://github.com/OSGeo/PROJ/blob/1df2be61c0e4732aa1326126113776b291ae7657/src/internal.cpp)的`proj_context_errno_set()`：它是前述高层错误函数的实际低层调用点，非零时还会再次写系统errno；不是`src/iso19111/internal.cpp`的数值文本函数。原/派生实际map分别把三个高层函数绑定到ctx对象、低层setter绑定到根internal对象，归档另有同名ISO19111成员，不能按basename误认身份。只改ctx两处时，原十一项资源观察从2通过9失败变为10通过1失败，宿主哨兵仍被该低层写入改变；增加低层直接调用后，十四项中仍有三项失败。上述中间派生及原非零退出保留，不将准备器0或局部GREEN写成资源通过。
+
+按同一已授权错误状态必要接缝自审后，独立profile准确限定ctx及根internal两文件、三函数；低层非零写入私有槽，低层直接清0仅清context，高层reset才同时清私有槽。正常set、零值不清、reset旧值和restore返回0保持；缺Scope、无效内层、原失败或入场停止不触碰context，不从其int返回值猜操作成功。十四项原库为3通过11失败，独立派生14/14；实际C++14调用者通过同一原Scope进入C++17对象，没有新增TLS或公开接口。两个根对象只移除各自`__imp__errno`、各增加两个既有POD导入，生命周期节保持；其他new、默认context、guard/TLS、异常、文件、CRT/OS导入仍逐项未证，不因该差分获得准入。
+
+资料交叉核对的边界如下：
+
+| 一手资料或固定实现 | 本片可采用及不能推导的内容 |
+| --- | --- |
+| [PROJ错误接口](https://proj.org/en/stable/development/reference/functions.html#error-reporting)、[错误处理](https://proj.org/en/stable/development/errorhandling.html)与固定9.9.0头/源 | reset/restore的使用意图可作契约说明；滚动文档及Context7摘要仍有void签名，实际固定头/源和C++14编译均为int，签名/返回值以固定实际实现和运行对照为准 |
+| [Microsoft errno](https://learn.microsoft.com/en-us/cpp/c-runtime-library/errno-doserrno-sys-errlist-and-sys-nerr?view=msvc-170)、[strtod](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/strtod-strtod-l-wcstod-wcstod-l?view=msvc-170)及[charconv](https://learn.microsoft.com/en-us/cpp/standard-library/charconv-functions?view=msvc-170) | errno是函数形式的运行库状态入口，strtod前缀/结束指针/范围及locale需分别维持；charconv的无申请和不响应运行时舍入不能代证原CRT四模式等价，也不采用保存/恢复宿主errno作为资源修复 |
+| [GDAL错误处理](https://gdal.org/en/stable/api/error_handling.html)及固定QGIS坐标变换调用 | 按线程获取诊断、调用前reset及检查非有限可作职责对照；Fatal会终止，错误handler或外层catch不保证恢复。QGIS有限加密点的bounds也不是本项目区域证书；未复制、修改、构建或运行参考实现 |
+| [Lemire 2021论文](https://arxiv.org/abs/2101.11408v9)、[Mushtak/Lemire后续论文](https://arxiv.org/abs/2212.06644)及[fast_float](https://github.com/fastfloat/fast_float) | 最近binary64转换及候选/词法分层帮助比较责任；不能据最近舍入算法替换原CRT前缀、极小失败、四模式或DMS协议，不引入新依赖或复制数值实现 |
+
+十二份具名网页/固定源原文另存忽略证据并记录摘要，其中三份PROJ源与锁包逐字节一致；官方滚动页面仍只是访问日资料，不代签当前DLL源码或运行。NE观察的bootstrap/析构仍使用未全量适配原库，不是实际B代、预算硬上限或OR-17停止覆盖。原前缀、DMS、locale、文件系统errno消费及整个CRT拥有仍分别保留后续门槛。
+
 普通C++14原库调用者仅增加`+to_meter=1/2`，同一输入的投影输出真实为原来的两倍；两种定义正/逆状态均0，非法纬度100°分别取得错误2049及非有限坐标，原生均0。实际map与原归档绑定，没有CRT堆/线程状态拦截、故障注入、调试或Fiber探针。这里支持原参数与错误分支实际存在，不证明隐藏拥有堆、故障恢复、区域误差或资源Go。
 
 [范围影响说明](superpowers/specs/2026-10-26-operation-native-parameter-error-scope.md)与[具体设计](superpowers/specs/2026-10-26-operation-native-parameter-error-design.md)将原生参数前缀/角度调用和错误状态分别设门。自审选择在已有Scope中保存固定整数而非第二条TLS栈；C++17只走已有风格的POD接口，不能让未改CRT转换与私有错误消费方混用后宣布通过。原前缀词法、范围结果、locale及真实接线仍须独立差分；不复制运行库、不改宿主全局状态或以更准确的数学值替换原行为。

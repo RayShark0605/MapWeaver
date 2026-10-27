@@ -39,9 +39,24 @@ set_tests_properties(operation_preparation.LookupObservationIdentity PROPERTIES 
 add_test(NAME operation_preparation.DatabaseObservationIdentity
     COMMAND "${Python3_EXECUTABLE}" -X utf8 -B -m unittest discover -s "${CMAKE_CURRENT_SOURCE_DIR}" -p test_database_identity.py -v)
 set_tests_properties(operation_preparation.DatabaseObservationIdentity PROPERTIES LABELS operation_preparation TIMEOUT 60)
+add_test(NAME operation_preparation.ContextObservationIdentity
+    COMMAND "${Python3_EXECUTABLE}" -X utf8 -B -m unittest discover -s "${CMAKE_CURRENT_SOURCE_DIR}" -p test_context_identity.py -v)
+set_tests_properties(operation_preparation.ContextObservationIdentity PROPERTIES LABELS operation_preparation TIMEOUT 60)
+add_test(NAME operation_preparation.ContextImports
+    COMMAND "${Python3_EXECUTABLE}" -X utf8 -B -m unittest discover -s "${CMAKE_CURRENT_SOURCE_DIR}" -p test_context_imports.py -v)
+set_tests_properties(operation_preparation.ContextImports PROPERTIES LABELS operation_preparation TIMEOUT 60)
 add_test(NAME operation_preparation.SqliteComponentIdentity
     COMMAND "${Python3_EXECUTABLE}" -X utf8 -B -m unittest discover -s "${CMAKE_CURRENT_SOURCE_DIR}" -p test_sqlite_component.py -v)
 set_tests_properties(operation_preparation.SqliteComponentIdentity PROPERTIES LABELS operation_preparation TIMEOUT 60)
+if(DEFINED MAPWEAVER_OPERATION_CONTEXT_SOURCE_ARCHIVE)
+    if(NOT IS_ABSOLUTE "${MAPWEAVER_OPERATION_CONTEXT_SOURCE_ARCHIVE}" OR NOT EXISTS "${MAPWEAVER_OPERATION_CONTEXT_SOURCE_ARCHIVE}")
+        message(FATAL_ERROR "The optional context patch test requires an explicit absolute fixed source archive")
+    endif()
+    add_test(NAME operation_preparation.ContextPatch
+        COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_CURRENT_SOURCE_DIR}/test_context_preparation.py"
+            --archive "${MAPWEAVER_OPERATION_CONTEXT_SOURCE_ARCHIVE}" --cmake "${CMAKE_COMMAND}" --output-root "${CMAKE_CURRENT_BINARY_DIR}")
+    set_tests_properties(operation_preparation.ContextPatch PROPERTIES LABELS operation_preparation TIMEOUT 60)
+endif()
 if(DEFINED MAPWEAVER_OPERATION_LOOKUP_SOURCE_ARCHIVE)
     if(NOT IS_ABSOLUTE "${MAPWEAVER_OPERATION_LOOKUP_SOURCE_ARCHIVE}" OR NOT EXISTS "${MAPWEAVER_OPERATION_LOOKUP_SOURCE_ARCHIVE}")
         message(FATAL_ERROR "The optional lookup patch test requires an explicit absolute fixed source archive")

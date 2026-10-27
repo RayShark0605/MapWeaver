@@ -15,6 +15,102 @@ function(MapWeaverReplaceUniqueOperationBlock original oldBlock newBlock outputN
     set(${outputName} "${result}" PARENT_SCOPE)
 endfunction()
 
+# NE-03仅建立错误写入的独立观察派生，不与未改前缀组成接受后端。
+function(MapWeaverPatchOperationContextErrors sourceDirectory derivedDirectory)
+    if(NOT IS_ABSOLUTE "${sourceDirectory}" OR NOT IS_ABSOLUTE "${derivedDirectory}" OR NOT IS_DIRECTORY "${sourceDirectory}")
+        message(FATAL_ERROR "Operation context patch requires explicit absolute source and derived directories")
+    endif()
+    if(EXISTS "${derivedDirectory}")
+        message(FATAL_ERROR "Operation context derived directory already exists; refusing to overwrite")
+    endif()
+    file(REAL_PATH "${sourceDirectory}" originalAbsolute)
+    file(REAL_PATH "${derivedDirectory}" derivedAbsolute)
+    cmake_path(IS_PREFIX originalAbsolute "${derivedAbsolute}" NORMALIZE outputInsideSource)
+    if(outputInsideSource)
+        message(FATAL_ERROR "Operation context derived directory must not overlap its original source")
+    endif()
+    file(READ "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/source-adaptation.json" manifest)
+    string(JSON patch GET "${manifest}" contextErrorPatch)
+    string(JSON schema GET "${patch}" schemaVersion)
+    string(JSON kind GET "${patch}" kind)
+    string(JSON qualification GET "${patch}" qualification)
+    string(JSON completeDirectory GET "${patch}" completeDirectory)
+    string(JSON resourceKind GET "${patch}" resourceKind)
+    string(JSON numSources LENGTH "${patch}" sources)
+    if(NOT schema EQUAL 1 OR NOT kind STREQUAL "operation-context-error-resource-patch" OR NOT qualification STREQUAL "NotQualified" OR completeDirectory OR NOT numSources EQUAL 2 OR NOT resourceKind STREQUAL "synchronous-context-error-state")
+        message(FATAL_ERROR "Invalid or prematurely qualified operation context manifest")
+    endif()
+    string(JSON relativeFile GET "${patch}" sources 0 path)
+    string(JSON expectedHash GET "${patch}" sources 0 originalSha256)
+    string(JSON numFunctions LENGTH "${patch}" sources 0 functions)
+    string(JSON firstFunction GET "${patch}" sources 0 functions 0)
+    string(JSON secondFunction GET "${patch}" sources 0 functions 1)
+    if(NOT relativeFile STREQUAL "src/ctx.cpp" OR NOT numFunctions EQUAL 2 OR NOT firstFunction STREQUAL "proj_errno_set" OR NOT secondFunction STREQUAL "proj_errno_reset")
+        message(FATAL_ERROR "Operation context manifest scope mismatch")
+    endif()
+    file(SHA256 "${sourceDirectory}/${relativeFile}" originalHash)
+    if(NOT originalHash STREQUAL expectedHash OR NOT originalHash STREQUAL "92bffa08fe8f39c33f2bb38101d122d0fd6b8dea5a0f32cb898971b1ef4ee5c9")
+        message(FATAL_ERROR "Operation context source identity mismatch")
+    endif()
+    file(READ "${sourceDirectory}/${relativeFile}" original)
+    MapWeaverReplaceUniqueOperationBlock("${original}" "#include \"proj_internal.h\"" "#include \"proj_internal.h\"\n#include \"warp/OperationBridge.h\"" adapted)
+    set(oldSet [=[    proj_context_errno_set(pj_get_ctx((PJ *)P), err);
+    errno = err;]=])
+    set(newSet [=[    if (MapWeaverOperationCheckStop() != mapweaver::detail::OperationStatus::Ok)
+    {
+        return err;
+    }
+    proj_context_errno_set(pj_get_ctx((PJ *)P), err);]=])
+    MapWeaverReplaceUniqueOperationBlock("${adapted}" "${oldSet}" "${newSet}" adapted)
+    set(oldReset [=[    int last_errno;
+    last_errno = proj_errno(P);
+
+    proj_context_errno_set(pj_get_ctx((PJ *)P), 0);
+    errno = 0;]=])
+    set(newReset [=[    if (MapWeaverOperationWriteErrno(0) != mapweaver::detail::OperationStatus::Ok)
+    {
+        return 0;
+    }
+    const int previousError = proj_errno(P);
+    proj_context_errno_set(pj_get_ctx((PJ *)P), 0);]=])
+    MapWeaverReplaceUniqueOperationBlock("${adapted}" "${oldReset}" "${newReset}" adapted)
+    MapWeaverReplaceUniqueOperationBlock("${adapted}" "    return last_errno;" "    return previousError;" adapted)
+    string(JSON internalFile GET "${patch}" sources 1 path)
+    string(JSON expectedInternalHash GET "${patch}" sources 1 originalSha256)
+    string(JSON numInternalFunctions LENGTH "${patch}" sources 1 functions)
+    string(JSON internalFunction GET "${patch}" sources 1 functions 0)
+    if(NOT internalFile STREQUAL "src/internal.cpp" OR NOT numInternalFunctions EQUAL 1 OR NOT internalFunction STREQUAL "proj_context_errno_set")
+        message(FATAL_ERROR "Operation context manifest low-level scope mismatch")
+    endif()
+    file(SHA256 "${sourceDirectory}/${internalFile}" internalHash)
+    if(NOT internalHash STREQUAL expectedInternalHash OR NOT internalHash STREQUAL "71b06149a587fe11a7bbdd058d5564bbffaa496eb91da903991ba28d8c1db58a")
+        message(FATAL_ERROR "Operation context low-level source identity mismatch")
+    endif()
+    file(READ "${sourceDirectory}/${internalFile}" internalOriginal)
+    MapWeaverReplaceUniqueOperationBlock("${internalOriginal}" "#include \"proj_internal.h\"" "#include \"proj_internal.h\"\n#include \"warp/OperationBridge.h\"" internalAdapted)
+    set(oldLowLevel [=[    if (nullptr == ctx)
+        ctx = pj_get_default_ctx();
+    ctx->last_errno = err;
+    if (err == 0)
+        return;
+    errno = err;]=])
+    set(newLowLevel [=[    // 私有错误协议：低层直接清context不清数值槽；停止不触发默认上下文。
+    const auto status = err == 0 ? MapWeaverOperationCheckStop() : MapWeaverOperationWriteErrno(err);
+    if (status != mapweaver::detail::OperationStatus::Ok)
+    {
+        return;
+    }
+    if (nullptr == ctx)
+    {
+        ctx = pj_get_default_ctx();
+    }
+    ctx->last_errno = err;]=])
+    MapWeaverReplaceUniqueOperationBlock("${internalAdapted}" "${oldLowLevel}" "${newLowLevel}" internalAdapted)
+    file(COPY "${sourceDirectory}/" DESTINATION "${derivedDirectory}")
+    file(WRITE "${derivedDirectory}/${relativeFile}" "${adapted}")
+    file(WRITE "${derivedDirectory}/${internalFile}" "${internalAdapted}")
+endfunction()
+
 # 已批factory资源种类的独立派生，不隐式混用两查询候选或生成完整B后端。
 function(MapWeaverPatchOperationDatabaseLifetime sourceDirectory derivedDirectory)
     if(NOT IS_ABSOLUTE "${sourceDirectory}" OR NOT IS_ABSOLUTE "${derivedDirectory}" OR NOT IS_DIRECTORY "${sourceDirectory}")

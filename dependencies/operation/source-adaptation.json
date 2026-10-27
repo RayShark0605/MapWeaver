@@ -13,6 +13,25 @@
       "resourceKind": "readonly-enumeration-lookup"
     }
   ],
+  "contextErrorPatch": {
+    "schemaVersion": 1,
+    "kind": "operation-context-error-resource-patch",
+    "qualification": "NotQualified",
+    "completeDirectory": false,
+    "resourceKind": "synchronous-context-error-state",
+    "sources": [
+      {
+        "path": "src/ctx.cpp",
+        "originalSha256": "92bffa08fe8f39c33f2bb38101d122d0fd6b8dea5a0f32cb898971b1ef4ee5c9",
+        "functions": ["proj_errno_set", "proj_errno_reset"]
+      },
+      {
+        "path": "src/internal.cpp",
+        "originalSha256": "71b06149a587fe11a7bbdd058d5564bbffaa496eb91da903991ba28d8c1db58a",
+        "functions": ["proj_context_errno_set"]
+      }
+    ]
+  },
   "sqliteComponent": {
     "schemaVersion": 1,
     "kind": "operation-sqlite-component-observation",

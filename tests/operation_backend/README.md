@@ -119,7 +119,30 @@ ctest --test-dir $errorStateBuild --output-on-failure --no-tests=error
 
 独立集合将缺Scope、初值/宿主哨兵、嵌套/无效内层、双线程确定性门、停止/首原因、空输出及零观察申请分别验证。具名C++17夹具的实际归档仅允许五个POD导入，无新增CRT/TLS启动状态或拥有型导入；微型COFF控制拒绝`_errno/strtod/localeconv/malloc`、未知导入及新增生命周期状态。这里的零申请窗口与结构门都不代签全部动态CRT、OS或任何宿主回调。
 
-本组件尚未改`ctx.cpp`或`pj_strtod/dmstor`，不冒称原生参数已经脱离CRT，也不与未适配前缀转换半接线后作为接受后端。真实上游差分、前缀/角度/范围、完整目录与Ready/bootstrap继续按设计门控。桥/Scope输入改变时，原native/SQLite回执应准确拒绝；必须重新编译具名成员、形成新准备结果和新消费者，不刷新旧回执来漂白旧对象。
+本原语工程不修改`ctx.cpp`或`pj_strtod/dmstor`；真实context写入另由下一节独立观察，不冒称原生参数已经脱离CRT，也不与未适配前缀转换半接线后作为接受后端。前缀/角度/范围、完整目录与Ready/bootstrap继续按设计门控。桥/Scope输入改变时，原native/SQLite回执应准确拒绝；必须重新编译具名成员、形成新准备结果和新消费者，不刷新旧回执来漂白旧对象。
+
+## 真实context错误写入的独立切片
+
+`support/prepare_context_observation.py`从显式锁定PROJ包新解压、构建及安装原/派生两套库；`contextErrorPatch`只改`src/ctx.cpp`的高层set/reset及根`src/internal.cpp`的低层`proj_context_errno_set`，不混合查询/数据库profile，不改投影公式或正式Core。原低层setter还会再次写errno，因此只改ctx两处仍不足以保持宿主。正常高层set零值不清错、reset返回旧值、restore返回0；低层直接清0只清context、不清数值槽。缺Scope/已失败入场先拒绝，不懒建Scope或默认context，失败int不能被当成外层OperationStatus成功。
+
+以下在明确Windows/MSVC Release环境执行。`$contextPairRoot`和两个`$contextObservationBuild`使用新忽略目录，包/SQLite及库摘要来自锁与准备回执，不自动更新旧回执；CoreSdk只提供原账本，观察器本身仍为C++14，原生PROJ与测试new观察单元各自C++17/MD。准备器验证完整原/派生/安装树、实际编译命令、参考SQLite及接缝/观察源码，始终`NotQualified/completeDirectory=false/realBackendPrepared=false`。
+
+```powershell
+& $pythonExecutable -X utf8 -B tests/operation_backend/support/prepare_context_observation.py prepare --source-root $sourceRoot --archive $projArchive --sqlite-prefix $referenceSqlitePrefix --output-root $contextPairRoot --cmake $cmakeExecutable
+& $pythonExecutable -X utf8 -B tests/operation_backend/support/prepare_context_observation.py verify --source-root $sourceRoot --archive $projArchive --sqlite-prefix $referenceSqlitePrefix --output-root $contextPairRoot --cmake $cmakeExecutable
+$contextReceipt = Get-Content (Join-Path $contextPairRoot 'receipt.json') -Raw | ConvertFrom-Json
+$contextProjSha256 = $contextReceipt.files.'adapted/prefix/lib/proj.lib'
+cmake -S tests/operation_backend/observation/context -B $contextObservationBuild -G Ninja -DCMAKE_BUILD_TYPE=Release "-DMAPWEAVER_CONTEXT_PROJ_INCLUDE:PATH=$contextPairRoot/adapted/prefix/include" "-DMAPWEAVER_CONTEXT_PROJ_LIBRARY:FILEPATH=$contextPairRoot/adapted/prefix/lib/proj.lib" "-DMAPWEAVER_CONTEXT_PROJ_LIBRARY_SHA256=$contextProjSha256" "-DMAPWEAVER_CONTEXT_SQLITE_LIBRARY:FILEPATH=$referenceSqlitePrefix/lib/sqlite3.lib" "-DMAPWEAVER_CONTEXT_SQLITE_LIBRARY_SHA256=$referenceSqliteSha256" "-DMAPWEAVER_CORE_SDK_PREFIX:PATH=$coreSdkPrefix"
+cmake --build $contextObservationBuild --parallel 2
+ctest --test-dir $contextObservationBuild --output-on-failure --no-tests=error
+& $pythonExecutable -X utf8 -B tests/operation_backend/support/check_context_imports.py "$contextPairRoot/baseline/prefix/lib/proj.lib" "$contextPairRoot/adapted/prefix/lib/proj.lib"
+```
+
+原库重放须将三处`adapted`和库摘要一并换为`baseline`，另用新构建目录；原资源断言失败保留，不设WILL_FAIL/skip。错误库摘要在选编译器前拒绝；map须将高层函数绑定到所选库ctx对象，低层setter绑定到根internal对象，私有POD绑定到同一观察程序的C++14 OperationMemory。归档另有同名`iso19111/internal.cpp.obj`，导入门使用完整原成员名而非basename，只允许两个根对象各移除`__imp__errno`、增加既有检查/写入POD导入，拒绝额外导入或生命周期状态差异。剩余导入不因此分类或获得准入。
+
+具名进程模式分别检查原正常返回/持久context、宿主哨兵、私有同步槽、高低层清零区别、缺Scope/原失败/入场停止、无效内层、零可用预算窗口、同线程嵌套与两个真实context线程隔离。bootstrap及析构不在零申请窗口且尚未全量适配；该窗口普通C++新申请和原provider请求均为0，不代签全部C/CRT/OS、启动拥有、任意指令位置回滚或完整停止区段。恢复ctx或根internal旧对象的独立副本须再次产生行为非零并被导入门拒绝，其他对象的原字节保持；反例不计为后端通过。
+
+纯观察配置默认加入`ContextObservationIdentity`及`ContextImports`的内部结构/行为门；显式给`MAPWEAVER_OPERATION_CONTEXT_SOURCE_ARCHIVE`才加入固定源`ContextPatch`检查。内部unittest与重复次数不叠加为原生或产品验收数。`pj_strtod/dmstor`、实际参数/管线差分、完整CRT/目录/Ready/bootstrap及OR其余门仍未由本片闭合，不允许将此观察归档接正式B。
 
 ## 私有SQLite组件的独立子目录
 
@@ -245,7 +268,7 @@ cmake --build $operationBuild --parallel 2
 ctest --test-dir $operationBuild --output-on-failure --no-tests=error
 ```
 
-每步检查真实退出码，失败后不继续消费旧候选。准备回执绑定原/派生归档、实际编译命令、映射和所列源码/工具摘要；CMake重配置核对身份，源码过期明确失败。`check_native_link.py`再核对实际weak/COMDAT、导入库及link map中的宿主/私有模板；不能用这项结构检查替代真实块归属、跨线程清理或双向异常测试。
+每步检查真实退出码，失败后不继续消费旧候选。准备回执绑定原/派生归档、实际编译命令、映射和所列源码/工具摘要；CMake重配置核对身份，源码过期明确失败。`check_native_link.py`再核对实际weak/COMDAT、导入库及link map中的宿主/私有模板；不能用这项结构检查替代真实块归属、跨线程清理、封闭边界及宿主自身异常保持测试；旧裸异常双向互通的失败观察独立保留，不作为closed必须通过的义务。
 
 ### 异常文本及跨域失败重放
 
