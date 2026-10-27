@@ -15,6 +15,8 @@
 
 上述文本随CoreSdk安装到`share/licenses/MapWeaver/third-party/`；固定数据库及资源清单安装到`share/mapweaver/`。资源摘要是内容身份，不是防伪签名。后续完整应用、其他依赖、补充资源及平台分发仍需分别核对，不能把本表当作全部产品许可组合已完成。
 
+B资源研究中的PROJ独立观察派生与上述正式CRS产物分开。`dependencies/operation/PatchProj.cmake`及对应manifest分别限定查询、数据库寿命、context错误状态和DMS小数点profile；DMS仅将具名局部函数的一次CRT调用转交原PROJ前缀函数，明确是修改版，不冒称未修改上游，也不表示已经交付私有重投影后端。所有原版权及许可块保留，不复制QGIS代码或引入新的数值依赖。
+
 ## 私有重投影候选数值依赖
 
 Boost.Multiprecision1.92.0的纯C++整数/有理数后端来自[固定官方源包](https://archives.boost.io/release/1.92.0/source/boost_1_92_0.tar.bz2)；发布者元数据、长度/SHA-256见产品源码锁。只在私有C++14数值实现使用，自定义allocator不修改上游源文件或宿主全局分配器；不采用GMP/MPFR、Boost.Geometry/CGAL，不增加DLL或将Boost类型/头路径导出到公开SDK。

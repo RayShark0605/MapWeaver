@@ -144,6 +144,29 @@ ctest --test-dir $contextObservationBuild --output-on-failure --no-tests=error
 
 纯观察配置默认加入`ContextObservationIdentity`及`ContextImports`的内部结构/行为门；显式给`MAPWEAVER_OPERATION_CONTEXT_SOURCE_ARCHIVE`才加入固定源`ContextPatch`检查。内部unittest与重复次数不叠加为原生或产品验收数。`pj_strtod/dmstor`、实际参数/管线差分、完整CRT/目录/Ready/bootstrap及OR其余门仍未由本片闭合，不允许将此观察归档接正式B。
 
+## 前缀契约与DMS小数点的独立切片
+
+按[NE第4.1节](../../docs/superpowers/specs/2026-10-26-operation-native-parameter-error-design.md#41-dms小数点语义的明确例外)的明确兼容选择，B私有角度输入使用ASCII小数点：`12.5d`在两类locale均为12.5°，`12,5d`仅取原前缀12°，不扩为逗号小数或完整字符串语法。`angularAsciiPatch`仅将固定`dmstor.cpp::proj_strtod`的一次直接CRT调用转交原`pj_strtod`，保留原DMS算法、结束位置和其余源码。该profile不混合context、查询或数据库派生，也不安装/连接Core或正式B。
+
+`support/prepare_angular_observation.py`从显式锁包另建两套原/派生、构建和安装树；原包/原树不改，完整源/安装文件、真实C++17/MD命令、工具及参考SQLite逐项绑定，不覆盖输出或刷新旧回执。`observation/prefix`为另外显式配置的C++14调用者，不要求Qt、CoreSdk或Catch2；原生函数确实来自具名观察PROJ/SQLite。以下变量均为调用者提供的绝对路径，在已加载明确Windows/MSVC Release环境中运行：
+
+```powershell
+& $pythonExecutable -X utf8 -B tests/operation_backend/support/prepare_angular_observation.py prepare --source-root $sourceRoot --archive $projArchive --sqlite-prefix $referenceSqlitePrefix --output-root $angularPairRoot --cmake $cmakeExecutable
+& $pythonExecutable -X utf8 -B tests/operation_backend/support/prepare_angular_observation.py verify --source-root $sourceRoot --archive $projArchive --sqlite-prefix $referenceSqlitePrefix --output-root $angularPairRoot --cmake $cmakeExecutable
+$angularReceipt = Get-Content (Join-Path $angularPairRoot 'receipt.json') -Raw | ConvertFrom-Json
+$angularProjSha256 = $angularReceipt.files.'adapted/prefix/lib/proj.lib'
+cmake -S tests/operation_backend/observation/prefix -B $prefixObservationBuild -G Ninja -DCMAKE_BUILD_TYPE=Release "-DMAPWEAVER_PREFIX_PROJ_INCLUDE:PATH=$angularPairRoot/adapted/prefix/include" "-DMAPWEAVER_PREFIX_PROJ_LIBRARY:FILEPATH=$angularPairRoot/adapted/prefix/lib/proj.lib" "-DMAPWEAVER_PREFIX_PROJ_LIBRARY_SHA256=$angularProjSha256" "-DMAPWEAVER_PREFIX_SQLITE_LIBRARY:FILEPATH=$referenceSqlitePrefix/lib/sqlite3.lib" "-DMAPWEAVER_PREFIX_SQLITE_LIBRARY_SHA256=$referenceSqliteSha256"
+cmake --build $prefixObservationBuild
+ctest --test-dir $prefixObservationBuild --output-on-failure --no-tests=error
+& $pythonExecutable -X utf8 -B tests/operation_backend/support/check_angular_imports.py "$angularPairRoot/baseline/prefix/lib/proj.lib" "$angularPairRoot/adapted/prefix/lib/proj.lib"
+```
+
+baseline重放须同时替换三处`adapted`和对应摘要，使用独立新目录；原三项不满足新ASCII契约的非零结果保留，不设WILL_FAIL/skip。八个进程模式分别检查前缀/不完整指数/非有限payload/结束位置、四舍入模式的位模式及范围指示、C/小数逗号locale角度、DMS顺序/符号/工作窗口、两类locale真实Mercator参数输出和双线程locale隔离。测试只改变自身子进程的线程locale，原bootstrap/销毁仍未全部资源适配；不据双线程行为签发真实双域账本、故障恢复或期限闭包。
+
+错误PROJ/SQLite摘要在启用编译器前拒绝；实际map须将`pj_strtod`、`dmstor_ctx`及投影入口绑定到所选归档，真实编译命令明确C++14/MD。导入门按完整DMS成员核对仅移除直接`__imp_strtod`，无新增导入或生命周期状态；恢复该旧对象、其余218对象保持的负向副本必须再次行为非零和导入拒绝。纯观察配置默认加入`AngularIdentity/AngularImports`，只有显式提供`MAPWEAVER_OPERATION_ANGULAR_SOURCE_ARCHIVE`才运行锁包`AngularPatch`；内部unittest不叠加为原生/产品验收数。
+
+该切片仍经原`pj_strtod/localeconv/strtod`，输出始终`NotQualified/completeDirectory=false/realBackendPrepared=false`。NC完整字段的有效标志不等于前缀范围协议，后续仍须完整语料及原域有界数值、私有范围槽与错误消费一并接线；完整CRT/OS/static/TLS/guard/Ready/bootstrap、OR和数学/实际网格门槛均未由本片闭合。
+
 ## 私有SQLite组件的独立子目录
 
 本模式编译真实、未改动的锁定SQLite amalgamation，不把微型COFF或目录原语当SQLite实现。自有`OperationSqlite.c`为C99，mem/mutex/VFS桥为C++17，独立调用者与资源/原账本层实际采用C++14；正式Core/GUI、完整PROJ目录和原A依赖均不接线。组件只观察固定只读主库，不安装测试接缝或生成accepted后端回执，始终`NotQualified/completeDirectory=false/realProjBackendPrepared=false`。

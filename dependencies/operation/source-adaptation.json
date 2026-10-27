@@ -13,6 +13,20 @@
       "resourceKind": "readonly-enumeration-lookup"
     }
   ],
+  "angularAsciiPatch": {
+    "schemaVersion": 1,
+    "kind": "operation-angular-ascii-observation-patch",
+    "qualification": "NotQualified",
+    "completeDirectory": false,
+    "semanticPolicy": "ascii-decimal-point",
+    "sources": [
+      {
+        "path": "src/dmstor.cpp",
+        "originalSha256": "cb01e8b8825d89773d563ea133ad4dc797beda965fb34af9aba00c08b4938653",
+        "functions": ["proj_strtod"]
+      }
+    ]
+  },
   "contextErrorPatch": {
     "schemaVersion": 1,
     "kind": "operation-context-error-resource-patch",

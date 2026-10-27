@@ -21,6 +21,20 @@ set_tests_properties(operation_inventory.GuardedLocalDefinitions PROPERTIES LABE
 add_test(NAME operation_inventory.SymbolReferences
     COMMAND "${Python3_EXECUTABLE}" -X utf8 -B -m unittest discover -s "${CMAKE_CURRENT_SOURCE_DIR}" -p test_symbol_references.py -v)
 set_tests_properties(operation_inventory.SymbolReferences PROPERTIES LABELS operation_inventory TIMEOUT 60)
+add_test(NAME operation_preparation.AngularIdentity
+    COMMAND "${Python3_EXECUTABLE}" -X utf8 -B -m unittest discover -s "${CMAKE_CURRENT_SOURCE_DIR}" -p test_angular_identity.py -v)
+add_test(NAME operation_preparation.AngularImports
+    COMMAND "${Python3_EXECUTABLE}" -X utf8 -B -m unittest discover -s "${CMAKE_CURRENT_SOURCE_DIR}" -p test_angular_imports.py -v)
+set_tests_properties(operation_preparation.AngularIdentity operation_preparation.AngularImports PROPERTIES LABELS operation_preparation TIMEOUT 30)
+if(DEFINED MAPWEAVER_OPERATION_ANGULAR_SOURCE_ARCHIVE)
+    if(NOT IS_ABSOLUTE "${MAPWEAVER_OPERATION_ANGULAR_SOURCE_ARCHIVE}" OR NOT EXISTS "${MAPWEAVER_OPERATION_ANGULAR_SOURCE_ARCHIVE}")
+        message(FATAL_ERROR "The optional angular patch test requires an explicit absolute fixed source archive")
+    endif()
+    add_test(NAME operation_preparation.AngularPatch
+        COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_CURRENT_SOURCE_DIR}/test_angular_preparation.py"
+            --archive "${MAPWEAVER_OPERATION_ANGULAR_SOURCE_ARCHIVE}" --cmake "${CMAKE_COMMAND}" --output-root "${CMAKE_CURRENT_BINARY_DIR}")
+    set_tests_properties(operation_preparation.AngularPatch PROPERTIES LABELS operation_preparation TIMEOUT 60)
+endif()
 add_test(NAME operation_preparation.NumericImports
     COMMAND "${Python3_EXECUTABLE}" -X utf8 -B -m unittest discover -s "${CMAKE_CURRENT_SOURCE_DIR}" -p test_numeric_imports.py -v)
 set_tests_properties(operation_preparation.NumericImports PROPERTIES LABELS operation_preparation TIMEOUT 30)

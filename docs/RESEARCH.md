@@ -605,6 +605,28 @@ PROJ的[原始RFC 2](https://proj.org/en/stable/community/rfc/rfc-2.html#a-few-d
 
 [范围影响说明](superpowers/specs/2026-10-26-operation-native-parameter-error-scope.md)与[具体设计](superpowers/specs/2026-10-26-operation-native-parameter-error-design.md)将原生参数前缀/角度调用和错误状态分别设门。自审选择在已有Scope中保存固定整数而非第二条TLS栈；C++17只走已有风格的POD接口，不能让未改CRT转换与私有错误消费方混用后宣布通过。原前缀词法、范围结果、locale及真实接线仍须独立差分；不复制运行库、不改宿主全局状态或以更准确的数学值替换原行为。
 
+### 3.29 前缀/角度契约与DMS小数点例外
+
+访问日2026-10-27，继续核对固定[`dmstor.cpp`](https://github.com/OSGeo/PROJ/blob/1df2be61c0e4732aa1326126113776b291ae7657/src/dmstor.cpp)、原`strtod.cpp`、真实对象及普通C++14调用。`dmstor_ctx`的局部`proj_strtod`遇到`d/D`先临时截断，**直接调用CRT strtod**，而其余路径转交`pj_strtod`；前者并不继承后者的ASCII小数点替换。滚动[PROJ角度接口](https://proj.org/en/stable/development/reference/functions.html#various)只说明DMS到弧度和返回结束位置，不能用该概述抹掉实际分支。
+
+仅在独立观察子进程启用测试线程locale，保持LC_CTYPE及其他变量不变，真实原库得到：
+
+| 输入与观察 | C locale | 小数逗号locale |
+| --- | --- | --- |
+| `pj_strtod("12.5d")` | 12.5，结束偏移4 | 同左 |
+| `pj_strtod("12,5d")` | 12，结束偏移2 | 同左 |
+| `dmstor_ctx("12.5d")` | 12.5°，偏移5 | 12°，偏移2 |
+| `dmstor_ctx("12,5d")` | 12°，偏移2 | 12.5°，偏移5 |
+| `+proj=merc +ellps=WGS84 +lon_0=12.5d`，输入14.25°/34.125°的横坐标 | `194809.10888822883 m` | `250468.85428486552 m` |
+
+两种投影调用均正常创建、错误0，不是失败回退或显示四舍五入差异；无`d`的`+lon_0=12.5`控制在两个locale结果相同。[Microsoft strtod](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/strtod-strtod-l-wcstod-wcstod-l?view=msvc-170)的LC_NUMERIC/结束指针说明解释该差异；[`_configthreadlocale`](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/configthreadlocale?view=msvc-170)用于隔离测试线程，不把测试所设locale推广为产品会修改宿主设置。
+
+所有者已明确选择仅B私有角度统一ASCII小数点，精确例外见[NE第4.1节](superpowers/specs/2026-10-26-operation-native-parameter-error-design.md#41-dms小数点语义的明确例外)。原历史结果另留，不改成新预期掩盖差异。独立profile只将DMS局部函数的一次直接转换转交原`pj_strtod`；固定原/派生完整树仅`src/dmstor.cpp`不同，原DMS临时截断/恢复、顺序/符号、63字节工作窗口和投影公式保持。原八项中三项不满足新契约，派生八项全通过；真实前缀、四模式范围、DMS边界、参数管线与双线程分别计，重复不增加独立数。该DMS对象只移除`__imp_strtod`，剩余前缀/locale/CRT和完整目录仍未证；不能把导入少一项当无CRT后端。
+
+前缀原始结果另表明NC完整字段原语不能直接复用：不完整指数返回已转换的前缀及原结束位置；无转换不改变既有errno；`nan(payload)`、`nan(snan)`与`nan(ind)`保留各自位模式；极小值可返回0及ERANGE，溢出返回有符号无穷及ERANGE，而不是完整字段的`valid=false/value=0`。四模式下`5e-324`与十六进制半最小次正规各有不同位模式/范围指示，非零次正规不一律设置ERANGE。这些只是固定Windows组合的具名控制，不是全部前缀或其他平台真值已穷尽。
+
+本片同时查阅[GDAL CPL数值接口](https://gdal.org/en/stable/api/cpl.html)、[fast_float实现说明](https://github.com/fastfloat/fast_float)与[Lemire论文摘要](https://arxiv.org/abs/2101.11408v9)：ASCII词法/locale与最近舍入转换是不同责任，最近值算法不能代签原范围、NaN位模式、结束指针及DMS协议；不增加依赖或复制数值引擎。固定QGIS源码仅只读比较其错误重置及C-locale输入约束，不复制、构建或运行，旧保存`setlocale`的局部实现也不作为本项目修改宿主locale的授权。原文、访问结果及摘要另存忽略证据，网页/论文不代签当前DLL拥有和停止覆盖。
+
 ## 4. 研究专题与产物入口
 
 | 专题 | 要回答的问题 | 预期产物 |
