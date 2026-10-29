@@ -5,6 +5,23 @@
 #include <limits>
 
 using namespace mapweaver;
+
+TEST_CASE("PixelGridPredicatePreservesGeometryContract")
+{
+    PixelGrid grid;
+    grid.numColumns = 3;
+    grid.numRows = 2;
+    grid.transform = {{7, 2, 0.5, 11, 0.25, -3}};
+    CHECK(detail::ValidatePixelGrid(grid).IsSuccess());
+    CHECK(detail::IsPixelGridValid(grid));
+    grid.numRows = 0;
+    CHECK_FALSE(detail::IsPixelGridValid(grid));
+    CHECK_FALSE(detail::ValidatePixelGrid(grid).IsSuccess());
+    grid.numRows = 2;
+    grid.transform = {{7, 2, 4, 11, 3, 6}};
+    CHECK_FALSE(detail::IsPixelGridValid(grid));
+    CHECK_FALSE(detail::ValidatePixelGrid(grid).IsSuccess());
+}
 using namespace mapweaver_test;
 
 TEST_CASE("OuterBoundaryCenters")

@@ -7,6 +7,7 @@
 #include <mapweaver/CrsDefinition.h>
 #include <mapweaver/WmsConnectionSpec.h>
 #include <mapweaver/SceneSpec.h>
+#include <mapweaver/LayerBoundsSpec.h>
 
 namespace mapweaver
 {
@@ -56,6 +57,8 @@ public:
      * @details 使用Runtime配置的固定资源；必要高度/历元不自动补值，取消/关闭沿统一任务契约。
      */
     Result<std::shared_ptr<TaskHandle>> ResolveCrs(const CrsDefinition& definition);
+    /** @brief 异步解释全部来源的目标范围；不发GetMap、不换地图代，失败不偷偷漏项。 */
+    Result<std::shared_ptr<TaskHandle>> ResolveLayerBounds(const LayerBoundsSpec& spec);
     /**
      * @brief 异步获取并解释WMS能力及候选CRS；不改变地图代、不自动GetMap。
      * @param connectionSpec 匿名入口及显式策略，成功入场后核心复制持有。

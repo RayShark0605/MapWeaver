@@ -1,6 +1,7 @@
 #pragma once
 
 #include <mapweaver/SceneSpec.h>
+#include <mapweaver/LayerProcessingSnapshot.h>
 
 namespace mapweaver
 {
@@ -21,6 +22,7 @@ struct FrameLayerResult
     std::uint32_t encodedWidth = 0; ///< 重排前协议实际编码尺寸。
     std::uint32_t encodedHeight = 0;
     Status status = Status::Ok(); ///< 失败诊断有界且不含原地址/正文；隐藏项不是成功读取。
+    std::shared_ptr<const LayerProcessingSnapshot> processing; ///< 隐藏且未处理时为空，成功/部分及请求失败按实际记录。
 };
 /**
  * @brief 与像素同一不可变快照的身份、目标网格和来源结果。
@@ -39,5 +41,6 @@ struct FrameMetadata
     std::uint32_t numSucceededLayers = 0;
     bool colorClipped = false; ///< 只标记呈现输出的实际域裁切，不改Float32工作值。
     std::vector<FrameLayerResult> layers; ///< 完整场景的底到顶实例；有效性与alpha分开。
+    std::uint32_t numContributingLayers = 0; ///< 有合法本代几何覆盖的实例数，全透明合法片仍计入。
 };
 } // namespace mapweaver

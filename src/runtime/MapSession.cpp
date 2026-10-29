@@ -38,6 +38,10 @@ Result<std::shared_ptr<TaskHandle>> MapSession::ResolveCrs(const CrsDefinition& 
 {
     return runtime->ResolveCrs(record->value.sessionId, definition);
 }
+Result<std::shared_ptr<TaskHandle>> MapSession::ResolveLayerBounds(const LayerBoundsSpec& spec)
+{
+    return runtime->ResolveLayerBounds(record->value.sessionId, spec);
+}
 Result<std::shared_ptr<TaskHandle>> MapSession::DiscoverWms(const WmsConnectionSpec& connectionSpec)
 {
     return runtime->DiscoverWms(record->value.sessionId, connectionSpec);

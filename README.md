@@ -36,7 +36,7 @@ MapWeaver 是一个面向 GIS 地图服务接入、加载、刷新与显示的�
 
 首个产品闭环的总目标见[M01方案](docs/superpowers/specs/2026-10-21-first-product-milestone-outline.md)，第一批边界见已批准的[M01-A技术设计](docs/superpowers/specs/2026-10-21-first-direct-product-loop-design.md)及[最小实施计划](docs/superpowers/plans/2026-10-21-first-direct-product-loop.md)。A完成也不等于重投影批次或完整M01完成。
 
-客户端重投影的源网格、目标面积、受控GDAL派生、预算/停止及核心/GUI衔接方案见[已认可的M01-B具体设计](docs/superpowers/specs/2026-10-24-first-reprojected-product-loop-design.md)及[实施计划](docs/superpowers/plans/2026-10-24-first-reprojected-product-loop.md)，独立核的显式命令和责任表见[验证说明](tests/warp_kernel/README.md)。设计认可或独立资源验证不等于现有SDK已支持重投影；准确执行边界与进度仍以项目状态为准。
+本次客户端重投影按所有者确认的[复用三方库接入设计](docs/superpowers/specs/2026-10-29-product-reprojection-library-reuse-design.md)与[执行计划](docs/superpowers/plans/2026-10-29-product-reprojection-library-reuse.md)推进；三方内部完整资源改造与严格数学证明不再作为本次接入硬前置。此前源网格、目标面积、GDAL派生及核心/GUI衔接研究见[已认可的M01-B具体设计](docs/superpowers/specs/2026-10-24-first-reprojected-product-loop-design.md)及[实施计划](docs/superpowers/plans/2026-10-24-first-reprojected-product-loop.md)，独立核的显式命令和责任表见[验证说明](tests/warp_kernel/README.md)。研究认可、独立核或部分场景成功都不等于完整产品完成；准确执行边界与进度仍以项目状态为准。
 
 所有者提供的WMS材料按[真实能力样本说明](tests/fixtures/wms/real-world/README.md)保存为脱敏离线夹具，链接与摘要一一对应，不进入产品安装。[已批准的能力容错与诊断设计](docs/superpowers/specs/2026-10-22-wms-capabilities-tolerance-design.md)区分可恢复偏差、安全边界与需要保持不可用的选择；不以样本存在或设计稿代替兼容性验证。
 
@@ -49,6 +49,7 @@ cmake -DMAPWEAVER_DEPENDENCY_GROUP=crs -DMAPWEAVER_CONFIGURATION=Release -P depe
 cmake -DMAPWEAVER_DEPENDENCY_GROUP=network -DMAPWEAVER_CONFIGURATION=Release "-DMAPWEAVER_PERL_EXECUTABLE=<native-perl-absolute-path>" "-DMAPWEAVER_NM_EXECUTABLE=<gnu-nm-absolute-path>" "-DMAPWEAVER_NASM_EXECUTABLE=<nasm-absolute-path>" -P dependencies/Prepare.cmake
 cmake -DMAPWEAVER_DEPENDENCY_GROUP=wms -DMAPWEAVER_CONFIGURATION=Release -P dependencies/Prepare.cmake
 cmake -DMAPWEAVER_DEPENDENCY_GROUP=pixels -DMAPWEAVER_CONFIGURATION=Release -P dependencies/Prepare.cmake
+cmake -DMAPWEAVER_DEPENDENCY_GROUP=warp -DMAPWEAVER_CONFIGURATION=Release -P dependencies/Prepare.cmake
 cmake -S . -B build/core -G Ninja -DCMAKE_BUILD_TYPE=Release -DMAPWEAVER_DEPENDENCY_PREFIX="$PWD/.local/deps/product/Release" -DMAPWEAVER_BUILD_GUI=OFF -DMAPWEAVER_BUILD_TESTS=OFF -DMAPWEAVER_BUILD_EXAMPLES=OFF
 cmake --build build/core
 cmake --install build/core --prefix out/sdk --component CoreSdk
@@ -56,9 +57,9 @@ cmake --install build/core --prefix out/sdk --component CoreSdk
 
 普通配置/构建不下载依赖；关闭GUI/测试/示例后不需要Qt、Catch2、Python或Perl。Linux网络准备改为显式提供`MAPWEAVER_OPENSSL_TARGET`和`MAPWEAVER_OBJCOPY_EXECUTABLE`，不用Windows NASM参数；该入口保留但尚未实际验收，不据此声称Linux已可构建。
 
-安装后的调用者以`find_package(MapWeaver CONFIG REQUIRED)`和`MapWeaver::Core`接入，显式配置安装前缀；线程、PROJ/SQLite、私有curl/OpenSSL/zlib、Expat和libpng静态链接闭包随包导出。向`RuntimeOptions`提供`share/mapweaver/`的显式绝对UTF-8资源目录后，可在[MapSession](include/mapweaver/MapSession.h)调用`ResolveCrs()`，通过类型化结果取得可保留的[CrsSnapshot](include/mapweaver/CrsSnapshot.h)；不搜索其他GIS、用户目录或环境资源，不自动补高度/历元。未知局部参考不凭名称自动关联，不能证明直通与确定需要warp分别失败；当前没有客户端warp。
+安装后的调用者以`find_package(MapWeaver CONFIG REQUIRED)`和`MapWeaver::Core`接入，显式配置安装前缀；线程、PROJ/SQLite、私有curl/OpenSSL/zlib、Expat、libpng及GDAL私有后端静态链接闭包随包导出；后端内部C++17不提升核心调用者要求。向`RuntimeOptions`提供`share/mapweaver/`的显式绝对UTF-8资源目录后，可在[MapSession](include/mapweaver/MapSession.h)调用`ResolveCrs()`，通过类型化结果取得可保留的[CrsSnapshot](include/mapweaver/CrsSnapshot.h)；不搜索其他GIS、用户目录或环境资源，不自动补高度/历元。未知局部参考不凭名称自动关联；场景分别处理无损Direct与需要客户端warp的输入，不提供公开裸点转换API。已实现路径、自动采样与GUI等剩余边界见项目状态。
 
-同一会话可调用`DiscoverWms()`获取[WmsSourceSnapshot](include/mapweaver/WmsSourceSnapshot.h)，由[WmsLayerSelection](include/mapweaver/WmsLayerSelection.h)明确选择真实图层、缺省或命名样式、格式和请求CRS，再通过`Runtime::CreateLayerSource()`建立独立[LayerSource](include/mapweaver/LayerSource.h)。发现不改地图代，不自动发GetMap；同组合可建不同实例，新发现不改旧来源。保留全部真实格式候选，但A当前只接纳PNG来源。`GetDiagnostics()`提供有界类型化处理记录，`WmsLayerInfo::GetCrsIdentifiers()`读取有效继承的共享有序列表；任务成功不表示所有图层/样式/CRS组合可用，创建来源仍检查`metadataStatus`及必要维度/范围。地图服务兼容性优先：按服务实际声明使用HTTP/HTTPS操作地址，普通跳转允许两种协议互转，不因HTTPS转HTTP拒绝来源、不静默改写为另一协议或额外弹窗。`allowHttp`仅控制调用者直接提供的HTTP入口，不限制后续操作地址和跳转。缺必要维度缺省、矛盾地址及无法解释的CRS仍明确失败。已知但未实现的`xml:base`语义明确拒绝，不忽略后请求错误地址；场景执行仍受A的直通几何和静态PNG范围约束。
+同一会话可调用`DiscoverWms()`获取[WmsSourceSnapshot](include/mapweaver/WmsSourceSnapshot.h)，由[WmsLayerSelection](include/mapweaver/WmsLayerSelection.h)明确选择真实图层、缺省或命名样式、格式和请求CRS，再通过`Runtime::CreateLayerSource()`建立独立[LayerSource](include/mapweaver/LayerSource.h)。发现不改地图代，不自动发GetMap；同组合可建不同实例，新发现不改旧来源。保留全部真实格式候选，但A当前只接纳PNG来源。`GetDiagnostics()`提供有界类型化处理记录，`WmsLayerInfo::GetCrsIdentifiers()`读取有效继承的共享有序列表；任务成功不表示所有图层/样式/CRS组合可用，创建来源仍检查`metadataStatus`及必要维度/范围。地图服务兼容性优先：按服务实际声明使用HTTP/HTTPS操作地址，普通跳转允许两种协议互转，不因HTTPS转HTTP拒绝来源、不静默改写为另一协议或额外弹窗。`allowHttp`仅控制调用者直接提供的HTTP入口，不限制后续操作地址和跳转。缺必要维度缺省、矛盾地址及无法解释的CRS仍明确失败。已知但未实现的`xml:base`语义明确拒绝，不忽略后请求错误地址；场景已接无损Direct和客户端Warp；当前图像后端仍限匿名WMS与静态PNG。
 
 在[SceneSpec](include/mapweaver/SceneSpec.h)提交完整目标及底到顶实例后，`ApplyScene()`逐可见实例真实GetMap；同步拒绝不换代或修改旧配置，隐藏项不发请求。核心通过libpng/zlib解释静态8位RGB/RGBA及可解释sRGB，在线性预乘域合成；[FrameSnapshot](include/mapweaver/FrameSnapshot.h)按需提供非预乘sRGB RGBA8、线性预乘Float32和独立白底，未生成格式明确失败。合法透明、空可见场景、独立失败的Partial及全失败分别表达，不用旧图填新缺口。`Refresh()`重新获取最后已接收场景，旧读取不能满足新代；帧及其网格/来源可在关闭后继续只读并持续归属原账本。空会话仍可异步关闭；没有场景时`Refresh()`明确返回`NoScene`，不伪造成功任务。通知接入及寿命前置条件见公开头文件；核心不拥有宿主事件循环。公共WMS发现已有受控HTTPS及移位SDK证据，但它不是地图、GUI或公开服务全范围兼容的证明。
 

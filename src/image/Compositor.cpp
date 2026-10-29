@@ -84,6 +84,37 @@ Status CompositeImage(LinearImage& target, const RgbaImage& source, const Direct
     }
     return Status::Ok();
 }
+Status CompositeLinearImage(LinearImage& target, const LinearImage& source, const WorkContext& context)
+{
+    if (source.width != target.width || source.height != target.height || source.pixels.size() != target.pixels.size()
+        || static_cast<std::uint64_t>(source.width) * source.height * 4 != source.pixels.size())
+    {
+        return InvalidPixels();
+    }
+    for (std::size_t offset = 0; offset < source.pixels.size(); offset += 4)
+    {
+        if ((offset & 255) == 0 && context.IsStopRequested())
+        {
+            return context.GetStopStatus();
+        }
+        const double alpha = source.pixels[offset + 3];
+        if (!std::isfinite(alpha) || alpha < 0 || alpha > 1)
+        {
+            return InvalidPixels();
+        }
+        for (std::size_t channel = 0; channel < 3; channel++)
+        {
+            if (!std::isfinite(source.pixels[offset + channel]))
+            {
+                return InvalidPixels();
+            }
+            target.pixels[offset + channel] = static_cast<float>(source.pixels[offset + channel] + target.pixels[offset + channel] * (1 - alpha));
+        }
+        target.pixels[offset + 3] = static_cast<float>(alpha + target.pixels[offset + 3] * (1 - alpha));
+    }
+    return Status::Ok();
+}
+
 Result<std::shared_ptr<const PixelPlanes>> BuildPixelPlanes(std::shared_ptr<LinearImage> image, const PixelOutputs& outputs, std::shared_ptr<const RgbaImage> exact, BudgetLedger ledger, const WorkContext& context)
 {
     using Output = Result<std::shared_ptr<const PixelPlanes>>;

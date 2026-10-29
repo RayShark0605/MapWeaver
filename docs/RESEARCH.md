@@ -627,6 +627,14 @@ PROJ的[原始RFC 2](https://proj.org/en/stable/community/rfc/rfc-2.html#a-few-d
 
 本片同时查阅[GDAL CPL数值接口](https://gdal.org/en/stable/api/cpl.html)、[fast_float实现说明](https://github.com/fastfloat/fast_float)与[Lemire论文摘要](https://arxiv.org/abs/2101.11408v9)：ASCII词法/locale与最近舍入转换是不同责任，最近值算法不能代签原范围、NaN位模式、结束指针及DMS协议；不增加依赖或复制数值引擎。固定QGIS源码仅只读比较其错误重置及C-locale输入约束，不复制、构建或运行，旧保存`setlocale`的局部实现也不作为本项目修改宿主locale的授权。原文、访问结果及摘要另存忽略证据，网页/论文不代签当前DLL拥有和停止覆盖。
 
+### 正式重投影接入的库复用
+
+所有者选择直接复用GDAL/PROJ/SQLite交付产品，三方内部完整资源改造与全区域严格数学证明不再是本次硬前置。使用独立PROJ上下文、固定已验证数据库与同一选定操作正逆；GDAL只承担建议网格和受控Float32影像核，不恢复先前已证错误的默认average语义。
+
+[PROJ边界变换](https://proj.org/en/stable/development/reference/functions.html#c.proj_trans_bounds)规定边界加密及原轴地理跨反经线返回方式；用于核心辅助范围，而非GUI四角猜测。[GDAL建议输出网格](https://gdal.org/en/stable/api/gdal_alg.html)和[Warp教程](https://gdal.org/en/stable/tutorials/warp_tut.html)支持实际网格/回调接入思路，不把建议网格或默认近似误差当本项目全部正确性证明。QGIS栅格投影器的源/目标网格与精度选择仅用于参考，没有复制其源码或引入Qt到核心。
+
+Automatic按局部最大奇异值区分缩小，目标面积权重交真实GDAL核读取源样本；不是源平面average或预制RGBA。实际pipeline可分离时，以同一PJ正向变换源像元边界直接求目标矩形交叠；普通非线性则保留自适应收敛与工作限额。原全图超时有安装SDK/正式窗口证据，边界快路在不改分辨率/阈值/原期限时修正，不以缓存命中或旧图伪造完成。范围、算法、请求和结果语义见[接入设计](superpowers/specs/2026-10-29-product-reprojection-library-reuse-design.md)及[SDK说明](SDK.md)，实际完成层次仅由[STATUS](STATUS.md)维护。
+
 ## 4. 研究专题与产物入口
 
 | 专题 | 要回答的问题 | 预期产物 |

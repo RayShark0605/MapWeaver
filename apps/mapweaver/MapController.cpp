@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
-#include <unordered_map>
+#include <mapweaver/BoundsSnapshot.h>
 
 namespace mapweaver
 {
@@ -210,7 +210,9 @@ struct MapController::Private
     std::shared_ptr<const FrameSnapshot> frame;
     SceneSpec scene;
     ViewSpec target;
-    std::unordered_map<std::uint64_t, std::shared_ptr<const CrsSnapshot>> extentProofs;
+    std::shared_ptr<TaskHandle> boundsTask;
+    std::uint64_t boundsRevision = 0;
+    MapWorkState stateBeforeBounds = MapWorkState::NoView;
     QSize physicalSize;
     double devicePixelRatio = 1.0;
     double acceptedDevicePixelRatio = 1.0;
@@ -289,8 +291,21 @@ Status MapController::Reject(const Status& status)
     emit StateChanged();
     return status;
 }
+void MapController::DiscardBounds()
+{
+    if (state->boundsTask)
+    {
+        state->boundsTask->Cancel();
+        state->boundsTask.reset();
+        if (state->boundsRevision == state->targetRevision)
+        {
+            state->workState = state->stateBeforeBounds;
+        }
+    }
+}
 void MapController::DiscardNavigation()
 {
+    DiscardBounds();
     state->wheelTimer->stop();
     state->pendingNavigation = false;
     state->navigationTransition = false;
@@ -419,28 +434,6 @@ Status MapController::Submit(SceneSpec scene, const double viewDevicePixelRatio,
     }
     state->completionStatus = Status::Ok();
     state->lastStatus = Status::Ok();
-    for (auto proof = state->extentProofs.begin(); proof != state->extentProofs.end();)
-    {
-        const auto found = std::find_if(state->scene.layers.begin(), state->scene.layers.end(), [&](const SceneLayer& layer)
-                                        {
-                                            return layer.source->GetInstanceId() == proof->first;
-                                        });
-        if (found == state->scene.layers.end())
-        {
-            proof = state->extentProofs.erase(proof);
-        }
-        else
-        {
-            proof++;
-        }
-    }
-    for (const auto& layer : state->scene.layers)
-    {
-        if (layer.isVisible)
-        {
-            state->extentProofs[layer.source->GetInstanceId()] = state->scene.view.crs;
-        }
-    }
     state->pollTimer->start();
     emit SceneChanged();
     emit StateChanged();
@@ -527,7 +520,7 @@ Status MapController::Cancel()
     {
         return Reject(MapError(StatusCode::Closed, "地图正在关闭"));
     }
-    if (state->mapTask && state->workState == MapWorkState::Loading)
+    if (state->mapTask)
     {
         const auto result = state->mapTask->Cancel();
         if (!result.IsSuccess())
@@ -584,90 +577,64 @@ Status MapController::RemoveLayer(const std::uint64_t instanceId)
     candidate.layers.erase(found);
     return Submit(std::move(candidate), state->acceptedDevicePixelRatio);
 }
-Result<std::array<double, 4>> MapController::GetLayerExtent(const std::uint64_t instanceId) const
+Status MapController::RequestBounds(const std::vector<std::shared_ptr<const LayerSource>>& sources)
 {
-    using Output = Result<std::array<double, 4>>;
-    const auto found = std::find_if(state->scene.layers.begin(), state->scene.layers.end(), [&](const SceneLayer& layer)
-                                    {
-                                        return layer.source->GetInstanceId() == instanceId;
-                                    });
-    if (!state->hasView || found == state->scene.layers.end())
+    if (state->closing)
     {
-        return Output::Failure(MapError(StatusCode::NoScene, "尚无该地图实例或目标"));
+        return Reject(MapError(StatusCode::Closed, "地图正在关闭"));
     }
-    const auto extent = SourceExtent(*found->source);
-    if (!extent.IsSuccess())
+    if (!state->hasView || sources.empty())
     {
-        return extent;
+        return Reject(MapError(StatusCode::NoScene, "地图中尚无图层或目标"));
     }
-    const auto& sourceCrs = found->source->GetCrs();
-    const auto& targetCrs = state->scene.view.crs;
-    const auto proof = state->extentProofs.find(instanceId);
-    if (sourceCrs != targetCrs && (proof == state->extentProofs.end() || proof->second != targetCrs))
+    // 这里只检查声明是否存在；坐标关系和非线性范围转换全部交核心，不按显隐漏项。
+    for (const auto& source : sources)
     {
-        return Output::Failure(MapError(StatusCode::UnprovenCrsRelation, "该图层在当前目标下尚无已准入的直通证明，不能猜测其范围"));
-    }
-    const auto sourceDefault = sourceCrs->GetDefaultDisplayMapping();
-    const auto targetDefault = targetCrs->GetDefaultDisplayMapping();
-    if (!sourceDefault.IsSuccess() || !targetDefault.IsSuccess())
-    {
-        return Output::Failure(!sourceDefault.IsSuccess() ? sourceDefault.GetStatus() : targetDefault.GetStatus());
-    }
-    const auto& sourceMapping = *sourceDefault.GetValue();
-    const auto& targetMapping = *targetDefault.GetValue();
-    const auto& display = state->scene.view.displayMapping;
-    const auto xFactor = sourceCrs->GetAxes()[sourceMapping.xAxisIndex].unitToSi / targetCrs->GetAxes()[targetMapping.xAxisIndex].unitToSi;
-    const auto yFactor = sourceCrs->GetAxes()[sourceMapping.yAxisIndex].unitToSi / targetCrs->GetAxes()[targetMapping.yAxisIndex].unitToSi;
-    std::array<double, 4> result{{std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity(), -std::numeric_limits<double>::infinity(), -std::numeric_limits<double>::infinity()}};
-    // 只执行已由场景准入证明的轴置换/符号/单位线性关系；不是四角非线性重投影。
-    for (const auto sourceX : {(*extent.GetValue())[0], (*extent.GetValue())[2]})
-    {
-        for (const auto sourceY : {(*extent.GetValue())[1], (*extent.GetValue())[3]})
+        const auto extent = SourceExtent(*source);
+        if (!extent.IsSuccess())
         {
-            std::array<double, 2> native{};
-            native[targetMapping.xAxisIndex] = sourceX * xFactor * targetMapping.xSign;
-            native[targetMapping.yAxisIndex] = sourceY * yFactor * targetMapping.ySign;
-            const auto targetX = native[display.xAxisIndex] * display.xSign;
-            const auto targetY = native[display.yAxisIndex] * display.ySign;
-            result[0] = std::min(result[0], targetX);
-            result[1] = std::min(result[1], targetY);
-            result[2] = std::max(result[2], targetX);
-            result[3] = std::max(result[3], targetY);
+            return Reject(extent.GetStatus());
         }
     }
-    return ValidExtent(result) ? Output::Success(result) : Output::Failure(MapError(StatusCode::InvalidArgument, "图层范围无法有限表达"));
+    DiscardNavigation();
+    LayerBoundsSpec spec;
+    spec.sources = sources;
+    spec.targetCrs = state->scene.view.crs;
+    spec.displayMapping = state->scene.view.displayMapping;
+    const auto submitted = state->session->ResolveLayerBounds(spec);
+    if (!submitted.IsSuccess())
+    {
+        return Reject(submitted.GetStatus());
+    }
+    state->boundsTask = *submitted.GetValue();
+    state->boundsRevision = state->targetRevision;
+    state->stateBeforeBounds = state->workState;
+    state->workState = MapWorkState::Loading;
+    state->lastStatus = Status::Ok();
+    state->pollTimer->start();
+    emit StateChanged();
+    return Status::Ok();
 }
 Status MapController::FitLayer(const std::uint64_t instanceId)
 {
-    const auto extent = GetLayerExtent(instanceId);
-    if (!extent.IsSuccess())
+    const auto found = std::find_if(state->scene.layers.begin(), state->scene.layers.end(), [instanceId](const SceneLayer& layer)
     {
-        return Reject(extent.GetStatus());
+        return layer.source->GetInstanceId() == instanceId;
+    });
+    if (found == state->scene.layers.end())
+    {
+        return Reject(MapError(StatusCode::NoScene, "地图中尚无该图层"));
     }
-    const auto view = ExtentView(state->scene.view.crs, state->scene.view.displayMapping, *extent.GetValue(), state->physicalSize);
-    return view.IsSuccess() ? ApplyView(*view.GetValue()) : Reject(view.GetStatus());
+    return RequestBounds({found->source});
 }
 Status MapController::FitAllLayers()
 {
-    if (!state->hasView || state->scene.layers.empty())
-    {
-        return Reject(MapError(StatusCode::NoScene, "地图中尚无图层"));
-    }
-    std::array<double, 4> extent{{std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity(), -std::numeric_limits<double>::infinity(), -std::numeric_limits<double>::infinity()}};
+    std::vector<std::shared_ptr<const LayerSource>> sources;
     for (const auto& layer : state->scene.layers)
     {
-        const auto current = GetLayerExtent(layer.source->GetInstanceId());
-        if (!current.IsSuccess())
-        {
-            return Reject(current.GetStatus());
-        }
-        extent[0] = std::min(extent[0], (*current.GetValue())[0]);
-        extent[1] = std::min(extent[1], (*current.GetValue())[1]);
-        extent[2] = std::max(extent[2], (*current.GetValue())[2]);
-        extent[3] = std::max(extent[3], (*current.GetValue())[3]);
+        sources.push_back(layer.source);
     }
-    const auto view = ExtentView(state->scene.view.crs, state->scene.view.displayMapping, extent, state->physicalSize);
-    return view.IsSuccess() ? ApplyView(*view.GetValue()) : Reject(view.GetStatus());
+    return RequestBounds(sources);
 }
 Status MapController::PreviewNavigation(const ViewSpec& view)
 {
@@ -699,6 +666,8 @@ Status MapController::PreviewNavigation(const ViewSpec& view)
     {
         return Reject(MapError(StatusCode::IdentityExhausted, "地图目标修订已耗尽"));
     }
+    // 新导航意图先撤销辅助范围；不让旧范围保存的呈现状态覆盖新地图任务。
+    DiscardBounds();
     state->target = view;
     state->targetRevision++;
     state->pendingNavigation = true;
@@ -746,7 +715,8 @@ bool MapController::CanPreviewFrame() const noexcept
     }
     for (std::size_t index = 0; index < metadata.layers.size(); index++)
     {
-        if (metadata.layers[index].source != state->scene.layers[index].source || metadata.layers[index].isVisible != state->scene.layers[index].isVisible)
+        if (metadata.layers[index].source != state->scene.layers[index].source || metadata.layers[index].isVisible != state->scene.layers[index].isVisible
+            || (metadata.layers[index].processing && metadata.layers[index].processing->requestedPolicy != state->scene.layers[index].samplingPolicy))
         {
             return false;
         }
@@ -874,11 +844,47 @@ void MapController::PollOutcomes()
                 }
                 state->workState = state->completionStatus.GetCode() == StatusCode::Canceled ? MapWorkState::Canceled : MapWorkState::Failed;
             }
+            if (state->boundsTask)
+            {
+                state->stateBeforeBounds = state->workState;
+                state->workState = MapWorkState::Loading;
+            }
             state->mapTask.reset();
             changed = true;
         }
     }
-    if (!state->mapTask && state->discoveries.empty())
+    if (state->boundsTask)
+    {
+        const auto outcome = state->boundsTask->GetOutcome();
+        if (outcome.IsSuccess())
+        {
+            const auto revision = state->boundsRevision;
+            state->boundsTask.reset();
+            if (revision == state->targetRevision)
+            {
+                state->workState = state->stateBeforeBounds;
+                const auto bounds = outcome.GetValue()->GetBounds();
+                if (bounds.IsSuccess())
+                {
+                    const auto view = ExtentView(state->scene.view.crs, state->scene.view.displayMapping, (*bounds.GetValue())->GetExtent(), state->physicalSize);
+                    if (view.IsSuccess())
+                    {
+                        ApplyView(*view.GetValue());
+                    }
+                    else
+                    {
+                        Reject(view.GetStatus());
+                    }
+                }
+                else
+                {
+                    Reject(bounds.GetStatus());
+                }
+            }
+            changed = true;
+        }
+    }
+    if (!state->mapTask && !state->boundsTask && state->discoveries.empty())
     {
         state->pollTimer->stop();
     }
@@ -909,6 +915,11 @@ void MapController::PrepareClose()
     for (const auto& discovery : state->discoveries)
     {
         discovery.task->Cancel();
+    }
+    if (state->boundsTask)
+    {
+        state->boundsTask->Cancel();
+        state->boundsTask.reset();
     }
     state->discoveries.clear();
     if (state->binding && !state->bindingClose)

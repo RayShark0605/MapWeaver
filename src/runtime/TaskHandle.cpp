@@ -45,6 +45,15 @@ Result<std::shared_ptr<const FrameSnapshot>> TaskOutcome::GetFrame() const
 {
     return ReadOutcome(kind, TaskOutcomeKind::Frame, completionStatus, frame);
 }
+Result<std::shared_ptr<const BoundsSnapshot>> TaskOutcome::GetBounds() const
+{
+    return ReadOutcome(kind, TaskOutcomeKind::Bounds, completionStatus, bounds);
+}
+Result<std::shared_ptr<const BoundsSnapshot>> TaskHandle::GetBounds() const
+{
+    const auto outcome = GetOutcome();
+    return outcome.IsSuccess() ? outcome.GetValue()->GetBounds() : Result<std::shared_ptr<const BoundsSnapshot>>::Failure(outcome.GetStatus());
+}
 TaskHandle::TaskHandle(std::shared_ptr<detail::RuntimeState> runtime, std::shared_ptr<detail::TaskRecord> record)
     : runtime(std::move(runtime)), record(std::move(record))
 {

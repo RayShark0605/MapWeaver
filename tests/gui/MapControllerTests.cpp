@@ -178,6 +178,88 @@ private slots:
         controller.PrepareClose();
         QVERIFY(fixture.Close());
     }
+    void CrossCrsWarpFitsAndLateBoundsCannotOverrideNavigation()
+    {
+        GuiFixture fixture;
+        QVERIFY(fixture.session);
+        MapController controller(fixture.runtime, fixture.session);
+        QVERIFY(controller.SetViewport(QSize(80, 60), 1.0).IsSuccess());
+        const auto source = fixture.Discover(QStringLiteral("/scene/red/capabilities"));
+        const auto target = fixture.Resolve("EPSG:3857");
+        QVERIFY(source && target);
+        const auto view = controller.MakeView(target, {{1113194.9079327357, 4000000, 1300000, 4200000}});
+        QVERIFY(view.IsSuccess());
+        QVERIFY(controller.ApplyView(*view.GetValue()).IsSuccess());
+        QVERIFY(WaitFrame(controller));
+        QVERIFY(controller.AddLayer(GuiFixture::Select(source, "EPSG:4326")).IsSuccess());
+        QVERIFY(WaitFrame(controller));
+        QCOMPARE(controller.GetWorkState(), MapWorkState::Ready);
+        const auto instance = controller.GetScene()->layers[0].source->GetInstanceId();
+        const auto generation = controller.GetGeneration();
+        QVERIFY(controller.FitLayer(instance).IsSuccess());
+        QVERIFY(QTest::qWaitFor([&]
+        {
+            return controller.GetGeneration() > generation;
+        }, 10000));
+        QVERIFY(WaitFrame(controller));
+        const auto fitted = controller.GetScene()->view;
+        QVERIFY(fitted.grid.transform[0] <= 1113194.9079327357);
+        QVERIFY(fitted.grid.transform[3] >= 6446275.841017161);
+        QVERIFY(controller.FitAllLayers().IsSuccess());
+        QVERIFY(controller.ApplyView(*view.GetValue()).IsSuccess());
+        const auto newer = controller.GetGeneration();
+        QVERIFY(WaitFrame(controller));
+        QTest::qWait(150);
+        QCOMPARE(controller.GetGeneration(), newer);
+        QVERIFY(controller.GetTargetView()->grid.transform == view.GetValue()->grid.transform);
+        QVERIFY(controller.Refresh().IsSuccess());
+        QVERIFY(WaitFrame(controller));
+        QCOMPARE(controller.GetFrame()->GetMetadata().layers[0].source->GetInstanceId(), instance);
+        controller.PrepareClose();
+        QVERIFY(fixture.Close());
+    }
+    void NavigationSupersedesBoundsWithoutBreakingCancel_data()
+    {
+        QTest::addColumn<bool>("pollBeforeCancel");
+        QTest::newRow("immediate-same-call-stack") << false;
+        QTest::newRow("late-bounds-during-network") << true;
+    }
+    void NavigationSupersedesBoundsWithoutBreakingCancel()
+    {
+        QFETCH(bool, pollBeforeCancel);
+        GuiFixture fixture;
+        QVERIFY(fixture.session);
+        MapController controller(fixture.runtime, fixture.session);
+        QVERIFY(controller.SetViewport(QSize(80, 60), 1.0).IsSuccess());
+        const auto source = fixture.Discover(QStringLiteral("/scene/slow-layer/capabilities"));
+        QVERIFY(source);
+        QVERIFY(controller.AddLayer(GuiFixture::Select(source)).IsSuccess());
+        QVERIFY(WaitFrame(controller));
+        const auto oldFrame = controller.GetFrame();
+        const auto instance = controller.GetScene()->layers[0].source->GetInstanceId();
+        auto view = controller.GetScene()->view;
+        view.grid.transform[0] += view.grid.transform[1];
+        // 前四个控制调用之间不泵事件，确保覆盖旧bounds句柄仍在GUI拥有者内的确定性分支。
+        QVERIFY(controller.FitLayer(instance).IsSuccess());
+        QVERIFY(controller.PreviewNavigation(view).IsSuccess());
+        QVERIFY(controller.CommitNavigation().IsSuccess());
+        if (pollBeforeCancel)
+        {
+            QTest::qWait(100);
+            QCOMPARE(controller.GetWorkState(), MapWorkState::Loading);
+        }
+        QVERIFY(controller.Cancel().IsSuccess());
+        QVERIFY(QTest::qWaitFor([&]
+        {
+            return controller.GetWorkState() == MapWorkState::Canceled;
+        }, 3000));
+        QTest::qWait(1100);
+        QCOMPARE(controller.GetWorkState(), MapWorkState::Canceled);
+        QCOMPARE(controller.GetFrame(), oldFrame);
+        QVERIFY(!controller.IsFrameCurrent());
+        controller.PrepareClose();
+        QVERIFY(fixture.Close());
+    }
     void RejectedSceneKeepsInstancesAndTarget()
     {
         GuiFixture fixture;
@@ -192,15 +274,14 @@ private slots:
         const auto target = controller.GetScene()->view;
         const auto frame = controller.GetFrame();
         const auto originalInstance = controller.GetScene()->layers[0].source->GetInstanceId();
-        const auto rejected = controller.AddLayer(GuiFixture::Select(source, "EPSG:32650"));
-        QCOMPARE(rejected.GetCode(), StatusCode::RequiresClientWarp);
+        auto singular = target;
+        singular.grid.transform[1] = 0;
+        singular.grid.transform[2] = 0;
+        QCOMPARE(controller.ApplyView(singular).GetCode(), StatusCode::InvalidArgument);
         QCOMPARE(controller.GetGeneration(), generation);
         QCOMPARE(controller.GetScene()->layers.size(), std::size_t(1));
         QCOMPARE(controller.GetScene()->layers[0].source->GetInstanceId(), originalInstance);
         QCOMPARE(controller.GetScene()->view.crs, target.crs);
-        const auto different = controller.MakeView(SelectedCrs(GuiFixture::Select(source, "EPSG:32650")), {{500000.0, 3200000.0, 500240.0, 3200120.0}});
-        QVERIFY(different.IsSuccess());
-        QCOMPARE(controller.ApplyView(*different.GetValue()).GetCode(), StatusCode::RequiresClientWarp);
         QCOMPARE(controller.GetTargetView()->crs, target.crs);
         QVERIFY(controller.GetTargetView()->grid.transform == target.grid.transform);
         QCOMPARE(controller.GetFrame(), frame);

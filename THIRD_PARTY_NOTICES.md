@@ -46,6 +46,12 @@ libpng 1.6.59来自[维护者发布](https://sourceforge.net/projects/libpng/fil
 
 PNG结构/CRC、过滤、Adam7和样本读取由libpng处理；自有C叶子通过其元数据/分配/错误接口保留主颜色解释、取消与预算，`longjmp`不越过C++拥有对象。当前只接静态8位RGB/RGBA及可解释sRGB，不表示任意PNG、ICC或其他格式已经实现。完整首版仍保留JPEG、WebP、GIF、TIFF/GeoTIFF和BMP目标，后续逐项接入及核验，不由本片选择替代它们的后端。
 
+## GDAL重投影依赖
+
+GDAL 3.13.3固定源包身份见`dependencies/sources.lock.json`，来自[维护者发布](https://github.com/OSGeo/gdal/releases/tag/v3.13.3)。正式私有C++17后端复用已有窄核派生：`dependencies/warp/Kernel.patch`与具名接缝只适配所用核的采样、有效性、停止和分配协议，不将修改版冒称未修改上游；PROJ/SQLite按普通正式依赖使用，不接入完整资源研究后端或数值证明器。实际配置关闭插件、可选驱动及独立网络/外部codec，静态闭包随CoreSdk导出，不向核心调用者传播GDAL头或C++17要求。
+
+固定原包完整[GDAL/OGR许可及内置归属](dependencies/LICENSES/GDAL-LICENSE.txt)逐字节保留并随安装交付；该文本覆盖的上游范围比当前启用部分更广，不冒称最小SBOM。现有核保持原版权和许可，QGIS只作参考、不复制其GPL实现。产品使用与旧严格资源/数学契约的接受是两件事，后者未证不能写成通过。
+
 ## 正式应用Qt依赖
 
 QtBase 6.12.0来自[官方发布归档及摘要](https://download.qt.io/archive/qt/6.12/6.12.0/submodules/qtbase-everywhere-src-6.12.0.tar.xz.mirrorlist)，获取前固定51220268字节及SHA-256，准确身份见产品锁。应用动态链接Core/Gui/Widgets，Windows采用同配置动态CRT和原生平台插件；不引入Qt Network、Quick/WebEngine或Qt OpenGL模块。源包不修改，独立派生构建目录仅供准备；`INPUT_opengl=no`关闭相关动态选择，`windeployqt`因依赖Network而不进入窄模块构建。

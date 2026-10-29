@@ -258,12 +258,19 @@ bool FitsJsonBudget(const Json& value, const std::uint32_t depth, std::uint64_t&
     return true;
 }
 
-Result<std::string> BuildReference(PJ_CONTEXT* context, const PJ* object, const CrsKind kind, const Json& json)
+Result<std::string> BuildReference(PJ_CONTEXT* context, const PJ* object, const CrsKind kind, const Json& json, const std::uint32_t depth = 0)
 {
+    if (depth > 64)
+    {
+        return Result<std::string>::Failure(CrsFailure(StatusCode::ResourceExhausted, "Derived CRS reference depth exceeded"));
+    }
     Json reference;
     if (kind == CrsKind::Projected)
     {
-        reference = GetReferenceComponents(json.at("base_crs"));
+        if (!json.contains("base_crs") || !json.at("base_crs").is_object())
+        {
+            return Result<std::string>::Failure(CrsFailure(StatusCode::UnprovenCrsRelation, "Projection base reference is unavailable"));
+        }
         const ProjObject conversion(proj_crs_get_coordoperation(context, object), proj_destroy);
         const char* methodName = nullptr;
         const char* methodAuthority = nullptr;
@@ -271,6 +278,46 @@ Result<std::string> BuildReference(PJ_CONTEXT* context, const PJ* object, const 
         if (!conversion || !proj_coordoperation_get_method_info(context, conversion.get(), &methodName, &methodAuthority, &methodCode))
         {
             return Result<std::string>::Failure(CrsFailure(StatusCode::UnprovenCrsRelation, "Projection method cannot be interpreted"));
+        }
+        if (proj_get_type(object) == PJ_TYPE_DERIVED_PROJECTED_CRS)
+        {
+            const ProjObject base(proj_get_source_crs(context, conversion.get()), proj_destroy);
+            const auto baseType = base ? proj_get_type(base.get()) : PJ_TYPE_UNKNOWN;
+            if (baseType != PJ_TYPE_PROJECTED_CRS && baseType != PJ_TYPE_DERIVED_PROJECTED_CRS)
+            {
+                return Result<std::string>::Failure(CrsFailure(StatusCode::UnprovenCrsRelation, "Derived projected base cannot be interpreted"));
+            }
+            const auto baseReference = BuildReference(context, base.get(), CrsKind::Projected, json.at("base_crs"), depth + 1);
+            if (!baseReference.IsSuccess())
+            {
+                return baseReference;
+            }
+            const ProjObject baseSystem(proj_crs_get_coordinate_system(context, base.get()), proj_destroy);
+            if (!baseSystem || proj_cs_get_axis_count(context, baseSystem.get()) != 2)
+            {
+                return Result<std::string>::Failure(CrsFailure(StatusCode::MissingCoordinateComponent, "Derived projected base requires two complete axes"));
+            }
+            reference = Json::object();
+            reference["derived_projected"] = true;
+            reference["base_reference"] = Json::parse(*baseReference.GetValue());
+            reference["base_axes"] = Json::array();
+            for (int index = 0; index < 2; index++)
+            {
+                const char* direction = nullptr;
+                const char* unitName = nullptr;
+                double factor = 0;
+                if (!proj_cs_get_axis_info(context, baseSystem.get(), index, nullptr, nullptr, &direction, &factor, &unitName, nullptr, nullptr)
+                    || direction == nullptr || unitName == nullptr || !std::isfinite(factor) || factor <= 0)
+                {
+                    return Result<std::string>::Failure(CrsFailure(StatusCode::UnprovenCrsRelation, "Derived projected base axes cannot be interpreted"));
+                }
+                // 中间轴不等于最终显示轴；保留顺序/方向和单位，不让仿射吞掉底座差异。
+                reference["base_axes"].push_back(Json::array({direction, factor, unitName}));
+            }
+        }
+        else
+        {
+            reference = GetReferenceComponents(json.at("base_crs"));
         }
         reference["method"] = std::string(methodAuthority != nullptr ? methodAuthority : "") + ":" + (methodCode != nullptr ? methodCode : (methodName != nullptr ? methodName : ""));
         Json parameters = Json::object();
@@ -333,6 +380,11 @@ struct CrsBatch
     ProjContext context;
     std::size_t numResolved = 0;
 };
+
+std::shared_ptr<const CrsRecord> CrsResolver::ShareRecord(const CrsSnapshot& snapshot) noexcept
+{
+    return snapshot.record;
+}
 
 Result<std::shared_ptr<const CrsSnapshot>> CrsResolver::Resolve(const CrsDefinition& definition, const ResourceLocations& locations, BudgetLedger ledger, std::shared_ptr<const void> ownerIdentity, const WorkContext& work, const BudgetLimits& limits)
 {
@@ -470,7 +522,7 @@ Result<std::shared_ptr<const CrsSnapshot>> CrsResolver::ResolveInBatch(const Crs
     {
         kind = CrsKind::Geographic;
     }
-    else if (type == PJ_TYPE_PROJECTED_CRS)
+    else if (type == PJ_TYPE_PROJECTED_CRS || type == PJ_TYPE_DERIVED_PROJECTED_CRS)
     {
         kind = CrsKind::Projected;
     }

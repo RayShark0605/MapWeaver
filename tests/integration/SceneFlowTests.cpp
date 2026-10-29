@@ -42,7 +42,7 @@ TEST_CASE("TwoConnectionsTwoInstances")
     CHECK(red->GetSelection().source != black->GetSelection().source);
 }
 
-TEST_CASE("WrongWarpRejectedBeforeNetwork")
+TEST_CASE("InvalidWarpGridRejectedBeforeNetwork")
 {
     SceneFixture fixture;
     const auto layer = fixture.Layer("red");
@@ -53,9 +53,11 @@ TEST_CASE("WrongWarpRejectedBeforeNetwork")
     REQUIRE(resolved.IsSuccess());
     scene.view.crs = *fixture.Await(*resolved.GetValue()).GetCrs().GetValue();
     scene.view.displayMapping = *scene.view.crs->GetDefaultDisplayMapping().GetValue();
+    scene.view.grid.transform[1] = 0;
+    scene.view.grid.transform[2] = 0;
     const auto rejected = fixture.core->session->ApplyScene(scene);
     REQUIRE_FALSE(rejected.IsSuccess());
-    CHECK(rejected.GetStatus().GetCode() == StatusCode::RequiresClientWarp);
+    CHECK(rejected.GetStatus().GetCode() == StatusCode::InvalidArgument);
     CHECK(fixture.core->session->GetState().generation == before.generation);
     CHECK(fixture.core->session->GetState().currentTaskId == before.currentTaskId);
     CHECK(fixture.server.RequestCount("/scene/red/map") == 1);

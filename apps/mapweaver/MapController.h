@@ -89,8 +89,9 @@ private:
     std::unique_ptr<Private> state;
     Status Submit(SceneSpec scene, double viewDevicePixelRatio, bool navigation = false, bool acceptsViewport = false);
     void DiscardNavigation();
+    void DiscardBounds();
     Status Reject(const Status& status);
-    Result<std::array<double, 4>> GetLayerExtent(std::uint64_t instanceId) const;
+    Status RequestBounds(const std::vector<std::shared_ptr<const LayerSource>>& sources);
     void PollOutcomes();
 };
 } // namespace app

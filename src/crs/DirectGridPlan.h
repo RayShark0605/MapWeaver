@@ -16,6 +16,8 @@ struct DirectGridPlan
     bool reverseRows = false;
 };
 
+/** @return 与原ValidatePixelGrid相同的几何入场判定，不申请诊断、不改网格。 */
+bool IsPixelGridValid(const PixelGrid& grid) noexcept;
 Status ValidatePixelGrid(const PixelGrid& grid);
 Result<std::array<double, 2>> GetPixelCenter(const PixelGrid& grid, std::uint32_t column, std::uint32_t row);
 Result<DirectGridPlan> PlanDirectGrid(const CrsSnapshot& sourceCrs, const ViewSpec& targetView);

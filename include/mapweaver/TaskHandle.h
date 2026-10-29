@@ -23,6 +23,8 @@ public:
     TaskState GetState() const; ///< 一致读取工作状态，不驱动通知队列。
     /** @return 未终态为NotReady；成功取记录后仍须检查记录内的完成状态。 */
     Result<TaskOutcome> GetOutcome() const;
+    /** @return 范围任务成功快照；未终态NotReady、类别错误WrongResultKind，失败保持实际原因。 */
+    Result<std::shared_ptr<const BoundsSnapshot>> GetBounds() const;
 
 private:
     friend class detail::RuntimeState;

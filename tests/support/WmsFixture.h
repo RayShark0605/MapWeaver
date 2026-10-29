@@ -19,7 +19,18 @@ inline std::vector<std::uint8_t> ReadCapabilities(const std::string& name)
 inline std::string XmlText(const std::string& name = "capabilities-130.xml")
 {
     const auto bytes = ReadCapabilities(name);
-    return {bytes.begin(), bytes.end()};
+    // 仅供文本改写的夹具统一CRLF；ReadCapabilities仍保留原字节，不放松产品XML解析。
+    std::string text;
+    text.reserve(bytes.size());
+    for (std::size_t index = 0; index < bytes.size(); index++)
+    {
+        if (bytes[index] == '\r' && index + 1 < bytes.size() && bytes[index + 1] == '\n')
+        {
+            continue;
+        }
+        text.push_back(static_cast<char>(bytes[index]));
+    }
+    return text;
 }
 inline void ReplaceText(std::string& text, const std::string& before, const std::string& after)
 {

@@ -38,7 +38,7 @@ wms_view <absolute-resource-directory> <wms-url> <layer-name> <style-name-or-emp
 1. `Runtime::Create(options)`使用显式绝对UTF-8资源目录，创建后通过`CreateMapSession()`取得空会话。创建不意味着已经完成所有后端资源校验或网络工作。
 2. `DiscoverWms(connection)`返回逻辑任务；轮询或通知后查询`GetOutcome()`，再读取`GetWmsSource()`。检查任务/结果类型及状态，不能把同步受理当作完成。
 3. 保留`WmsSourceSnapshot`，使用真实`layerId`、缺省/命名样式、Format及请求CRS组成`WmsLayerSelection`。不可用候选仍可查看；`CreateLayerSource()`是最终来源准入，同组合每次成功创建独立实例。
-4. `SceneSpec`由地图目标`ViewSpec`、底到顶的`SceneLayer`及输出选择组成。目标CRS与各来源请求CRS独立；A只接收可证明直通的网格，不重采样、不自动改来源。`ApplyScene()`同步拒绝时不换代、不修改旧场景。
+4. `SceneSpec`由地图目标`ViewSpec`、底到顶的`SceneLayer`及输出选择组成。目标CRS与各来源请求CRS独立；可证明Direct时保持无损，否则使用同一操作规划实际源网格并重采样，不自动改来源请求CRS。`ApplyScene()`同步拒绝时不换代、不修改旧场景。
 5. 任务成功/部分成功后取得只读`FrameSnapshot`。`Partial`保留合法新内容和逐源失败；`Empty`表示没有可见图层，不等于正常透明图；失败不会用旧图补新代缺口。
 6. `Refresh()`重新获取最后已接收场景，旧读取不能满足新刷新。`Cancel()`撤销相应工作资格，但终态、通知与GUI呈现是不同状态，宿主仍须核对会话/任务/代和自己的显示修订。
 7. 显式`Close()`先停止新访问并异步收束；只有`CloseHandle`对应屏障才能证明用户访问关闭或资源静止。保留帧/CRS/来源可在关闭后继续只读，最后引用仍归原预算，不能把门面关闭写成所有对象已释放。
@@ -51,6 +51,18 @@ wms_view <absolute-resource-directory> <wms-url> <layer-name> <style-name-or-emp
 - `PixelBufferView`只是借用视图，须保持其`FrameSnapshot`拥有者；浅复制GUI图像也必须延续拥有期。不得写入只读像素，旧帧预览不改变原网格/身份。
 - 未请求的输出返回明确状态。正常全透明不等于缺数据，逐源成功和整帧完整性不能从alpha推断。
 
+## 重投影、实际处理与辅助范围
+
+`SceneLayer::samplingPolicy`缺省为`Automatic`，局部缩小时采用完整目标像元面积加权，其他像素采用双线性；`NearestNeighbor`为显式半开最近邻覆盖。处理在线性预乘域进行，源外/无效邻点不重新归一。保持来源CRS不变、只替换`SceneSpec::view`的目标CRS/网格即可触发客户端重投影；来源和目标仍须由同一Runtime解析。
+
+`FrameLayerResult::processing`为可关闭后保留的只读`LayerProcessingSnapshot`。它记录请求策略、实际Direct/Warp、实际最近邻/双线性/目标面积像素数量、原CRS引用与显示轴、操作身份摘要、后端已知/未知精度、数据库逻辑摘要，以及每个实际请求的完整源网格、编码尺寸与状态。不包含URL、本机路径或原生指针。`hasCoverage`为false表示覆盖尚未建立，不能把默认枚举值读成正常无覆盖；有效的`coverageKind`与颜色alpha、任务成功和帧完整性分开。
+
+WMS最大尺寸或固定尺寸需要多请求时，实际分片按唯一源像素归属拼接，失败片保留独立无效mask；不会借旧帧或把alpha当有效性。多请求时旧`encodedWidth/Height`为0，以请求列表为准；`acquired`只有全部必要获取/解释成功才为true。有效新片与独立失败可产生Partial，`numContributingLayers`计合法本代覆盖（全透明也计），`numSucceededLayers`只计完整成功实例。`noSubsets`使用服务声明全幅与实际固定编码尺寸，处理快照不伪装为原自选分辨率。共同预算、取消或原总期限失败仍整体停止。
+
+`MapSession::ResolveLayerBounds(const LayerBoundsSpec&)`是不发GetMap、不换地图代的独立辅助任务。输入显式列出全部来源、目标CRS和显示映射，结果从`TaskOutcome::GetBounds()`或`TaskHandle::GetBounds()`读取。`BoundsSnapshot`保留原输入顺序、每源连续范围片、联合规范包络及数据库逻辑摘要；任一来源范围缺失或无法解释就失败，不偷偷遗漏隐藏图层。GUI应另核对来源/目标修订，晚结果不能改写新导航。它使用同一PROJ操作加密边界，不是通用公开点转换服务或严格数学区域证书。
+
+普通PROJ/SQLite及数值积分不是完整内部申请隔离、CRT状态隔离或严格全区域误差证明；高曲率/复杂路径达到工作或精度限额会准确失败。实际构建、受控影像、GUI和平台边界由[项目状态](STATUS.md)维护，不把有限用例外推为所有CRS、格网或全平台通过。
+
 ## 通知与关闭接入
 
 非GUI宿主可低频轮询任务终态，正常示例采用该方式；任务期限由Runtime控制，关闭仍等待真实屏障。GUI宿主实现`INotificationContext::TryPost()`，只把票据投递到自己明确拥有的队列，不能内联执行handler；队列进入时调用`NotificationTicket::Execute()`，核心重新检查访问资格。保持队列/dispatcher及清理责任直到相关关闭屏障满足，不用裸指针空检查代替跨线程寿命保证。
@@ -59,7 +71,7 @@ wms_view <absolute-resource-directory> <wms-url> <layer-name> <style-name-or-emp
 
 ## 能力与交付限制
 
-已实现切片为匿名WMS1.1.1/1.3.0 KVP GET、受控通用二维定义与直通几何、静态8位RGB/RGBA PNG及可解释sRGB；未实现客户端warp、其他图像格式后端、WMTS/XYZ/ArcGIS REST图像后端、点选、认证及业务缓存。四类服务、七类格式、重投影和双平台仍是后续产品门槛。
+已实现切片为匿名WMS1.1.1/1.3.0 KVP GET、受控通用二维定义（含保留完整底座参考的二维派生投影）、无损直通以及已接入场景的最近邻及Automatic重投影、静态8位RGB/RGBA PNG及可解释sRGB。`SceneLayer`末尾的`samplingPolicy`默认`Automatic`，旧两字段聚合初始化保持有效；调用者可显式选择`SamplingPolicy::NearestNeighbor`。Automatic按目标局部缩小使用目标面积数值积分，否则使用双线性；实际算法可局部混用，不能把策略名当实际单一算法。实际Direct/Warp、自动采样、处理/范围信息与正式GUI完成范围以[项目状态](STATUS.md)为准，不将有限受测组合当完整B。其他图像格式后端、WMTS/XYZ/ArcGIS REST图像后端、点选、认证及业务缓存仍未实现，四类服务、七类格式和双平台目标保留。
 
 初始HTTP入口由明确`allowHttp`控制；能力操作地址与普通匿名HTTP/HTTPS跳转默认兼容互转，不静默改写协议。固定CA正常验证链/主机名/有效期，无系统信任搜索和自动吊销/补链。错误诊断有界，不应记录用户URL、原始响应或秘密。
 

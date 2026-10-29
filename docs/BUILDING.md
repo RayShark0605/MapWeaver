@@ -15,10 +15,13 @@ cmake -DMAPWEAVER_DEPENDENCY_GROUP=crs -DMAPWEAVER_CONFIGURATION=Release -P depe
 cmake -DMAPWEAVER_DEPENDENCY_GROUP=network -DMAPWEAVER_CONFIGURATION=Release "-DMAPWEAVER_PERL_EXECUTABLE=<native-perl-absolute-path>" "-DMAPWEAVER_NM_EXECUTABLE=<gnu-nm-absolute-path>" "-DMAPWEAVER_NASM_EXECUTABLE=<nasm-absolute-path>" -P dependencies/Prepare.cmake
 cmake -DMAPWEAVER_DEPENDENCY_GROUP=wms -DMAPWEAVER_CONFIGURATION=Release -P dependencies/Prepare.cmake
 cmake -DMAPWEAVER_DEPENDENCY_GROUP=pixels -DMAPWEAVER_CONFIGURATION=Release -P dependencies/Prepare.cmake
+cmake -DMAPWEAVER_DEPENDENCY_GROUP=warp -DMAPWEAVER_CONFIGURATION=Release -P dependencies/Prepare.cmake
 cmake -DMAPWEAVER_DEPENDENCY_GROUP=gui -DMAPWEAVER_CONFIGURATION=Release -P dependencies/Prepare.cmake
 ```
 
 仅SDK不需要最后一条。固定源与资源身份由`dependencies/sources.lock.json`维护；失败不换版本、不自行生成“可信预期哈希”。原包、派生源码、构建和发布前缀分开保存在忽略目录。Qt内部可选zstd压缩显式关闭，使用已有bundled zlib，不自动引入宿主额外动态库；Windows SDK ICU属于已选系统平台依赖。Qt源码准备仍需要上游构建工具；它与普通产品构建关闭测试后不需要Python/QtTest是不同边界。Linux网络准备须显式提供`MAPWEAVER_OPENSSL_TARGET`及`MAPWEAVER_OBJCOPY_EXECUTABLE`，不用Windows的NASM参数。
+
+GDAL准备复用固定源及既有窄核适配，默认在独立忽略目录构建，再发布头/静态库到产品前缀；也可显式给出`MAPWEAVER_KERNEL_ROOT`复用身份匹配的已有准备。`MAPWEAVER_DEPENDENCY_INSTALL_PREFIX`可为各准备组选择独立绝对输出前缀，需先在同前缀准备其前置库；不会为不同GDAL库或头文件覆盖已有内容。当前warp准备只验Release，Debug不会静默混用Release库。普通产品配置只消费显式前缀，不依赖研究目录的隐含库。
 
 ## 不带测试的正式构建
 

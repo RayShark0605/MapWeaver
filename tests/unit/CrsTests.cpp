@@ -4,6 +4,8 @@
 #include <mapweaver/Runtime.h>
 #include "../support/ControlledClock.h"
 #include "../support/CrsFixture.h"
+#include "../support/DerivedProjectedFixture.h"
+#include "crs/CrsResolver.h"
 #include "../support/ManualNotificationContext.h"
 #include <proj/internal/vendor/nlohmann/json.hpp>
 #include <fstream>
@@ -11,6 +13,88 @@
 
 using namespace mapweaver;
 using namespace mapweaver_test;
+
+TEST_CASE("CrsDerivedProjectedReferenceIncludesBaseAndAffine")
+{
+    CrsFixture fixture;
+    const auto first = fixture.Resolve(DerivedProjectedDefinition());
+    const auto changedBase = fixture.Resolve(DerivedProjectedDefinition("9"));
+    const auto changedAffine = fixture.Resolve(DerivedProjectedDefinition("3", "5"));
+    CHECK(first->GetKind() == CrsKind::Projected);
+    REQUIRE(first->GetAxes().size() == 2);
+    CHECK(first->GetAxes()[0].direction == "east");
+    CHECK(first->GetAxes()[1].direction == "north");
+    CHECK(first->GetAxes()[0].unitToSi == 1);
+    CHECK(first->GetCanonicalWkt().find("DERIVEDPROJCRS[") == 0);
+    const auto firstRecord = detail::CrsResolver::ShareRecord(*first);
+    CHECK(firstRecord->referenceIdentity != detail::CrsResolver::ShareRecord(*changedBase)->referenceIdentity);
+    CHECK(firstRecord->referenceIdentity != detail::CrsResolver::ShareRecord(*changedAffine)->referenceIdentity);
+    const auto reference = nlohmann::json::parse(firstRecord->referenceIdentity);
+    CHECK(reference.at("derived_projected").get<bool>());
+    CHECK(reference.at("base_reference").at("method") == "EPSG:9807");
+    CHECK(reference.at("method") == "EPSG:9624");
+    CHECK(reference.at("base_axes").size() == 2);
+}
+
+TEST_CASE("CrsDerivedProjectedDoesNotBorrowBaseAuthority")
+{
+    CrsFixture fixture;
+    auto definition = DerivedProjectedDefinition();
+    definition.text.insert(definition.text.size() - 1, ",ID[\"EPSG\",32631]");
+    const auto outcome = fixture.ResolveOutcome(definition);
+    CHECK(outcome.GetCompletionStatus().GetCode() == StatusCode::InvalidCrs);
+}
+
+TEST_CASE("CrsDerivedProjectedDoesNotSilentlyDropThirdAxis")
+{
+    CrsFixture fixture;
+    auto definition = DerivedProjectedDefinition();
+    const std::string marker = "CS[Cartesian,2]";
+    definition.text.replace(definition.text.find(marker), marker.size(), "CS[Cartesian,3]");
+    definition.text.insert(definition.text.size() - 1, ",AXIS[\"height\",up,ORDER[3],LENGTHUNIT[\"metre\",1]]");
+    const auto outcome = fixture.ResolveOutcome(definition);
+    CHECK(outcome.GetCompletionStatus().GetCode() == StatusCode::MissingCoordinateComponent);
+}
+
+TEST_CASE("CrsPrivateRecordPreservesOriginalIdentityAndLifetime")
+{
+    std::shared_ptr<const detail::CrsRecord> retained;
+    {
+        CrsFixture fixture;
+        const auto snapshot = fixture.Resolve({CrsDialect::Authority, "EPSG:4326"});
+        const auto first = detail::CrsResolver::ShareRecord(*snapshot);
+        const auto second = detail::CrsResolver::ShareRecord(*snapshot);
+        REQUIRE(first != nullptr);
+        REQUIRE(second != nullptr);
+        CHECK(first == second);
+        CHECK(first->hasRegisteredReference);
+        CHECK(first->ownerIdentity != nullptr);
+        CHECK(first->canonicalWkt == snapshot->GetCanonicalWkt());
+        CHECK(first->databaseHash == snapshot->GetDatabaseHash());
+        CHECK(first->axes.size() == 2);
+        retained = first;
+    }
+    REQUIRE(retained != nullptr);
+    CHECK(retained->kind == CrsKind::Geographic);
+    CHECK(retained->axes[0].direction == "north");
+    CHECK(retained->axes[1].direction == "east");
+}
+
+TEST_CASE("CrsPrivateRecordDoesNotJoinEqualLocalDefinitions")
+{
+    CrsFixture fixture;
+    const auto first = fixture.Resolve(EngineeringDefinition("metre", "1"));
+    const auto second = fixture.Resolve(EngineeringDefinition("metre", "1"));
+    const auto firstRecord = detail::CrsResolver::ShareRecord(*first);
+    const auto secondRecord = detail::CrsResolver::ShareRecord(*second);
+    REQUIRE(firstRecord != nullptr);
+    REQUIRE(secondRecord != nullptr);
+    CHECK(firstRecord != secondRecord);
+    CHECK(firstRecord->ownerIdentity == secondRecord->ownerIdentity);
+    CHECK(firstRecord->canonicalWkt == secondRecord->canonicalWkt);
+    CHECK_FALSE(firstRecord->hasRegisteredReference);
+    CHECK_FALSE(secondRecord->hasRegisteredReference);
+}
 
 TEST_CASE("CrsDialectsAndAxes")
 {

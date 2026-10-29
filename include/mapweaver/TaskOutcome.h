@@ -10,6 +10,7 @@ namespace mapweaver
 class WmsSourceSnapshot;
 class CrsSnapshot;
 class FrameSnapshot;
+class BoundsSnapshot;
 namespace detail
 {
 class RuntimeState;
@@ -32,13 +33,14 @@ enum class TaskOutcomeKind
     None,
     WmsSource,
     Crs,
-    Frame
+    Frame,
+    Bounds
 };
 
 /**
  * @brief 可独立复制的终态记录，包含类别和真实工作完成状态，不借用后台缓冲。
  * @details GetOutcome成功表示取得该记录，不代表GetCompletionStatus成功。
- * 三类快照按类型持有；类型不符返回WrongResultKind，正确类型失败返回实际原因。
+ * 四类快照按类型持有；类型不符返回WrongResultKind，正确类型失败返回实际原因。
  * 只读快照可在会话关闭后保留，不因此取得新的发布资格。普通同步分配仍可能抛出。
  */
 class TaskOutcome
@@ -50,6 +52,7 @@ public:
     Result<std::shared_ptr<const WmsSourceSnapshot>> GetWmsSource() const;
     Result<std::shared_ptr<const CrsSnapshot>> GetCrs() const;
     Result<std::shared_ptr<const FrameSnapshot>> GetFrame() const;
+    Result<std::shared_ptr<const BoundsSnapshot>> GetBounds() const;
 
 private:
     friend class detail::RuntimeState;
@@ -58,5 +61,6 @@ private:
     std::shared_ptr<const WmsSourceSnapshot> wmsSource;
     std::shared_ptr<const CrsSnapshot> crs;
     std::shared_ptr<const FrameSnapshot> frame;
+    std::shared_ptr<const BoundsSnapshot> bounds;
 };
 } // namespace mapweaver

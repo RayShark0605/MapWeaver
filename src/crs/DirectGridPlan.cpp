@@ -26,7 +26,7 @@ bool IsMappingValid(const DisplayAxisMapping& mapping)
 }
 } // namespace
 
-Status ValidatePixelGrid(const PixelGrid& grid)
+bool IsPixelGridValid(const PixelGrid& grid) noexcept
 {
     const auto numPixels = static_cast<std::uint64_t>(grid.numColumns) * grid.numRows;
     if (grid.numColumns == 0 || grid.numRows == 0 || numPixels > std::numeric_limits<std::size_t>::max() / 16 || !std::all_of(grid.transform.begin(), grid.transform.end(), [](const double value)
@@ -34,12 +34,12 @@ Status ValidatePixelGrid(const PixelGrid& grid)
                                                                                                                                   return std::isfinite(value);
                                                                                                                               }))
     {
-        return GridFailure(StatusCode::InvalidArgument);
+        return false;
     }
     const auto scale = std::max({std::abs(grid.transform[1]), std::abs(grid.transform[2]), std::abs(grid.transform[4]), std::abs(grid.transform[5])});
     if (scale == 0.0 || (grid.transform[1] / scale) * (grid.transform[5] / scale) - (grid.transform[2] / scale) * (grid.transform[4] / scale) == 0.0)
     {
-        return GridFailure(StatusCode::InvalidArgument);
+        return false;
     }
     for (const double column : {0.0, static_cast<double>(grid.numColumns)})
     {
@@ -48,11 +48,16 @@ Status ValidatePixelGrid(const PixelGrid& grid)
             const auto point = MapBoundary(grid, column, row);
             if (!std::isfinite(point[0]) || !std::isfinite(point[1]))
             {
-                return GridFailure(StatusCode::InvalidArgument);
+                return false;
             }
         }
     }
-    return Status::Ok();
+    return true;
+}
+
+Status ValidatePixelGrid(const PixelGrid& grid)
+{
+    return IsPixelGridValid(grid) ? Status::Ok() : GridFailure(StatusCode::InvalidArgument);
 }
 Result<std::array<double, 2>> GetPixelCenter(const PixelGrid& grid, const std::uint32_t column, const std::uint32_t row)
 {

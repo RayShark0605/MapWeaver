@@ -683,7 +683,7 @@ void RuntimeState::FinishLocked(const std::shared_ptr<TaskRecord>& task, WorkRes
     {
         result = WorkResult::Failure(task->request.kind, Failure(StatusCode::InternalError, OperationStage::Processing));
     }
-    const bool hasValue = (result.kind == TaskOutcomeKind::WmsSource && result.wmsSource) || (result.kind == TaskOutcomeKind::Crs && result.crs) || (result.kind == TaskOutcomeKind::Frame && result.frame);
+    const bool hasValue = (result.kind == TaskOutcomeKind::WmsSource && result.wmsSource) || (result.kind == TaskOutcomeKind::Crs && result.crs) || (result.kind == TaskOutcomeKind::Frame && result.frame) || (result.kind == TaskOutcomeKind::Bounds && result.bounds);
     const bool partial = result.kind == TaskOutcomeKind::Frame && result.completionStatus.GetCode() == StatusCode::PartialResult && result.frame;
     if ((result.completionStatus.IsSuccess() && !hasValue) || (result.completionStatus.GetCode() == StatusCode::PartialResult && !partial))
     {
@@ -696,6 +696,7 @@ void RuntimeState::FinishLocked(const std::shared_ptr<TaskRecord>& task, WorkRes
         task->outcome.wmsSource = std::move(result.wmsSource);
         task->outcome.crs = std::move(result.crs);
         task->outcome.frame = std::move(result.frame);
+        task->outcome.bounds = std::move(result.bounds);
     }
     const auto code = task->outcome.completionStatus.GetCode();
     task->state = code == StatusCode::Ok ? TaskState::Succeeded : partial ? TaskState::Partial : code == StatusCode::Canceled       ? TaskState::Canceled
@@ -921,7 +922,7 @@ bool RuntimeState::ContinueLocked(const std::shared_ptr<TaskRecord>& task, WorkR
     {
         return false;
     }
-    if (!result.completionStatus.IsSuccess() || result.kind != task->request.kind || (result.continueCpu && result.continueNetwork) || result.crs || result.wmsSource || result.frame)
+    if (!result.completionStatus.IsSuccess() || result.kind != task->request.kind || (result.continueCpu && result.continueNetwork) || result.crs || result.wmsSource || result.frame || result.bounds)
     {
         result.completionStatus = Failure(StatusCode::InternalError, OperationStage::Processing);
         return false;

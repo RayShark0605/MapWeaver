@@ -3,6 +3,8 @@
 #include "RuntimeState.h"
 #include "../image/Compositor.h"
 #include "../http/HttpRequest.h"
+#include "../warp/RasterWarp.h"
+#include "../wms/WmsRasterPlan.h"
 #include <mapweaver/FrameSnapshot.h>
 
 namespace mapweaver
@@ -14,6 +16,7 @@ struct SceneItem
     std::size_t metadataIndex = 0;
     DirectGridPlan grid;
     HttpRequest request;
+    bool requiresWarp = false;
 };
 struct PreparedScene
 {
@@ -34,6 +37,16 @@ struct SceneJob
     std::shared_ptr<const PreparedScene> scene;
     std::shared_ptr<LinearImage> image;
     std::shared_ptr<const RgbaImage> exact;
+    ResourceLocations resourceLocations;
+    std::shared_ptr<const ResourceBundle> resources;
+    std::shared_ptr<RasterWarpPlan> warpPlan;
+    HttpRequest warpRequest;
+    std::shared_ptr<const WmsRasterPlan> rasterRequests;
+    std::shared_ptr<RgbaImage> mosaic;
+    std::size_t nextTile = 0;
+    std::size_t numAcquiredTiles = 0;
+    Status sourceFailure = Status::Ok();
+    std::shared_ptr<LayerProcessingSnapshot> processing;
     FrameMetadata metadata;
     std::size_t nextItem = 0;
 };

@@ -73,6 +73,12 @@ class FixtureServers:
                     return
                 if route.startswith("/scene/") and route.endswith("/capabilities"):
                     content = (Path(__file__).parent / "wms/capabilities-130.xml").read_bytes()
+                    if "/limited" in route:
+                        content = content.replace(b"<MaxWidth>4096</MaxWidth>", b"<MaxWidth>3</MaxWidth>").replace(b"<MaxHeight>4096</MaxHeight>", b"<MaxHeight>3</MaxHeight>")
+                    if "/fixed/" in route:
+                        content = content.replace(b'<Layer queryable="1">', b'<Layer queryable="1" fixedWidth="4" fixedHeight="3">')
+                    if "/nosubsets/" in route:
+                        content = content.replace(b'<Layer queryable="1">', b'<Layer queryable="1" noSubsets="1" fixedWidth="8" fixedHeight="6">')
                     if "/global/" in route:
                         content = content.replace(b'<BoundingBox CRS="CRS:84" minx="10" miny="20" maxx="70" maxy="50"/>', b'<BoundingBox CRS="CRS:84" minx="-180" miny="-90" maxx="180" maxy="90"/>')
                         content = content.replace(b'<BoundingBox CRS="EPSG:4326" minx="20" miny="10" maxx="50" maxy="70"/>', b'<BoundingBox CRS="EPSG:4326" minx="-90" miny="-180" maxx="90" maxy="180"/>')
@@ -104,6 +110,15 @@ class FixtureServers:
                         self.respond(200, b"broken PNG", {"Content-Type": "image/png"})
                         return
                     sample = {"black": [0, 0, 0, 255], "red": [255, 0, 0, 128], "blue": [0, 0, 255, 255], "transparent": [10, 20, 30, 0]}.get(kind, [255, 0, 0, 128])
+                    if kind.startswith("limited") and (width > 3 or height > 3):
+                        self.respond(400, b"declared size constraint", {"Content-Type": "text/plain"})
+                        return
+                    if kind == "fixed" and (width != 4 or height != 3):
+                        self.respond(400, b"declared fixed size", {"Content-Type": "text/plain"})
+                        return
+                    if kind == "limited-fail" and count == 2:
+                        self.respond(200, b"invalid second tile", {"Content-Type": "image/png"})
+                        return
                     pixels = bytes(sample) * (width * height)
                     if kind == "pattern":
                         pixels = bytes([10, 0, 0, 255, 20, 0, 0, 255, 30, 0, 0, 255, 40, 0, 0, 255, 50, 0, 0, 255, 60, 0, 0, 255])
