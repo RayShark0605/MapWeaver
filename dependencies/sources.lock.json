@@ -24,9 +24,6 @@
       "openssl-3.5.9.tar.gz",
       "cacert-2026-10-20.pem",
       "zlib-1.3.2.tar.xz"
-    ],
-    "numeric": [
-      "boost_1_92_0.tar.bz2"
     ]
   },
   "generatedResources": {
@@ -39,15 +36,6 @@
     }
   },
   "artifacts": [
-    {
-      "name": "boost_1_92_0.tar.bz2",
-      "url": "https://archives.boost.io/release/1.92.0/source/boost_1_92_0.tar.bz2",
-      "bytes": 199030664,
-      "sha256": "5c1d40cb8e19adbf740a4ec2da35b3e58f3f5804b1dce44deb53df72193cbc6c",
-      "version": "1.92.0",
-      "commit": "afdfa32505af73e3d208144b3f623f0096cb62b6",
-      "verificationSource": "https://archives.boost.io/release/1.92.0/source/boost_1_92_0.tar.bz2.json"
-    },
     {
       "name": "gdal-3.13.3.tar.xz",
       "url": "https://github.com/OSGeo/gdal/releases/download/v3.13.3/gdal-3.13.3.tar.xz",
