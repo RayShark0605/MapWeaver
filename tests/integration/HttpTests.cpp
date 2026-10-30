@@ -324,7 +324,10 @@ TEST_CASE("AtMostOnePhysicalRetry")
     FixtureClient client(limits);
     REQUIRE(client.Run(client.Request("http", "/retry-once")).IsSuccess());
     CHECK(client.RequestCount("/retry-once") == 2);
-    CHECK_FALSE(client.Run(client.Request("http", "/retry-always")).IsSuccess());
+    const auto refused = client.Run(client.Request("http", "/retry-always"));
+    CHECK_FALSE(refused.IsSuccess());
+    CHECK(refused.GetStatus().GetCode() == StatusCode::HttpError);
+    CHECK(refused.GetStatus().GetDiagnostic().find("503") != std::string::npos);
     CHECK(client.RequestCount("/retry-always") == 2);
     CHECK_FALSE(client.Run(client.Request("http", "/retry-too-late")).IsSuccess());
     CHECK(client.RequestCount("/retry-too-late") == 1);

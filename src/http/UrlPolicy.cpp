@@ -128,7 +128,7 @@ std::string DecodeKey(const std::string& key)
     }
     return LowerAscii(std::move(decoded));
 }
-bool HasSafeQuery(const std::string& query)
+bool HasSafeQuery(const std::string& query, const bool normalizeWmsParameters)
 {
     const std::set<std::string> secretKeys{"token", "accesstoken", "refreshtoken", "idtoken", "apikey", "apiaccesskey", "key", "password", "passwd", "authorization", "auth", "credential", "credentials", "signature", "sig", "cookie", "sessionid", "clientsecret"};
     const std::set<std::string> criticalKeys{"service", "request", "version", "wmtver", "layers", "styles", "format", "crs", "srs", "bbox", "width", "height", "transparent", "bgcolor", "exceptions", "time", "elevation"};
@@ -149,7 +149,7 @@ bool HasSafeQuery(const std::string& query)
                                       {
                                           return character == '_' || character == '-';
                                       }), secretKey.end());
-        if (secretKeys.count(secretKey) != 0 || (criticalKeys.count(key) != 0 && !present.insert(key).second))
+        if (secretKeys.count(secretKey) != 0 || (!normalizeWmsParameters && criticalKeys.count(key) != 0 && !present.insert(key).second))
         {
             return false;
         }
@@ -233,7 +233,7 @@ bool HasValidAuthority(const std::string& authority)
 }
 } // namespace
 
-Result<ValidatedUrl> ValidateUrl(const std::string& url, const bool allowHttp)
+Result<ValidatedUrl> ValidateUrl(const std::string& url, const bool allowHttp, const bool normalizeWmsParameters)
 {
     if (url.empty() || url.size() > 65536 || !HasSafeCharacters(url))
     {
@@ -257,7 +257,7 @@ Result<ValidatedUrl> ValidateUrl(const std::string& url, const bool allowHttp)
         return Result<ValidatedUrl>::Failure(UrlFailure());
     }
     const auto query = url.find('?', schemeEnd + 3);
-    if (query != std::string::npos && !HasSafeQuery(url.substr(query + 1)))
+    if (query != std::string::npos && !HasSafeQuery(url.substr(query + 1), normalizeWmsParameters))
     {
         return Result<ValidatedUrl>::Failure(UrlFailure());
     }

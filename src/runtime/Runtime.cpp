@@ -32,6 +32,14 @@ Result<std::shared_ptr<MapSession>> Runtime::CreateMapSession()
 {
     return state->CreateMapSession();
 }
+Status Runtime::SetProxyOptions(const ProxyOptions& options)
+{
+    return state->SetProxyOptions(options);
+}
+ProxyOptions Runtime::GetProxyOptions() const
+{
+    return state->GetProxyOptions();
+}
 std::shared_ptr<CloseHandle> Runtime::Close()
 {
     return state->Close();

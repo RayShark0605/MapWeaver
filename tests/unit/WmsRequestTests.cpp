@@ -42,6 +42,25 @@ TEST_CASE("VersionAxisAndQuery")
 TEST_CASE("RequestSelectionDimensionsAndEndpointConflicts")
 {
     WmsFixture fixture;
+    for (const auto& format : {"image/png; mode=24bit", "IMAGE/PNG; mode=8bit"})
+    {
+        auto parameterized = XmlText();
+        ReplaceText(parameterized, "<Format>image/png</Format>", std::string("<Format>") + format + "</Format>");
+        const auto prepared = fixture.Source(parameterized);
+        const auto layer = fixture.Layer(prepared, "CRS:84", format);
+        INFO(format);
+        REQUIRE(layer.IsSuccess());
+        CHECK((*layer.GetValue())->GetSelection().format == format);
+        DirectGridPlan grid;
+        grid.sourceBounds = {{10, 20, 70, 50}};
+        grid.requestGrid.numColumns = 3;
+        grid.requestGrid.numRows = 2;
+        grid.requestGrid.transform = {{10, 20, 0, 50, 0, -15}};
+        const auto request = BuildGetMapRequest(**layer.GetValue(), grid);
+        REQUIRE(request.IsSuccess());
+        CHECK(request.GetValue()->url.find("mode%3D") != std::string::npos);
+        CHECK_FALSE(fixture.Layer(prepared, "CRS:84", "image/png").IsSuccess()); // 未声明的格式不凭兼容处理擅自替换。
+    }
     const auto source = fixture.Source();
     const auto styled = fixture.Layer(source, "CRS:84", "image/png", "paint & blue+green");
     REQUIRE(styled.IsSuccess());
@@ -108,7 +127,7 @@ TEST_CASE("WmsQueryMergingRejectsAmbiguityAndPreservesEncoding")
     for (const auto& suffix : {"?VERSION=1.1.1", "?REQUEST=GetMap", "?LAYERS=other", "?TIME=now", "?SERVICE=WMS&%73ervice=WMS", "?token=secret-sentinel"})
     {
         connection.url = "https://maps.invalid/wms" + std::string(suffix);
-        const auto failure = BuildCapabilitiesUrl(connection);
+        const auto failure = MergeWmsQuery(connection.url, false, {{"SERVICE", "WMS"}, {"REQUEST", "GetCapabilities"}, {"VERSION", "1.3.0"}});
         CHECK_FALSE(failure.IsSuccess());
         CHECK(failure.GetStatus().GetDiagnostic().find("secret-sentinel") == std::string::npos);
     }
@@ -119,6 +138,64 @@ TEST_CASE("WmsQueryMergingRejectsAmbiguityAndPreservesEncoding")
     REQUIRE(document.IsSuccess());
     connection.url = "https://maps.invalid/wms";
     CHECK_FALSE(WmsSourceFactory::Build(connection, *document.GetValue(), connection.url, 22, fixture.locations, {}, fixture.ledger, fixture.identity, fixture.context, fixture.limits).IsSuccess());
+}
+
+TEST_CASE("WmsCapabilitiesUrlAdaptsExplicitVersionAndOperationParameters")
+{
+    WmsConnectionSpec connection;
+    connection.url = "https://maps.invalid/wms?dataset=a%2Bb&SERVICE=WMS&VERSION=1.1.1&REQUEST=GetCapabilities";
+    const auto explicitVersion = BuildCapabilitiesUrl(connection);
+    REQUIRE(explicitVersion.IsSuccess());
+    CHECK(*explicitVersion.GetValue() == "https://maps.invalid/wms?dataset=a%2Bb&SERVICE=WMS&REQUEST=GetCapabilities&VERSION=1.1.1");
+    connection.url = "https://maps.invalid/wms?dataset=a%2Bb&service=wms&%73ervice=WMS&request=GetMap&format=image/jpeg&bbox=1,2,3,4";
+    const auto normalized = BuildCapabilitiesUrl(connection);
+    REQUIRE(normalized.IsSuccess());
+    CHECK(*normalized.GetValue() == "https://maps.invalid/wms?dataset=a%2Bb&SERVICE=WMS&REQUEST=GetCapabilities&VERSION=1.3.0");
+    connection.url = "https://maps.invalid/wms?dataset=a%2Bb";
+    CHECK(*BuildCapabilitiesUrl(connection).GetValue() == "https://maps.invalid/wms?dataset=a%2Bb&SERVICE=WMS&REQUEST=GetCapabilities&VERSION=1.3.0");
+    connection.url = "https://maps.invalid/wms?token=private-sentinel";
+    CHECK_FALSE(BuildCapabilitiesUrl(connection).IsSuccess());
+}
+
+TEST_CASE("WmsUnregisteredEpsgCanUseRegisteredEsriWithoutChangingRequest")
+{
+    WmsFixture fixture;
+    const auto connection = ReadProvidedConnection(27);
+    const auto bytes = ReadCapabilities("real-world/sample-27.xml");
+    const auto document = fixture.Parse(std::string(bytes.begin(), bytes.end()));
+    REQUIRE(document.IsSuccess());
+    const auto source = WmsSourceFactory::Build(connection, *document.GetValue(), connection.url, 12, fixture.locations, {}, fixture.ledger, fixture.identity, fixture.context, fixture.limits);
+    REQUIRE(source.IsSuccess());
+    const auto& candidates = (*source.GetValue())->GetCrsCandidates();
+    const auto candidate = std::find_if(candidates.begin(), candidates.end(), [](const WmsCrsCandidate& value)
+    {
+        return value.identifier == "EPSG:102726";
+    });
+    REQUIRE(candidate != candidates.end());
+    REQUIRE(candidate->status.IsSuccess());
+    REQUIRE(candidate->crs);
+    CHECK(candidate->crs->GetDefinition().text == "ESRI:102726");
+    CHECK(std::any_of((*source.GetValue())->GetDiagnostics().begin(), (*source.GetValue())->GetDiagnostics().end(), [](const WmsDiagnostic& diagnostic)
+    {
+        return diagnostic.field == WmsDiagnosticField::Crs && diagnostic.action == WmsDiagnosticAction::PreservedWithWarning;
+    }));
+    WmsLayerSelection selection;
+    selection.source = *source.GetValue();
+    selection.layerId = 3;
+    selection.format = "image/png";
+    selection.crsIdentifier = "EPSG:102726";
+    const auto layer = WmsSourceFactory::CreateLayer(selection, fixture.identity, 17, fixture.ledger);
+    REQUIRE(layer.IsSuccess());
+    ViewSpec view;
+    view.crs = (*layer.GetValue())->GetCrs();
+    view.displayMapping = *view.crs->GetDefaultDisplayMapping().GetValue();
+    view.grid = {400, 350, {{7580000, 125.0, 0.0, 690000, 0.0, -125.0}}};
+    const auto plan = PlanDirectGrid(*view.crs, view);
+    REQUIRE(plan.IsSuccess());
+    const auto request = BuildGetMapRequest(**layer.GetValue(), *plan.GetValue());
+    REQUIRE(request.IsSuccess());
+    CHECK(request.GetValue()->url.find("CRS=EPSG%3A102726") != std::string::npos);
+    CHECK_FALSE(CrsResolver::Resolve({CrsDialect::Authority, "EPSG:102726"}, fixture.locations, fixture.ledger, fixture.identity, fixture.context, fixture.limits).IsSuccess());
 }
 
 TEST_CASE("WmsGetMapHonorsServiceAndLayerGridLimits")

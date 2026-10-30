@@ -82,7 +82,7 @@ execute_process(COMMAND "${CMAKE_COMMAND}" --build "${zlibBuild}" --parallel 4 C
 execute_process(COMMAND "${CMAKE_COMMAND}" --install "${zlibBuild}" COMMAND_ERROR_IS_FATAL ANY)
 
 include("${CMAKE_CURRENT_LIST_DIR}/CurlOptions.cmake")
-execute_process(COMMAND "${CMAKE_COMMAND}" -S "${curlDerived}" -B "${curlBuild}" -G Ninja "-DCMAKE_BUILD_TYPE=${MAPWEAVER_CONFIGURATION}" "-DCMAKE_INSTALL_PREFIX=${bootstrap}" "${crtOption}" "-DOPENSSL_INCLUDE_DIR=${bootstrap}/include" "-DOPENSSL_SSL_LIBRARY=${bootstrap}/lib/${sslName}" "-DOPENSSL_CRYPTO_LIBRARY=${bootstrap}/lib/${cryptoName}" ${curlOptions} COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND "${CMAKE_COMMAND}" -S "${curlDerived}" -B "${curlBuild}" -G Ninja "-DCMAKE_BUILD_TYPE=${MAPWEAVER_CONFIGURATION}" "-DCMAKE_INSTALL_PREFIX=${bootstrap}" "${crtOption}" "-DOPENSSL_ROOT_DIR=${bootstrap}" "-DOPENSSL_INCLUDE_DIR=${bootstrap}/include" "-DOPENSSL_SSL_LIBRARY=${bootstrap}/lib/${sslName}" "-DOPENSSL_CRYPTO_LIBRARY=${bootstrap}/lib/${cryptoName}" ${curlOptions} COMMAND_ERROR_IS_FATAL ANY)
 execute_process(COMMAND "${CMAKE_COMMAND}" --build "${curlBuild}" --parallel 4 COMMAND_ERROR_IS_FATAL ANY)
 execute_process(COMMAND "${CMAKE_COMMAND}" --install "${curlBuild}" COMMAND_ERROR_IS_FATAL ANY)
 set(privateDirectory "${preparationRoot}/private-native")

@@ -1,12 +1,16 @@
 #include "MapLayerModel.h"
 #include "MapController.h"
+#include "UiIcons.h"
+#include <QDataStream>
+#include <QMimeData>
+#include <QIODevice>
 
 namespace mapweaver
 {
 namespace app
 {
 MapLayerModel::MapLayerModel(MapController* inputController, QObject* parent)
-    : QAbstractListModel(parent), controller(inputController)
+    : QAbstractListModel(parent), controller(inputController), layerIcon(GetUiIcon(UiIcon::Raster))
 {
     if (controller)
     {
@@ -43,7 +47,11 @@ QVariant MapLayerModel::data(const QModelIndex& index, const int role) const
     const auto& info = selection.source->GetLayers()[static_cast<std::size_t>(selection.layerId - 1)];
     if (role == Qt::DisplayRole)
     {
-        return QStringLiteral("%1 · #%2").arg(QString::fromStdString(info.title.empty() ? info.name : info.title)).arg(layer.source->GetInstanceId());
+        return QString::fromStdString(info.title.empty() ? info.name : info.title);
+    }
+    if (role == Qt::DecorationRole)
+    {
+        return layerIcon;
     }
     if (role == Qt::CheckStateRole)
     {
@@ -73,7 +81,7 @@ QVariant MapLayerModel::data(const QModelIndex& index, const int role) const
 }
 Qt::ItemFlags MapLayerModel::flags(const QModelIndex& index) const
 {
-    return GetInstanceId(index) ? Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsUserCheckable : Qt::NoItemFlags;
+    return GetInstanceId(index) ? Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsUserCheckable | Qt::ItemIsDragEnabled | Qt::ItemIsDropEnabled : index.isValid() ? Qt::NoItemFlags : Qt::ItemIsDropEnabled;
 }
 bool MapLayerModel::setData(const QModelIndex& index, const QVariant& value, const int role)
 {
@@ -91,6 +99,71 @@ QVariant MapLayerModel::headerData(const int section, const Qt::Orientation orie
 std::uint64_t MapLayerModel::GetInstanceId(const QModelIndex& index) const noexcept
 {
     return index.isValid() && index.model() == this && index.column() == 0 && index.row() >= 0 && static_cast<std::size_t>(index.row()) < layers.size() ? layers[layers.size() - static_cast<std::size_t>(index.row()) - 1].source->GetInstanceId() : 0;
+}
+QStringList MapLayerModel::mimeTypes() const
+{
+    return {QStringLiteral("application/x-mapweaver-map-layer")};
+}
+QMimeData* MapLayerModel::mimeData(const QModelIndexList& indexes) const
+{
+    auto result = std::make_unique<QMimeData>();
+    if (indexes.size() == 1 && GetInstanceId(indexes.front()) != 0)
+    {
+        QByteArray encoded;
+        QDataStream stream(&encoded, QIODevice::WriteOnly);
+        stream.setVersion(QDataStream::Qt_6_0);
+        stream << modelIdentity << quint64(GetInstanceId(indexes.front()));
+        result->setData(mimeTypes().front(), encoded);
+    }
+    return result.release();
+}
+Qt::DropActions MapLayerModel::supportedDropActions() const
+{
+    return Qt::MoveAction;
+}
+bool MapLayerModel::dropMimeData(const QMimeData* mime, const Qt::DropAction action, const int row, const int column, const QModelIndex& parent)
+{
+    if (!controller || !mime || action != Qt::MoveAction || column > 0 || !mime->hasFormat(mimeTypes().front()) || (parent.isValid() && parent.model() != this))
+    {
+        return false;
+    }
+    const auto encoded = mime->data(mimeTypes().front());
+    if (encoded.size() != 24)
+    {
+        return false;
+    }
+    QDataStream stream(encoded);
+    stream.setVersion(QDataStream::Qt_6_0);
+    QUuid identity;
+    quint64 instanceId = 0;
+    stream >> identity >> instanceId;
+    if (stream.status() != QDataStream::Ok || !stream.atEnd() || identity != modelIdentity || instanceId == 0)
+    {
+        return false;
+    }
+    int originalRow = -1;
+    for (int currentRow = 0; currentRow < rowCount(); currentRow++)
+    {
+        if (GetInstanceId(index(currentRow, 0)) == instanceId)
+        {
+            originalRow = currentRow;
+            break;
+        }
+    }
+    if (originalRow < 0)
+    {
+        return false;
+    }
+    int destination = row < 0 ? parent.isValid() ? parent.row() : rowCount() : row;
+    if (destination < 0 || destination > rowCount())
+    {
+        return false;
+    }
+    if (destination > originalRow)
+    {
+        destination--;
+    }
+    return destination == originalRow || controller->MoveLayer(instanceId, static_cast<std::size_t>(rowCount() - destination - 1)).IsSuccess();
 }
 } // namespace app
 } // namespace mapweaver

@@ -36,7 +36,7 @@ struct ConnectionRecord
     ConnectionProtocol protocol = ConnectionProtocol::Wms;
     QString url;
     WmsVersion preferredVersion = WmsVersion::V130;
-    bool allowHttp = false;
+    bool allowHttp = true; ///< 兼容旧目录字段；正式应用始终接受HTTP/HTTPS入口。
     std::vector<CrsAliasBinding> crsAliases;
 
     /** @brief 在调用者已确认WMS类别后复制为核心输入，不联网或验证后端可用性。 */

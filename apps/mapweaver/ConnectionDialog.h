@@ -3,10 +3,8 @@
 #include "ConnectionStore.h"
 #include <QDialog>
 
-class QCheckBox;
 class QComboBox;
 class QLineEdit;
-class QTableWidget;
 
 namespace mapweaver
 {
@@ -21,15 +19,11 @@ public:
     const ConnectionRecord& GetConnection() const noexcept;
 
 private:
-    void AddAliasRow(const CrsAliasBinding& alias);
     void ReadAndAccept();
     ConnectionRecord connection;
     QLineEdit* name = nullptr;
     QLineEdit* url = nullptr;
     QComboBox* protocol = nullptr;
-    QComboBox* version = nullptr;
-    QCheckBox* allowHttp = nullptr;
-    QTableWidget* aliases = nullptr;
 };
 } // namespace app
 } // namespace mapweaver

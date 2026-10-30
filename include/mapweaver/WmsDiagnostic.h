@@ -21,7 +21,8 @@ enum class WmsDiagnosticCode
     ConflictingStyle,
     InvalidLayerMetadata,
     InvalidInheritedMetadata,
-    SafeVendorDoctype
+    SafeVendorDoctype,
+    RegisteredEsriCrsAlias ///< 服务误用EPSG前缀，按固定数据库中同编号ESRI定义解释，保留请求标识。
 };
 /** @brief 核心已经采取的处理；不能由UI自行据此恢复不可用选择。 */
 enum class WmsDiagnosticAction

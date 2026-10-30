@@ -56,13 +56,42 @@ ctest --preset win-gui --output-on-failure --no-tests=error
 
 对应Linux预设为`linux-core`和`linux-gui`，执行前仍需对应平台的实际依赖。测试Python、Catch2、QtTest、宿主HTTPS参考库和证书工具只在测试前缀；测试临时信任根不安装到系统。`product_loop`测试使用生产控件、安装后资源/Qt运行库及明确测试平台插件，不是已安装正式进程的原生输入证明；后者按仓库`tests/manual/windows-product-loop.md`另行执行。回执按构建、SDK、控件、独立进程、原生输入、DPI/字体分别标识，未运行不得汇总为通过。
 
+## 无桌面干扰的 GUI 自动化与 WMS 清单
+
+GUI QtTest 共用 `HeadlessTestMain.h`，在 QApplication 构造前强制 `offscreen`、禁用原生对话框和原生菜单；直接运行测试或传入 `-platform windows` 也不能切回桌面平台。插件缺失直接失败，不回退到桌面。仅当前测试进程改变环境；不操作鼠标、前台窗口或个人配置。`ConnectionStoreTests`仅用QCoreApplication，无窗口。
+
+### 代理后端与设置
+
+代理功能需要按当前源码**重新准备network组**：旧前缀曾关闭libcurl的PROXY/HTTP_AUTH，仅更新应用源码不能使旧库支持代理。当前准备器为既有固定libcurl启用这些能力，继续独立命名空间审计、动态CRT和固定TLS资源，不引入QtNetwork或新的三方后端。新任务应使用独立依赖前缀保留旧产物，再显式传入`MAPWEAVER_DEPENDENCY_PREFIX`，不要混用旧静态库。
+
+正式桌面入口为“设置 → 代理设置…”，缺省跟随系统，可选择自定义HTTP/SOCKS5或不代理。确认后新请求立即采用新值，保留地图和在途请求；取消不应用。配置保存为连接配置文件名加`.proxy.json`，与`--config`隔离；普通参数原子保存，密码仅当前会话。坏结构/未知版本/外部修改不覆盖，保存失败准确提示“已应用但未保存”。Direct不关闭系统VPN/TUN，只是不使用应用层代理。
+
+离屏清单探针现缺省`--proxy-mode system`，与正式桌面一致；可用`--proxy-mode direct`做明确直连对照。受控CTest总是显式Direct，不读取真实代理来伪造确定性结果。`proxy.*`验证HTTP、CONNECT/TLS、SOCKS5远端DNS、Basic/SOCKS认证、例外、失败不回退、更新快照、取消及关闭；`system_proxy.*`验证配置与本地真实异步PAC；`proxy_settings.*`验证真实控件/落盘/取消及地图保持。实际外网与这些受控证据分别报告。
+
+`mapweaver_headless_wms_probe` 是**测试专用程序**，链接正式窗口、浏览模型、控制器和同一核心。它操作真实新建连接对话框/QAction、发现、遍历实际层级、添加默认有范围图层、等待实际帧并异步关闭；每服务独立进程与临时连接目录。窗口及对话框在离屏平台存在，截图用Widget抓取，不弹到桌面；这不是Computer Use或伪造界面。
+
+构建开启GUI和测试后，可在源码根运行；尖括号须替换为显式位置，输出使用新的忽略目录：
+
+```powershell
+cmake --build --preset win-gui --target mapweaver_headless_wms_probe
+python tests/scripts/run_wms_probe.py --program "<gui-build>/tests/gui/mapweaver_headless_wms_probe.exe" --resources "<product-prefix>/share/mapweaver" --qt-prefix "<product-prefix>" --qt-test-prefix "<test-prefix>" --urls "<external-wms-url-list.txt>" --output ".local/wms-observation-new"
+```
+
+输入为UTF-8/BOM可选、每非空行一个HTTP(S) URL。默认串行、项间等待0.25秒、每进程115秒上限；核心自身传输/CPU/总期限照常生效。原始清单可能含私有地址，报告也可能含服务标题/URL，只保存在调用者选定的忽略目录，不纳入提交。
+
+每项保存`result.json`、进程日志、`connection.png`、`window.png`；实际取得RGBA8时另存`frame.png`。总表为`summary.json`和`summary.md`，同时记录输入与探针SHA-256、发现/来源准入/地图状态、选择参数、尺寸/像素计数、关闭与离屏断言。全部取得完整帧时退出0；任一服务/工作流失败退出1，但不会因此跳过后续项；探针退出、超时、损坏报告另列基础设施故障。正常透明帧不是损坏，不拿非透明像素数代替完整性。
+
+`headless.*` CTest只访问受控服务，验证成功、HTTP拒绝、异常XML、小写地理CRS、带mode参数的PNG、驱动器故障隔离和强制离屏；外部清单不会自动进入默认CTest。Windows安装测试另验证同版本原生样式插件可实际实例化，以及缺失时不能被开发机插件掩盖。离屏截图不代表原生主题、设备/DPI或Linux验收。
+
 ## 安装清单与发布限制
 
 | 组件 | 包含 | 不包含 |
 | --- | --- | --- |
 | CoreSdk | 公开头文件、静态核心及具名静态链接闭包、CMake导出、固定资源、构建/SDK说明、正常示例源码和许可 | Qt、测试源码/运行库、证书私钥、工具及原始日志 |
-| Application | 正式程序、Qt Core/Gui/Widgets动态库、对应原生平台插件、固定资源、说明和完整许可/对应Qt源码 | QtTest、Catch2、测试平台插件、测试夹具、私钥及准备工具 |
+| Application | 正式程序、Qt Core/Gui/Widgets动态库、对应原生平台插件及Windows原生样式插件、固定资源、说明和完整许可/对应Qt源码 | QtTest、Catch2、离屏探针与测试平台插件、测试夹具、私钥及准备工具 |
 
-固定资源为`proj.db`、`crs-resources.txt`、`ca.pem`、`network-resources.txt`；资源目录显式定位且身份核验，不搜索宿主PROJ/系统CA，不运行时下载格网。Qt对应源包、原始许可和通用重建/替换说明在`share/licenses/MapWeaver/qt6-base`。上游源码包自身包含的自测源码不等于向产品安装测试运行时。动态链接不是完整发布义务自动满足的保证。
+Windows构建输出和Application都部署`bin/styles/qmodernwindowsstyle.dll`（Debug带`d`后缀），不从另一套Qt安装复制插件。它与`platforms/qwindows.dll`职责不同：前者提供现代原生控件风格，后者提供Windows窗口系统。保留Qt按系统自动选择风格，不强制自创主题；只有平台插件而没有样式插件仍可能运行，却退到内建经典Windows样式。
+
+固定资源为`proj.db`、`crs-resources.txt`、`ca.pem`、`network-resources.txt`；资源目录显式定位且身份核验，地图数据不搜索宿主PROJ/系统CA，不运行时下载格网；系统PAC获取与验证遵循WinHTTP平台机制。Qt对应源包、原始许可和通用重建/替换说明在`share/licenses/MapWeaver/qt6-base`。上游源码包自身包含的自测源码不等于向产品安装测试运行时。动态链接不是完整发布义务自动满足的保证。
 
 本批次不自动打包或安装系统VC运行库、不承诺任意宿主版本ABI；运行环境依赖、Linux系统库、安装器/签名及正式发布组合仍须逐项核验。缺失依赖、失败输出和第三方警告应保留，不通过禁警告、伪造资源或修改验收阈值掩盖。

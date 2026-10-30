@@ -1,3 +1,4 @@
+#include "HeadlessTestMain.h"
 #include "ServiceBrowserModel.h"
 #include "GuiFixture.h"
 #include <QAbstractItemModelTester>
@@ -37,6 +38,44 @@ class ServiceBrowserTests final : public QObject
 {
     Q_OBJECT
 private slots:
+    void DiscoveryFailureIsVisibleAndRetryClearsIt()
+    {
+        GuiFixture fixture;
+        QVERIFY(fixture.session);
+        const auto connection = MakeConnection(fixture, QStringLiteral("失败服务"), QStringLiteral("/gui/single/capabilities"));
+        const auto source = fixture.Discover(QStringLiteral("/gui/single/capabilities"));
+        QVERIFY(source);
+        ServiceBrowserModel model;
+        QAbstractItemModelTester modelTester(&model, QAbstractItemModelTester::FailureReportingMode::QtTest);
+        modelTester.setUseFetchMore(false);
+        model.SetConnections({connection});
+        auto connectionIndex = model.index(0, 0, model.index(0, 0));
+        const auto first = model.BeginDiscovery(connection.id);
+        QVERIFY(first.IsSuccess());
+        const auto failure = Status::Error(StatusCode::HttpError, OperationStage::Processing, "HTTP response status 403");
+        QVERIFY(model.SetFailure(connection.id, *first.GetValue(), failure));
+        QVERIFY(connectionIndex.data().toString().contains(QStringLiteral("失败")));
+        QCOMPARE(model.rowCount(connectionIndex), 1);
+        const auto errorIndex = model.index(0, 0, connectionIndex);
+        const auto errorText = errorIndex.data().toString();
+        QVERIFY(errorIndex.data().toString().contains(QStringLiteral("403")));
+        QVERIFY(errorIndex.data().toString().contains(QStringLiteral("拒绝")));
+        QVERIFY(!model.GetSelection(errorIndex).IsSuccess());
+        QVERIFY(!(model.flags(errorIndex) & Qt::ItemIsDragEnabled));
+        const auto other = MakeConnection(fixture, QStringLiteral("另一个连接"), QStringLiteral("/gui/other/capabilities"));
+        model.SetConnections({connection, other});
+        connectionIndex = model.index(0, 0, model.index(0, 0));
+        QCOMPARE(model.rowCount(connectionIndex), 1);
+        QCOMPARE(model.index(0, 0, connectionIndex).data().toString(), errorText);
+        const auto retry = model.BeginDiscovery(connection.id);
+        QVERIFY(retry.IsSuccess());
+        QCOMPARE(model.rowCount(connectionIndex), 0);
+        QVERIFY(!model.SetFailure(connection.id, *first.GetValue(), failure));
+        QVERIFY(model.SetSource(connection.id, *retry.GetValue(), source));
+        QVERIFY(!connectionIndex.data().toString().contains(QStringLiteral("（连接失败）")));
+        QVERIFY(model.rowCount(connectionIndex) > 0);
+        QVERIFY(model.index(0, 0, connectionIndex).data().toString() != errorText);
+    }
     void SingletonCollapseAndAllUniqueNamedParent()
     {
         GuiFixture fixture;
@@ -74,7 +113,7 @@ private slots:
         QCOMPARE(fixture.RequestCount(QStringLiteral("/gui/single/map")), 0u);
         QVERIFY(fixture.Close());
     }
-    void TwoFormatsStayVisible()
+    void FormatsAreAutomaticAndRealLayersRemain()
     {
         GuiFixture fixture;
         QVERIFY(fixture.session);
@@ -87,18 +126,38 @@ private slots:
         QVERIFY(revision.IsSuccess());
         QVERIFY(model.SetSource(connection.id, *revision.GetValue(), source));
         const auto parent = Expand(model, GetNamedParent(model));
-        QCOMPARE(model.rowCount(parent), 3); // 两个真实格式，加一个业务子层。
-        QVERIFY(!model.GetSelection(parent).IsSuccess());
-        const auto png = model.index(0, 0, parent);
-        const auto jpeg = model.index(1, 0, parent);
-        QVERIFY(png.data().toString().contains(QStringLiteral("image/png")));
-        QVERIFY(jpeg.data().toString().contains(QStringLiteral("image/jpeg")));
-        QVERIFY(model.GetSelection(png).IsSuccess());
-        QCOMPARE(model.GetSelection(jpeg).GetStatus().GetCode(), StatusCode::UnsupportedInput);
-        QVERIFY(model.flags(jpeg).testFlag(Qt::ItemIsSelectable));
-        QVERIFY(!model.flags(jpeg).testFlag(Qt::ItemIsDragEnabled));
-        QVERIFY(model.GetSummary(jpeg).contains(QStringLiteral("image/jpeg")));
+        QCOMPARE(model.rowCount(parent), 1); // 只保留真实业务子层，不把格式候选展开成选择树。
+        const auto selection = model.GetSelection(parent);
+        QVERIFY(selection.IsSuccess());
+        QCOMPARE(selection.GetValue()->format, std::string("image/png"));
+        QCOMPARE(source->GetFormats().size(), std::size_t(2)); // 自动选择不删除JPEG等真实声明。
+        QCOMPARE(model.index(0, 0, parent).data().toString(), QStringLiteral("Child"));
+        QVERIFY(model.flags(parent).testFlag(Qt::ItemIsDragEnabled));
         QCOMPARE(fixture.RequestCount(QStringLiteral("/gui/two-formats/map")), 0u);
+        QVERIFY(fixture.Close());
+    }
+    void DefaultLayerNeedsNoStyleOrCrsTree()
+    {
+        GuiFixture fixture;
+        QVERIFY(fixture.session);
+        const auto connection = MakeConnection(fixture, QStringLiteral("自动参数"), QStringLiteral("/scene/plain/capabilities"));
+        const auto source = fixture.Discover(QStringLiteral("/scene/plain/capabilities"));
+        QVERIFY(source);
+        ServiceBrowserModel model;
+        model.SetConnections({connection});
+        const auto revision = model.BeginDiscovery(connection.id);
+        QVERIFY(revision.IsSuccess());
+        QVERIFY(model.SetSource(connection.id, *revision.GetValue(), source));
+        const auto parent = Expand(model, GetNamedParent(model));
+        const auto selected = model.GetSelection(parent);
+        QVERIFY(selected.IsSuccess());
+        QCOMPARE(selected.GetValue()->format, std::string("image/png"));
+        QCOMPARE(selected.GetValue()->styleKind, WmsStyleKind::ServiceDefault);
+        QCOMPARE(selected.GetValue()->crsIdentifier, std::string("CRS:84"));
+        QCOMPARE(model.rowCount(parent), 1);
+        const std::unique_ptr<QMimeData> mime(model.mimeData({parent}));
+        QVERIFY(model.DecodeMimeData(mime.get()).IsSuccess());
+        QCOMPARE(model.DecodeMimeData(mime.get()).GetValue()->crsIdentifier, std::string("CRS:84"));
         QVERIFY(fixture.Close());
     }
     void TwoConnectionsStayIndependent()
@@ -269,5 +328,5 @@ private slots:
         QVERIFY(fixture.Close());
     }
 };
-QTEST_MAIN(ServiceBrowserTests)
+MAPWEAVER_HEADLESS_TEST_MAIN(ServiceBrowserTests)
 #include "ServiceBrowserTests.moc"

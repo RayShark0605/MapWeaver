@@ -222,7 +222,7 @@ V08使用真实产品退出、原日志、新关闭测试配置/构建与新轨�
 | 已定位的一手源码 | 核对结果与本项目边界 |
 | --- | --- |
 | 本地同提交的[WMS/WMTS数据项](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/providers/wms/qgswmsdataitems.cpp)，`QgsWMSConnectionItem::createChildren()`、`QgsWMTSLayerItem::createUri()` | WMTS在适用维度/值之后按Style→TileMatrixSetLink→Format构造分支/最终图层数据项；单值层级可能折叠，最终URI固定layers/styles/format/tileMatrixSet及矩阵集CRS。CRS不是矩阵集之外任意再选一项。组合树参考不等于批准其维度策略、预先展开规模、非法链接处理或全部默认行为 |
-| 同文件，`QgsWMSItemBase::createUri()`、`QgsWMSLayerItem`、`QgsWMSLayerCollectionItem` | 普通WMS Browser保留真实图层层级，可请求的命名父层与纯分组不同；并非所有加载参数逐级树选。该路径取首个样式/空缺省，CRS倾向项目CRS否则首个，格式按连接设置/能力候选；3.44的格式选择位置和策略不同，不能笼统称各版完全相同。主人明确要求的WMS参数树是MapWeaver适配要求，不照搬自动策略 |
+| 同文件，`QgsWMSItemBase::createUri()`、`QgsWMSLayerItem`、`QgsWMSLayerCollectionItem` | 普通WMS Browser保留真实图层层级，可请求的命名父层与纯分组不同；并非所有加载参数逐级树选。该路径取首个样式/空缺省，CRS倾向项目CRS否则首个，格式按连接设置/能力候选；3.44的格式选择位置和策略不同，不能笼统称各版完全相同。此前MapWeaver的完整参数树已由[QGIS式默认浏览设计](superpowers/specs/2026-10-29-qgis-usability-wms-compatibility-design.md)替代，不能将旧选择继续当作当前用户要求 |
 | [WMS Source Select](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/providers/wms/qgswmssourceselect.cpp)，`populateLayerList()`、`addButtonClicked()` | 独立数据源选择界面将命名Style作为图层子项，Format由按钮组、CRS由专用选择控件提供；WMTS组合还可列成表。它与Browser是不同交互入口，不能拿该界面证明Browser全参数都在树内 |
 | [通用Browser窗口](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/gui/qgsbrowserwidget.cpp)、[双击处理](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/app/browser/qgsinbuiltdataitemproviders.cpp)、[拖放模型](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/browser/qgsbrowsermodel.cpp) | `itemDoubleClicked()`先交GUI provider；图层provider取`mimeUris()`并交`handleDropUriList()`，无对应处理时才展开/折叠。加入按钮和拖放也传递数据项的完整来源描述，不是把显示标题当来源；本项目应让完整组合的加入动作共用验证入口，不导入QGIS URI/类型 |
 | 本地`qgisapp.cpp`，`handleDropUriList()`及`crsAndFormatAdjustedLayerUri()` | 已继续追至栅格加入：通用入口还可能按地图目标CRS调整传入来源。MapWeaver必须保留主人在参数树明确选定的源请求CRS，不继承该改写。源码调用链只是静态证据，不等于实际运行截图、发包或产品结果验证 |
@@ -234,7 +234,7 @@ V08使用真实产品退出、原日志、新关闭测试配置/构建与新轨�
 | [Catch2固定发布元数据](https://api.github.com/repos/catchorg/Catch2/releases/tags/v3.16.1)、[固定提交许可](https://github.com/catchorg/Catch2/blob/08092139210881f01a34e60c5f2fd6afa0ea4024/LICENSE.txt)及[Boost规范许可](https://www.boost.org/LICENSE_1_0.txt) | 首次代码切片采用测试专用amalgamated资产，发布端长度/SHA-256先固定再获取；标签已解析到明确提交，许可全文比对。两文件已实际校验/构建在独立测试前缀，不进入CoreSdk。匿名元数据查询曾受限，失败响应的空值摘要未进入锁定清单，不使用私有认证绕过 |
 | [CMake链接策略CMP0156](https://cmake.org/cmake/help/v3.31/policy/CMP0156.html)及[CMP0179](https://cmake.org/cmake/help/v3.31/policy/CMP0179.html) | 独立无测试配置暴露未设置链接策略的开发者警告；采用`if(POLICY)`条件设置NEW，保持最低3.28，不靠抑制开发者警告处理。已执行组合的实际链接与移位consumer通过，不因此宣称所有CMake版本/平台通过 |
 
-本项目按所有者明确选择省略单值参数层级，借鉴WMTS Browser压缩无歧义分支的交互；省略层级不等于遗漏实际加载参数，完整来源摘要仍须包含这些唯一值，不以M01仅支持某格式为由隐藏其他真实候选。针对本地与4.2.0七份对应文件逐行对照，数据项树/URI、Source Select参数读取、Browser MIME等本次关注逻辑一致；所见差异是能力下载安全阈值参数，不据此扩大成全仓行为一致。四份固定版本数据项文件和六份4.2补充源码另有忽略的字节/长度/哈希清单，本地文件有独立只读状态/关键哈希快照。研究不复制其GPL实现进入本项目自有MIT源码。
+本项目省略单值冗余选择，普通WMS Browser采用图层直接加入、格式自动适配；真实候选仍由能力快照及主动参数窗口保留，不因当前解码范围而伪造服务只声明一个格式。参数树旧方案不能代替新的QGIS式工作流。针对本地与4.2.0七份对应文件逐行对照，数据项树/URI、Source Select参数读取、Browser MIME等关注逻辑一致；所见差异是能力下载安全阈值参数，不据此扩大成全仓行为一致。四份固定版本数据项文件和六份4.2补充源码另有忽略的字节/长度/哈希清单，本地文件有独立只读状态/关键哈希快照。研究不复制其GPL实现进入本项目自有MIT源码。
 
 ### 3.6 运行时、通知进入与独立收尾
 
@@ -354,6 +354,8 @@ V08使用真实产品退出、原日志、新关闭测试配置/构建与新轨�
 
 MSVC实测暴露原生分配块头破坏16字节jump-buffer对齐的问题：调试器定位到setjmp对齐访问，四种尺寸的独立分配用例得到RED后修复。错误跳转放入私有C99叶子以消除真实C++析构移植警告，不禁警告或让longjmp越过RAII。场景接收与保存共用统一控制点，刷新在该点选择最后已接收场景；工作沿同一TaskId、原总期限和原账本继续。局部测试、安装接入及完整回归分别记录于[项目状态](STATUS.md)，不把受控HTTP(S)图像闭环扩大为GUI、公开地图服务全范围、warp或Linux验收。
 
+真实WMS观测暴露调色板PNG与带mode参数的格式声明。依据[libpng输入变换说明](https://libpng.org/pub/png/libpng-manual.html)及固定版本头/实现，调色板、低位灰度、灰度加alpha和tRNS复用libpng展开，不自写解码器、不剥掉有效颜色声明。独立标准库夹具覆盖1/2/4位、半透明调色板与Adam7；实际进展见状态文件。格式参数只用于识别PNG编码，原始声明仍作为请求值保留，最终布局/颜色/资源继续验证。
+
 ### 3.13 Qt窗口、连接目录及构建隔离
 
 固定QtBase6.12.0的[官方归档](https://download.qt.io/archive/qt/6.12/6.12.0/submodules/qtbase-everywhere-src-6.12.0.tar.xz.mirrorlist)在获取前提供长度和SHA-256；[固定源码](https://github.com/qt/qtbase/tree/v6.12.0)与[Windows构建说明](https://doc.qt.io/qt-6/windows-building.html)用于核对MSVC/C++标准、动态模块及工具边界。该源码的windeployqt目标引用Network，窄模块准备关闭此工具而不新增地图网络后端；禁OpenGL使用正式输入`INPUT_opengl=no`，不把单独总feature关闭误当所有动态子选择均关闭。实际版本、构建与测试结果见[项目状态](STATUS.md)，不是从标签或文档推定运行成功。
@@ -363,6 +365,10 @@ MSVC实测暴露原生分配块头破坏16字节jump-buffer对齐的问题：调
 本地固定QGIS的[设置适配](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/settings/qgssettings.cpp)是QSettings包装的静态对照，不等于本项目已经选择它的配置布局。本项目按批准设计使用应用层JSON，只把拥有的连接值传给正式核心，不读取QGIS配置或复制GPL实现。[QUrl解析模式](https://doc.qt.io/qt-6/qurl.html)只用于目录值检查；XYZ模板采用容错解析并原文保存，不把花括号误当已展开地址，也不据此声明模板展开或XYZ后端可用。Qt读写、GUI事件、核心工作/通知仍分层；QtTest显式文本结果和离屏窗口测试不替代原生输入、系统字体或DPI显示证据。
 
 [Qt许可说明](https://doc.qt.io/qt-6/licensing.html)及[LGPL义务](https://www.qt.io/development/open-source-lgpl-obligations)用于核对所选模块与动态替换/对应源码边界，不据“动态链接”四字宣称全部发布义务自动满足。QtTest可由同源共同暂存构建，但真实头/库/导出及专用描述另进测试前缀，实际Core身份先核对；包含Test的上游整体SBOM不当作窄产品SBOM。固定对应源包、原始许可/归属和通用重建说明具名随应用许可材料保存，CoreSdk保持无Qt。
+
+[Qt插件部署](https://doc.qt.io/qt-6/deployment-plugins.html)与[QStyleFactory](https://doc.qt.io/qt-6/qstylefactory.html)说明内建Windows/Fusion和Windows原生样式插件不是同一层：部署平台插件不足以保证现代控件风格，插件还须匹配Qt版本/构建配置。本项目保留系统默认选择，安装验证除DLL依赖闭包外还实例化指定安装目录的QStylePlugin，并用缺失目录作反例，不靠开发机路径掩盖漏包。
+
+[Qt QPA](https://doc.qt.io/qt-6/qpa.html)用于界定离屏平台与原生主题的区别；测试入口固定平台并禁原生对话框，实际窗口/控制器/核心流程仍运行，截图不代表原生桌面外观。外部WMS逐项记录传输、发现、浏览选择和帧状态；HTTP 403或超时只证明当次访问失败，不直接证明服务永久损坏。
 
 ### 3.14 正式参数树、导航呈现与Qt关闭适配
 
@@ -395,6 +401,31 @@ MSVC实测暴露原生分配块头破坏16字节jump-buffer对齐的问题：调
 [PROJ边界变换](https://proj.org/en/stable/development/reference/functions.html#c.proj_trans_bounds)规定边界加密及原轴地理跨反经线返回方式；用于核心辅助范围，而非GUI四角猜测。[GDAL建议输出网格](https://gdal.org/en/stable/api/gdal_alg.html)和[Warp教程](https://gdal.org/en/stable/tutorials/warp_tut.html)支持实际网格/回调接入思路，不把建议网格或默认近似误差当本项目全部正确性证明。QGIS栅格投影器的源/目标网格与精度选择仅用于参考，没有复制其源码或引入Qt到核心。
 
 Automatic按局部最大奇异值区分缩小，目标面积权重交真实GDAL核读取源样本；不是源平面average或预制RGBA。实际pipeline可分离时，以同一PJ正向变换源像元边界直接求目标矩形交叠；普通非线性则保留自适应收敛与工作限额。原全图超时有安装SDK/正式窗口证据，边界快路在不改分辨率/阈值/原期限时修正，不以缓存命中或旧图伪造完成。范围、算法、请求和结果语义见[接入设计](superpowers/specs/2026-10-29-product-reprojection-library-reuse-design.md)及[SDK说明](SDK.md)，实际完成层次仅由[STATUS](STATUS.md)维护。
+
+### 真实WMS导入兼容与QGIS默认浏览
+
+研究输入为所有者反馈的广东DOM_2022 WMS完整GetCapabilities链接、ArcGIS 911CallsHotspot WMS、三张实际界面截图及当前固定QGIS参考源码。以下区分真实网络/正式核心运行与参考源码静态分析，不将手工配置验证写成默认兼容已经交付。
+
+| 问题 | 已核对的证据 | 产品含义 |
+| --- | --- | --- |
+| 完整能力链接含VERSION=1.1.1但新连接默认1.3.0 | `BuildCapabilitiesUrl`将默认版本交给`MergeWmsQuery`，后者对同名参数值不一致直接拒绝；既有WMS单元用例也要求拒绝该差异。真实原链接返回HTTP 200和1.1.1 XML；安装核心公开API在默认值下同步失败，仅对齐版本后发现及360×270 PNG帧成功 | 是客户端入口适配缺口，不能归因服务不可用；完整能力链接与普通服务入口应由程序规范化及协商，不要求用户消解重复表达 |
+| EPSG:102726在PNG节点下灰显 | 实际能力XML声明该标识及其范围，REST元数据给出wkid=102726及esriFeet；固定PROJ数据库和QGIS参考数据库都以ESRI:102726登记此定义，EPSG查询无该记录。正式核心解析EPSG失败、解析ESRI成功；通过已有CrsAliasBinding保持原服务标识后，真实400×350 PNG帧成功 | 是权威标识兼容解释缺口，不是PNG不支持；适配应保留原GetMap标识并使用可靠定义，不能用另一个猜测坐标系伪造成功，也不应要求普通用户填写映射表 |
+| 当前WMS浏览树过深 | 固定QGIS的[连接URL整理](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/gui/qgsnewhttpconnection.cpp)会处理用户输入的服务操作参数；[WMS数据项](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/providers/wms/qgswmsdataitems.cpp)为普通图层构造可加入URI并确定格式/CRS，独立数据源选择界面另供参数选择 | 普通WMS Browser不能与WMTS组合参数树混同；学习默认工作流和操作层次，不复制其GPL代码或图标资源 |
+| HTTP与映射控件给用户增加负担 | 当前ConnectionDialog单独要求勾选HTTP，并直接展示服务标识/定义映射表；既有核心已允许服务操作地址及普通HTTP/HTTPS跳转混用 | 所有者明确要求入口默认HTTP可用、移除该Checkbox及映射区域，版本自动适配；不把TLS故障、地图错位或真实解析失败隐藏为成功 |
+
+[QGIS 3.44界面说明](https://docs.qgis.org/3.44/en/docs/user_manual/introduction/qgis_gui.html)区分菜单、图标工具栏、可组织面板、地图视图和状态栏；[Browser说明](https://docs.qgis.org/3.44/en/docs/user_manual/introduction/browser.html)列出连接管理、图层加入和属性入口；[WMS/WMTS操作说明](https://docs.qgis.org/3.44/en/docs/user_manual/working_with_ogc/ogc_client_support.html)区分连接与图层选择、编码及CRS设置。这些资料支持分离日常浏览和详细设置，不要求引入QGIS的矢量编辑、处理工具箱或全部菜单。
+
+[Esri WMS服务属性](https://enterprise.arcgis.com/en/server/10.8/publish-services/windows/available-wms-service-properties.htm)及[自定义投影说明](https://enterprise.arcgis.com/en/server/10.9/publish-services/linux/defining-a-custom-projection-for-a-wms-service.htm)说明WMS公开CRS标识可能包含服务自定义分配；因此不能把EPSG外观直接等同于真实登记。上述版本资料仅作部署行为参考，具体102726判断以本轮实际响应、固定数据库及正式核心运行差分为据。[OpenLayers ImageWMS](https://openlayers.org/en/latest/apidoc/module-ol_source_ImageWMS-ImageWMS.html)将来源参数与动态视图参数分开，也可作为请求规范化的设计对照；没有运行该实现或引入新依赖。
+
+本轮不为一般WMS导入重写投影库或研究全浮点域；优先利用当前正式依赖及既有底层能力。原始公开响应、临时消费者、日志和本机信息只保留在忽略的本地证据中，不进入源码、SDK或共享夹具。
+
+### 应用代理与网络路径核对
+
+[QGIS网络设置](https://docs.qgis.org/3.44/en/docs/user_manual/introduction/qgis_configuration.html#network-settings)与固定本地qgsnetworkaccessmanager的DefaultProxy/系统查询、HTTP/SOCKS及例外分支用于行为对照；不复制GPL实现或其含凭据的调试惯例。[Firefox连接设置](https://support.mozilla.org/en-US/kb/connection-settings-firefox)提供System/Manual/Direct的常用用户概念。MapWeaver保留三模式与原生风格，不要求普通用户选择WMS协议版本来解决网络路径。
+
+[libcurl代理](https://curl.se/libcurl/c/CURLOPT_PROXY.html)、[代理类型](https://curl.se/libcurl/c/CURLOPT_PROXYTYPE.html)和[认证](https://curl.se/libcurl/c/CURLOPT_PROXYAUTH.html)用于核对显式覆盖环境、HTTP CONNECT、SOCKS5代理DNS及独立代理认证。当前只启用既有固定库的正常功能并沿用私有命名空间，不将HTTP Basic/SOCKS用户名密码扩大为任意认证。
+
+[Windows当前用户代理](https://learn.microsoft.com/en-us/windows/win32/api/winhttp/nf-winhttp-winhttpgetieproxyconfigforcurrentuser)、[按URL自动配置](https://learn.microsoft.com/en-us/windows/win32/winhttp/setting-wininet-proxy-configurations-in-winhttp)、[异步解析](https://learn.microsoft.com/en-us/windows/win32/api/winhttp/nf-winhttp-winhttpgetproxyforurlex)及[关闭契约](https://learn.microsoft.com/en-us/windows/win32/api/winhttp/nf-winhttp-winhttpclosehandle)用于区分本地设置读取、PAC/WPAD网络工作、完成与最终回调退休。复用系统PAC机制，不自写脚本解释器；手动例外不抢在PAC结果前短路，自动失败只有已配置的有效手动端点才可兜底。原始端点/正文只保存在忽略证据，不以静态资料代替本地受控或产品运行。
 
 ## 4. 研究专题与产物入口
 

@@ -1,4 +1,5 @@
 #include "SceneExecution.h"
+#include "../image/PngFormat.h"
 #include "../crs/CrsResolver.h"
 #include "../http/HttpTransport.h"
 #include "../wms/WmsSource.h"
@@ -62,7 +63,7 @@ WorkResult ConsumeResponse(const std::shared_ptr<SceneJob>& job, const Result<Ht
         {
             return static_cast<char>(value >= 'A' && value <= 'Z' ? value + 'a' - 'A' : value);
         });
-        decoded = !http.body || contentType != "image/png"
+        decoded = !http.body || !IsPngMediaType(http.contentType)
             ? Result<std::shared_ptr<const RgbaImage>>::Failure(Status::Error(contentType == "text/xml" || contentType == "application/xml" || contentType == "application/vnd.ogc.se_xml" ? StatusCode::ServiceException : StatusCode::UnexpectedResponse, OperationStage::Processing, "The map response does not contain the selected PNG representation"))
             : DecodePng(http.body->GetData(), http.body->GetNumBytes(), grid.requestGrid.numColumns, grid.requestGrid.numRows, job->ledger, context, job->limits);
     }

@@ -70,7 +70,7 @@ bool HasAnonymousAddress(const ConnectionRecord& record)
     // 模板是待解释的配置值，不把花括号当成已展开的HTTP地址或改写持久化原文。
     const QUrl url(record.url, record.protocol == ConnectionProtocol::Xyz ? QUrl::TolerantMode : QUrl::StrictMode);
     const auto scheme = url.scheme().toLower();
-    if (!url.isValid() || url.host().isEmpty() || (scheme != QStringLiteral("https") && scheme != QStringLiteral("http")) || (scheme == QStringLiteral("http") && !record.allowHttp) || url.hasFragment() || url.authority(QUrl::FullyEncoded).contains(QLatin1Char('@')))
+    if (!url.isValid() || url.host().isEmpty() || (scheme != QStringLiteral("https") && scheme != QStringLiteral("http")) || url.hasFragment() || url.authority(QUrl::FullyEncoded).contains(QLatin1Char('@')))
     {
         return false;
     }
@@ -273,7 +273,7 @@ WmsConnectionSpec ConnectionRecord::ToWmsConnection() const
     WmsConnectionSpec result;
     result.url = url.toStdString();
     result.preferredVersion = preferredVersion;
-    result.allowHttp = allowHttp;
+    result.allowHttp = true;
     result.crsAliases = crsAliases;
     return result;
 }

@@ -21,6 +21,7 @@ struct WmsSourceRecord
     std::shared_ptr<const WmsDocument> document;
     std::string mapUrl;
     std::vector<WmsCrsCandidate> candidates;
+    std::vector<WmsDiagnostic> diagnostics;
     std::shared_ptr<const HttpTrustStore> trust;
     BudgetLimits limits;
     std::uint64_t sourceId = 0;

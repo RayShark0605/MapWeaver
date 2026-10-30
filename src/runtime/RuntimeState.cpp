@@ -3,6 +3,7 @@
 #include "../crs/CrsResolver.h"
 #include "../http/NativeMemory.h"
 #include "../http/HttpTransport.h"
+#include "../http/ProxyState.h"
 
 #include <algorithm>
 #include <limits>
@@ -159,6 +160,7 @@ RuntimeState::RuntimeState(const RuntimeOptions& options, BudgetLedger ledger, A
     tasks.reserve(options.budgetLimits.numTasks);
     threads.reserve(static_cast<std::size_t>(options.budgetLimits.numCpuSlots) + 1);
     close = MakeCloseHandle(this->lease, closeRecord);
+    proxyState = std::make_shared<ProxyState>();
 }
 
 Result<std::shared_ptr<RuntimeState>> RuntimeState::Create(const RuntimeOptions& options)
@@ -168,6 +170,11 @@ Result<std::shared_ptr<RuntimeState>> RuntimeState::Create(const RuntimeOptions&
     if (!valid.IsSuccess())
     {
         return Result<std::shared_ptr<RuntimeState>>::Failure(valid);
+    }
+    const auto validProxy = ValidateProxyOptions(options.proxyOptions);
+    if (!validProxy.IsSuccess())
+    {
+        return Result<std::shared_ptr<RuntimeState>>::Failure(validProxy);
     }
     // 容量先预留，再创建对应容器。线程控制的预留不宣称覆盖OS虚拟栈或任意宿主捕获。
     const auto& limits = options.budgetLimits;
@@ -179,6 +186,12 @@ Result<std::shared_ptr<RuntimeState>> RuntimeState::Create(const RuntimeOptions&
         return Result<std::shared_ptr<RuntimeState>>::Failure(reserved.GetStatus());
     }
     auto runtime = std::shared_ptr<RuntimeState>(new RuntimeState(options, std::move(ledger), *reserved.GetValue()));
+    const auto proxyConfiguration = ProxyConfiguration::Create(options.proxyOptions, runtime->ledger);
+    if (!proxyConfiguration.IsSuccess())
+    {
+        return Result<std::shared_ptr<RuntimeState>>::Failure(proxyConfiguration.GetStatus());
+    }
+    runtime->proxyState->Publish(*proxyConfiguration.GetValue());
     RuntimeReaper::Instance().Add(runtime);
     try
     {
@@ -194,6 +207,35 @@ Result<std::shared_ptr<RuntimeState>> RuntimeState::Create(const RuntimeOptions&
         throw;
     }
     return Result<std::shared_ptr<RuntimeState>>::Success(std::move(runtime));
+}
+
+Status RuntimeState::SetProxyOptions(const ProxyOptions& next)
+{
+    {
+        const std::lock_guard<std::mutex> lock(mutex);
+        if (closing)
+        {
+            return Status::Error(StatusCode::Closed, OperationStage::Validation, "Runtime is closed");
+        }
+    }
+    const auto prepared = ProxyConfiguration::Create(next, ledger);
+    if (!prepared.IsSuccess())
+    {
+        return prepared.GetStatus();
+    }
+    const std::lock_guard<std::mutex> lock(mutex);
+    if (closing)
+    {
+        return Status::Error(StatusCode::Closed, OperationStage::Validation, "Runtime is closed");
+    }
+    proxyState->Publish(*prepared.GetValue());
+    NotifyLocked();
+    return Status::Ok();
+}
+ProxyOptions RuntimeState::GetProxyOptions() const
+{
+    const auto configuration = proxyState->Read();
+    return configuration ? configuration->options : ProxyOptions();
 }
 
 std::shared_ptr<CloseHandle> RuntimeState::MakeCloseHandle(const AllocationLease& reservation, std::shared_ptr<CloseRecord>& record)
@@ -852,7 +894,7 @@ void RuntimeState::RunNetworkWork(std::shared_ptr<TaskRecord> task) noexcept
         Status status = context.GetStopStatus();
         if (status.IsSuccess() && !httpTransport)
         {
-            const auto created = HttpTransport::Create(ledger, options.budgetLimits);
+            const auto created = HttpTransport::Create(ledger, options.budgetLimits, proxyState);
             if (!created.IsSuccess())
             {
                 status = created.GetStatus();

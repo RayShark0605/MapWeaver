@@ -18,6 +18,7 @@ namespace detail
 {
 class RuntimeReaper;
 class HttpTransport;
+class ProxyState;
 struct PreparedScene;
 struct SceneJob;
 
@@ -197,6 +198,8 @@ public:
     Result<std::shared_ptr<TaskHandle>> DiscoverWms(std::uint64_t sessionId, const WmsConnectionSpec& connection);
     Result<std::shared_ptr<TaskHandle>> ApplyScene(std::uint64_t sessionId, const SceneSpec& sceneSpec, bool refresh = false);
     Result<std::shared_ptr<const LayerSource>> CreateLayerSource(const WmsLayerSelection& selection);
+    Status SetProxyOptions(const ProxyOptions& proxyOptions);
+    ProxyOptions GetProxyOptions() const;
     BudgetLedger GetBudgetLedger() const;
     Result<std::shared_ptr<NotificationBinding>> Bind(const std::shared_ptr<SessionRecord>& session, std::shared_ptr<INotificationContext> context, NotificationHandler handler);
     std::shared_ptr<CloseHandle> Close();
@@ -255,6 +258,7 @@ private:
     std::vector<std::shared_ptr<TaskRecord>> tasks;
     std::vector<std::thread> threads;
     std::shared_ptr<HttpTransport> httpTransport;
+    std::shared_ptr<ProxyState> proxyState;
     std::shared_ptr<CloseRecord> closeRecord;
     std::shared_ptr<CloseHandle> close;
     std::uint64_t lastSessionId = 0;

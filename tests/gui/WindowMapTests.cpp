@@ -1,3 +1,4 @@
+#include "HeadlessTestMain.h"
 #include "MainWindow.h"
 #include "MapController.h"
 #include "MapLayerModel.h"
@@ -11,6 +12,8 @@
 #include <QDialogButtonBox>
 #include <QMimeData>
 #include <QMenu>
+#include <QComboBox>
+#include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QTimer>
@@ -73,6 +76,116 @@ class WindowMapTests final : public QObject
 {
     Q_OBJECT
 private slots:
+    void NavigationToolsUseClickZoomAndMiddlePan()
+    {
+        GuiFixture fixture;
+        QVERIFY(fixture.session);
+        const auto source = fixture.Discover(QStringLiteral("/gui/single/capabilities"));
+        QVERIFY(source);
+        QTemporaryDir directory;
+        MainWindow window(fixture.runtime, fixture.session, directory.filePath(QStringLiteral("connections.json")));
+        window.show();
+        const auto controller = window.findChild<MapController*>(QStringLiteral("mapController"));
+        const auto map = window.findChild<MapWidget*>(QStringLiteral("mapArea"));
+        QVERIFY(controller && map);
+        QVERIFY(controller->AddLayer(GuiFixture::Select(source)).IsSuccess());
+        QVERIFY(WaitFrame(*controller));
+        const auto generation = controller->GetGeneration();
+        const auto zoom = window.findChild<QAction*>(QStringLiteral("zoomIn"));
+        QVERIFY(zoom && zoom->isEnabled());
+        zoom->trigger();
+        QCOMPARE(controller->GetGeneration(), generation); // QGIS放大工具先切换模式，不立即缩放中心。
+        const auto center = map->rect().center();
+        QTest::mouseClick(map, Qt::LeftButton, Qt::NoModifier, center);
+        QVERIFY(controller->GetGeneration() > generation);
+        QVERIFY(WaitFrame(*controller));
+        const auto original = controller->GetTargetView()->grid.transform;
+        QTest::mousePress(map, Qt::MiddleButton, Qt::NoModifier, center);
+        QTest::mouseMove(map, center + QPoint(30, 20));
+        QTest::mouseRelease(map, Qt::MiddleButton, Qt::NoModifier, center + QPoint(30, 20));
+        QVERIFY(controller->GetTargetView()->grid.transform != original);
+        QVERIFY(WaitFrame(*controller));
+        const auto coordinates = window.findChild<QLabel*>(QStringLiteral("mapCoordinates"));
+        QVERIFY(coordinates);
+        QTest::mouseMove(map, center + QPoint(2, 2));
+        QVERIFY(coordinates->text().contains(QLatin1Char(',')));
+        window.close();
+        QVERIFY(fixture.Close());
+    }
+    void LayerDragReordersSceneInsteadOfDuplicatingSources()
+    {
+        GuiFixture fixture;
+        QVERIFY(fixture.session);
+        const auto source = fixture.Discover(QStringLiteral("/gui/single/capabilities"));
+        QVERIFY(source);
+        QTemporaryDir directory;
+        MainWindow window(fixture.runtime, fixture.session, directory.filePath(QStringLiteral("connections.json")));
+        window.show();
+        const auto controller = window.findChild<MapController*>(QStringLiteral("mapController"));
+        const auto layers = window.findChild<MapLayerModel*>(QStringLiteral("mapLayerModel"));
+        QVERIFY(controller && layers);
+        QVERIFY(controller->AddLayer(GuiFixture::Select(source)).IsSuccess());
+        QVERIFY(WaitFrame(*controller));
+        QVERIFY(controller->AddLayer(GuiFixture::Select(source)).IsSuccess());
+        QVERIFY(WaitFrame(*controller));
+        const auto topInstance = layers->GetInstanceId(layers->index(0, 0));
+        const std::unique_ptr<QMimeData> mime(layers->mimeData({layers->index(0, 0)}));
+        QVERIFY(mime);
+        QVERIFY(layers->dropMimeData(mime.get(), Qt::MoveAction, 2, 0, {}));
+        QCOMPARE(layers->rowCount(), 2);
+        QCOMPARE(layers->GetInstanceId(layers->index(1, 0)), topInstance);
+        QVERIFY(WaitFrame(*controller));
+        window.close();
+        QVERIFY(fixture.Close());
+    }
+    void ParameterDialogAddsExplicitCrsWithoutFormatTree()
+    {
+        GuiFixture fixture;
+        QVERIFY(fixture.session);
+        QTemporaryDir directory;
+        const auto path = directory.filePath(QStringLiteral("connections.json"));
+        const auto connection = SaveConnection(fixture, path, QStringLiteral("/scene/plain/capabilities"));
+        MainWindow window(fixture.runtime, fixture.session, path);
+        window.show();
+        const auto browser = window.findChild<QTreeView*>(QStringLiteral("serviceBrowser"));
+        const auto model = window.findChild<ServiceBrowserModel*>(QStringLiteral("serviceBrowserModel"));
+        const auto controller = window.findChild<MapController*>(QStringLiteral("mapController"));
+        QVERIFY(browser && model && controller);
+        browser->setCurrentIndex(model->index(0, 0, model->index(0, 0)));
+        window.findChild<QAction*>(QStringLiteral("discoverConnection"))->trigger();
+        QTRY_VERIFY_WITH_TIMEOUT(model->GetSource(connection.id) != nullptr, 10000);
+        browser->setCurrentIndex(ExpandToParent(*browser, *model));
+        const auto options = window.findChild<QAction*>(QStringLiteral("layerOptions"));
+        QVERIFY(options && options->isEnabled());
+        bool accepted = false;
+        QTimer::singleShot(0, &window, [&]
+        {
+            const auto dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+            if (!dialog)
+            {
+                return;
+            }
+            const auto format = dialog->findChild<QComboBox*>(QStringLiteral("layerFormat"));
+            const auto crs = dialog->findChild<QComboBox*>(QStringLiteral("layerRequestCrs"));
+            if (format && crs && format->currentData().toString() == QStringLiteral("image/png"))
+            {
+                crs->setCurrentIndex(crs->findData(QStringLiteral("EPSG:4326")));
+                dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
+                accepted = dialog->result() == QDialog::Accepted;
+            }
+            else
+            {
+                dialog->reject();
+            }
+        });
+        options->trigger();
+        QVERIFY(accepted);
+        QVERIFY(WaitFrame(*controller));
+        QCOMPARE(controller->GetScene()->layers.front().source->GetSelection().crsIdentifier, std::string("EPSG:4326"));
+        QCOMPARE(controller->GetScene()->layers.front().source->GetSelection().format, std::string("image/png"));
+        window.close();
+        QVERIFY(fixture.Close());
+    }
     void AllAddPathsUseExactSelection()
     {
         GuiFixture fixture;
@@ -169,6 +282,7 @@ private slots:
         mapMenu->popup(window.mapToGlobal(QPoint(150, 40)));
         mapMenu->setActiveAction(zoom);
         QTest::keyClick(mapMenu, Qt::Key_Return);
+        QTest::mouseClick(map, Qt::LeftButton, Qt::NoModifier, map->rect().center());
         QVERIFY(WaitFrame(*controller));
         QCOMPARE(fixture.RequestCount(QStringLiteral("/gui/single/map")), 12u);
         const auto layerView = window.findChild<QTreeView*>(QStringLiteral("mapLayers"));
@@ -385,5 +499,5 @@ private slots:
         QVERIFY(fixture.Close());
     }
 };
-QTEST_MAIN(WindowMapTests)
+MAPWEAVER_HEADLESS_TEST_MAIN(WindowMapTests)
 #include "WindowMapTests.moc"

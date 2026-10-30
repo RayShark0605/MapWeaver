@@ -5,6 +5,8 @@
 #include "HttpDeadline.h"
 #include "NativeMemory.h"
 #include "UrlPolicy.h"
+#include "ProxyState.h"
+#include "SystemProxy.h"
 #include "../runtime/RuntimeState.h"
 
 #include <curl/curl.h>
@@ -23,8 +25,20 @@ namespace detail
 {
 namespace
 {
-Status HttpFailure(const StatusCode code)
+Status HttpFailure(const StatusCode code, const long httpStatus = 0)
 {
+    if (code == StatusCode::ProxyAuthenticationFailed)
+    {
+        return Status::Error(code, OperationStage::Processing, "Proxy authentication was rejected; check the proxy username and password");
+    }
+    if (code == StatusCode::ProxyResolutionFailed || code == StatusCode::ProxyConnectionFailed)
+    {
+        return Status::Error(code, OperationStage::Processing, code == StatusCode::ProxyResolutionFailed ? "System proxy configuration could not be resolved" : "The configured proxy could not be reached; direct fallback was not attempted");
+    }
+    if (code == StatusCode::HttpError && httpStatus >= 100 && httpStatus <= 599)
+    {
+        return Status::Error(code, OperationStage::Processing, "HTTP response status " + std::to_string(httpStatus));
+    }
     return Status::Error(code, OperationStage::Processing, "Bounded anonymous HTTP operation did not complete successfully");
 }
 std::string Trim(std::string text)
@@ -93,6 +107,12 @@ struct HttpTransport::Impl
         std::string encoding;
         std::string contentType;
         std::string retryAfter;
+        std::shared_ptr<const ProxyConfiguration> proxyConfiguration;
+        SystemProxyConfig systemConfig;
+        std::shared_ptr<SystemProxyResolution> proxyResolution;
+        ProxyOptions activeProxy;
+        std::string proxyResolvedUrl;
+        bool systemConfigCaptured = false;
         bool retryAfterSeen = false;
         bool invalidRetryAfter = false;
         bool noStore = false;
@@ -105,8 +125,8 @@ struct HttpTransport::Impl
         bool streamEnded = false;
         int windowBits = 0;
     };
-    Impl(BudgetLedger ledger, BudgetLimits limits, AllocationLease lease)
-        : ledger(std::move(ledger)), limits(std::move(limits)), lease(std::move(lease)), domain(std::make_shared<NativeMemoryDomain>(this->ledger)), ownerThread(std::this_thread::get_id())
+    Impl(BudgetLedger ledger, BudgetLimits limits, AllocationLease lease, std::shared_ptr<ProxyState> proxyState)
+        : ledger(std::move(ledger)), limits(std::move(limits)), lease(std::move(lease)), domain(std::make_shared<NativeMemoryDomain>(this->ledger)), ownerThread(std::this_thread::get_id()), proxyState(std::move(proxyState))
     {
     }
     ~Impl()
@@ -367,6 +387,60 @@ struct HttpTransport::Impl
         SSL_CTX_set_options(sslContext, SSL_OP_NO_RENEGOTIATION);
         return CURLE_OK;
     }
+    Result<bool> PrepareProxy(Transfer& transfer)
+    {
+        if (transfer.proxyResolvedUrl == transfer.url.value)
+        {
+            return Result<bool>::Success(true);
+        }
+        const auto configuration = transfer.proxyConfiguration;
+        const auto mode = configuration ? configuration->options.mode : ProxyMode::Direct;
+        if (mode == ProxyMode::Direct)
+        {
+            transfer.activeProxy = ProxyOptions();
+        }
+        else if (mode == ProxyMode::Custom)
+        {
+            transfer.activeProxy = IsProxyBypassed(transfer.url.value, configuration->options.bypassHosts) ? ProxyOptions() : configuration->options;
+        }
+        else
+        {
+            if (!transfer.systemConfigCaptured)
+            {
+                const auto system = ReadSystemProxyConfig();
+                if (!system.IsSuccess())
+                {
+                    return Result<bool>::Failure(HttpFailure(system.GetStatus().GetCode() == StatusCode::ResourceExhausted ? StatusCode::ResourceExhausted : StatusCode::ProxyResolutionFailed));
+                }
+                transfer.systemConfig = *system.GetValue();
+                transfer.systemConfigCaptured = true;
+            }
+            if (!transfer.proxyResolution)
+            {
+                const auto resolved = SystemProxyResolution::Create(transfer.url.value, transfer.systemConfig, ledger, std::min(transfer.request.deadline, std::chrono::steady_clock::now() + limits.connectTimeout));
+                if (!resolved.IsSuccess())
+                {
+                    return Result<bool>::Failure(resolved.GetStatus());
+                }
+                transfer.proxyResolution = *resolved.GetValue();
+            }
+            transfer.proxyResolution->Poll();
+            if (!transfer.proxyResolution->IsReady() || !transfer.proxyResolution->IsIdle())
+            {
+                return Result<bool>::Success(false);
+            }
+            const auto resolved = transfer.proxyResolution->GetResult();
+            transfer.proxyResolution.reset();
+            if (!resolved.IsSuccess())
+            {
+                const auto code = resolved.GetStatus().GetCode();
+                return Result<bool>::Failure(HttpFailure(code == StatusCode::Canceled || code == StatusCode::DeadlineExceeded || code == StatusCode::ResourceExhausted ? code : StatusCode::ProxyResolutionFailed));
+            }
+            transfer.activeProxy = *resolved.GetValue();
+        }
+        transfer.proxyResolvedUrl = transfer.url.value;
+        return Result<bool>::Success(true);
+    }
     Status Launch(Transfer& transfer)
     {
         if (transfer.url.isHttps && !transfer.request.trustStore)
@@ -399,6 +473,21 @@ struct HttpTransport::Impl
             {
                 return HttpFailure(StatusCode::ResourceExhausted);
             }
+        }
+        std::string proxyAddress;
+        const auto& proxy = transfer.activeProxy;
+        if (proxy.mode == ProxyMode::Custom)
+        {
+            const auto host = proxy.host.find(':') != std::string::npos && proxy.host.front() != '[' ? "[" + proxy.host + "]" : proxy.host;
+            proxyAddress = std::string(proxy.type == ProxyType::Http ? "http://" : "socks5h://") + host + ":" + std::to_string(proxy.port);
+        }
+        // 显式覆盖环境；空字符串是Direct，不是让curl自行从宿主环境再选择代理。
+        if (!set(CURLOPT_PROXY, proxyAddress.c_str()) || !set(CURLOPT_NOPROXY, "") || !set(CURLOPT_SUPPRESS_CONNECT_HEADERS, 1L)
+            || !set(CURLOPT_PROXYUSERNAME, proxy.mode == ProxyMode::Custom && !proxy.username.empty() ? proxy.username.c_str() : static_cast<const char*>(nullptr))
+            || !set(CURLOPT_PROXYPASSWORD, proxy.mode == ProxyMode::Custom && !proxy.password.empty() ? proxy.password.c_str() : static_cast<const char*>(nullptr))
+            || !set(CURLOPT_PROXYAUTH, static_cast<long>(CURLAUTH_BASIC)))
+        {
+            return HttpFailure(StatusCode::UnsupportedInput);
         }
         return curl_multi_add_handle(multi, transfer.easy) == CURLM_OK ? Status::Ok() : HttpFailure(StatusCode::ResourceExhausted);
     }
@@ -471,10 +560,21 @@ struct HttpTransport::Impl
     }
     void CompleteNative(Transfer& transfer, const CURLcode code)
     {
+        long connectStatus = 0;
+        CURLproxycode proxyError = CURLPX_OK;
+        if (transfer.easy && transfer.activeProxy.mode == ProxyMode::Custom)
+        {
+            curl_easy_getinfo(transfer.easy, CURLINFO_HTTP_CONNECTCODE, &connectStatus);
+            curl_easy_getinfo(transfer.easy, CURLINFO_PROXY_ERROR, &proxyError);
+        }
         RemoveEasy(transfer);
         if (transfer.failure == StatusCode::Ok && std::chrono::steady_clock::now() >= transfer.request.deadline)
         {
             transfer.failure = StatusCode::DeadlineExceeded;
+        }
+        if (transfer.failure == StatusCode::Ok && (transfer.statusCode == 407 || connectStatus == 407 || (transfer.activeProxy.mode == ProxyMode::Custom && (code == CURLE_LOGIN_DENIED || proxyError == CURLPX_USER_REJECTED || proxyError == CURLPX_NO_AUTH))))
+        {
+            transfer.failure = StatusCode::ProxyAuthenticationFailed;
         }
         if (CanRetry(transfer, code))
         {
@@ -503,7 +603,7 @@ struct HttpTransport::Impl
         {
             if (code != CURLE_OK)
             {
-                transfer.failure = code == CURLE_OPERATION_TIMEDOUT ? StatusCode::DeadlineExceeded : code == CURLE_OUT_OF_MEMORY || code == CURLE_FILESIZE_EXCEEDED ? StatusCode::ResourceExhausted : code == CURLE_SSL_CONNECT_ERROR || code == CURLE_PEER_FAILED_VERIFICATION || code == CURLE_SSL_CACERT_BADFILE ? StatusCode::TlsValidationFailed : StatusCode::TransportError;
+                transfer.failure = code == CURLE_OPERATION_TIMEDOUT ? StatusCode::DeadlineExceeded : code == CURLE_OUT_OF_MEMORY || code == CURLE_FILESIZE_EXCEEDED ? StatusCode::ResourceExhausted : code == CURLE_SSL_CONNECT_ERROR || code == CURLE_PEER_FAILED_VERIFICATION || code == CURLE_SSL_CACERT_BADFILE ? StatusCode::TlsValidationFailed : transfer.activeProxy.mode == ProxyMode::Custom ? StatusCode::ProxyConnectionFailed : StatusCode::TransportError;
             }
             else if (transfer.statusCode < 200 || transfer.statusCode >= 300)
             {
@@ -521,7 +621,7 @@ struct HttpTransport::Impl
         std::uint32_t count = 0;
         for (const auto& transfer : transfers)
         {
-            if ((transfer->easy != nullptr || transfer->nativeTag.dns->pending.load() != 0) && (source == 0 || transfer->request.sourceId == source))
+            if ((transfer->easy != nullptr || transfer->nativeTag.dns->pending.load() != 0 || (transfer->proxyResolution && !transfer->proxyResolution->IsIdle())) && (source == 0 || transfer->request.sourceId == source))
             {
                 count++;
             }
@@ -539,7 +639,7 @@ struct HttpTransport::Impl
         for (const auto& transfer : transfers)
         {
             Progress(transfer.get(), 0, 0, 0, 0);
-            if (transfer->failure == StatusCode::Ok && !transfer->retiring && transfer->easy == nullptr && now >= transfer->queueDeadline)
+            if (transfer->failure == StatusCode::Ok && !transfer->retiring && transfer->easy == nullptr && !transfer->proxyResolution && now >= transfer->queueDeadline)
             {
                 transfer->failure = StatusCode::DeadlineExceeded;
             }
@@ -548,8 +648,25 @@ struct HttpTransport::Impl
                 RemoveEasy(*transfer);
                 transfer->retiring = true;
             }
-            if (!transfer->retiring && transfer->easy == nullptr && transfer->nativeTag.dns->pending.load() == 0 && now >= transfer->readyAt && CountPhysical() < limits.numTransfers && CountPhysical(transfer->request.sourceId) < limits.numSourceTransfers)
+            if (transfer->retiring && transfer->proxyResolution)
             {
+                transfer->proxyResolution->Cancel();
+                transfer->proxyResolution->Poll();
+            }
+            const bool proxyOwnsSlot = transfer->proxyResolution && !transfer->proxyResolution->IsIdle();
+            if (!transfer->retiring && transfer->easy == nullptr && transfer->nativeTag.dns->pending.load() == 0 && now >= transfer->readyAt && (proxyOwnsSlot || (CountPhysical() < limits.numTransfers && CountPhysical(transfer->request.sourceId) < limits.numSourceTransfers)))
+            {
+                const auto proxy = PrepareProxy(*transfer);
+                if (!proxy.IsSuccess())
+                {
+                    transfer->failure = proxy.GetStatus().GetCode();
+                    transfer->retiring = true;
+                    continue;
+                }
+                if (!*proxy.GetValue())
+                {
+                    continue;
+                }
                 const auto launched = Launch(*transfer);
                 if (!launched.IsSuccess())
                 {
@@ -605,7 +722,7 @@ struct HttpTransport::Impl
         std::vector<TransferId> ready;
         for (const auto& transfer : transfers)
         {
-            if (transfer->retiring && transfer->nativeTag.dns->pending.load() == 0)
+            if (transfer->retiring && transfer->nativeTag.dns->pending.load() == 0 && (!transfer->proxyResolution || transfer->proxyResolution->IsIdle()))
             {
                 ready.push_back(transfer->id);
             }
@@ -625,7 +742,7 @@ struct HttpTransport::Impl
             const auto completion = std::move(transfer->completion);
             if (transfer->failure != StatusCode::Ok)
             {
-                completion(Result<HttpResponse>::Failure(HttpFailure(transfer->failure)));
+                completion(Result<HttpResponse>::Failure(HttpFailure(transfer->failure, transfer->statusCode)));
             }
             else
             {
@@ -647,6 +764,7 @@ struct HttpTransport::Impl
     AllocationLease lease;
     std::shared_ptr<NativeMemoryDomain> domain;
     const std::thread::id ownerThread;
+    std::shared_ptr<ProxyState> proxyState;
     CURLM* multi = nullptr;
     std::vector<std::shared_ptr<Transfer>> transfers;
     TransferId lastId = 0;
@@ -659,7 +777,7 @@ HttpTransport::HttpTransport(std::unique_ptr<Impl> implementation)
 {
 }
 HttpTransport::~HttpTransport() = default;
-Result<std::shared_ptr<HttpTransport>> HttpTransport::Create(BudgetLedger ledger, const BudgetLimits& limits)
+Result<std::shared_ptr<HttpTransport>> HttpTransport::Create(BudgetLedger ledger, const BudgetLimits& limits, std::shared_ptr<ProxyState> proxyState)
 {
     const auto valid = ValidateBudgetLimits(limits);
     if (!valid.IsSuccess())
@@ -675,7 +793,7 @@ Result<std::shared_ptr<HttpTransport>> HttpTransport::Create(BudgetLedger ledger
     {
         return Result<std::shared_ptr<HttpTransport>>::Failure(reservation.GetStatus());
     }
-    std::unique_ptr<Impl> implementation(new Impl(ledger, limits, *reservation.GetValue()));
+    std::unique_ptr<Impl> implementation(new Impl(ledger, limits, *reservation.GetValue(), std::move(proxyState)));
     const auto initialized = InitializeNativeBackend(implementation->domain);
     if (!initialized.IsSuccess())
     {
@@ -723,6 +841,7 @@ Result<TransferId> HttpTransport::Start(HttpRequest request, HttpCompletion comp
     }
     const auto id = state.lastId + 1;
     auto transfer = std::make_shared<Impl::Transfer>(state.ledger, *reserved.GetValue(), std::move(request), std::move(completion), *url.GetValue(), id);
+    transfer->proxyConfiguration = state.proxyState ? state.proxyState->Read() : nullptr;
     transfer->numBodyLimit = std::min(transfer->request.numBodyBytes, state.limits.numDecodedBodyBytes);
     transfer->numEncodedLimit = state.limits.numEncodedBodyBytes;
     transfer->queueDeadline = std::min(transfer->request.deadline, std::chrono::steady_clock::now() + state.limits.queueTimeout);

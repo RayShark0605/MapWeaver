@@ -1,4 +1,5 @@
 #include "WmsSource.h"
+#include "../image/PngFormat.h"
 #include "WmsCrsPool.h"
 #include "../crs/CrsResolver.h"
 #include "../http/UrlPolicy.h"
@@ -44,7 +45,7 @@ const std::vector<WmsCrsCandidate>& WmsSourceSnapshot::GetCrsCandidates() const 
 }
 const std::vector<WmsDiagnostic>& WmsSourceSnapshot::GetDiagnostics() const noexcept
 {
-    return record->document->diagnostics;
+    return record->diagnostics;
 }
 LayerSource::LayerSource(std::shared_ptr<const detail::LayerSourceRecord> record)
     : record(std::move(record))
@@ -223,7 +224,46 @@ Result<std::string> BuildCapabilitiesUrl(const WmsConnectionSpec& connection)
     {
         return Result<std::string>::Failure(WmsFailure());
     }
-    return MergeWmsQuery(connection.url, connection.allowHttp, {{"SERVICE", "WMS"}, {"REQUEST", "GetCapabilities"}, {"VERSION", connection.preferredVersion == WmsVersion::V130 ? "1.3.0" : "1.1.1"}});
+    const auto validated = ValidateUrl(connection.url, connection.allowHttp, true);
+    if (!validated.IsSuccess())
+    {
+        return Result<std::string>::Failure(validated.GetStatus());
+    }
+    const auto& original = validated.GetValue()->value;
+    const auto queryStart = original.find('?');
+    auto endpoint = original.substr(0, queryStart);
+    auto version = connection.preferredVersion == WmsVersion::V130 ? std::string("1.3.0") : std::string("1.1.1");
+    bool hasQuery = false;
+    if (queryStart != std::string::npos)
+    {
+        std::size_t offset = queryStart + 1;
+        while (offset < original.size())
+        {
+            const auto separator = original.find_first_of("&;", offset);
+            const auto part = original.substr(offset, separator == std::string::npos ? std::string::npos : separator - offset);
+            const auto equal = part.find('=');
+            const auto key = Lower(Decode(part.substr(0, equal)));
+            if (key == "version" || key == "wmtver")
+            {
+                const auto declared = equal == std::string::npos ? std::string() : Decode(part.substr(equal + 1));
+                if (declared == "1.1.1" || declared == "1.3.0")
+                {
+                    version = declared;
+                }
+            }
+            if (!IsProtocolKey(key))
+            {
+                endpoint += (hasQuery ? "&" : "?") + part;
+                hasQuery = true;
+            }
+            if (separator == std::string::npos)
+            {
+                break;
+            }
+            offset = separator + 1;
+        }
+    }
+    return MergeWmsQuery(endpoint, connection.allowHttp, {{"SERVICE", "WMS"}, {"REQUEST", "GetCapabilities"}, {"VERSION", version}});
 }
 Status ValidateWmsConnection(const WmsConnectionSpec& connection, const BudgetLimits& limits)
 {
@@ -272,7 +312,7 @@ Result<std::shared_ptr<const WmsSourceSnapshot>> WmsSourceFactory::Build(const W
     {
         return Output::Failure(WmsFailure());
     }
-    std::uint64_t allowance = 262144 + 4 * connection.url.size();
+    std::uint64_t allowance = 262144 + 4 * connection.url.size() + (document->diagnostics.size() + 1) * sizeof(WmsDiagnostic) * 2;
     for (const auto& alias : connection.crsAliases)
     {
         allowance += 4096 + 4 * (alias.identifier.size() + alias.definition.text.size());
@@ -293,6 +333,8 @@ Result<std::shared_ptr<const WmsSourceSnapshot>> WmsSourceFactory::Build(const W
     record->lease = *reserved.GetValue();
     record->connection = connection;
     record->document = std::move(document);
+    record->diagnostics.reserve(record->document->diagnostics.size() + 1);
+    record->diagnostics.assign(record->document->diagnostics.begin(), record->document->diagnostics.end());
     record->sourceId = sourceId;
     record->ownerIdentity = std::move(identity);
     record->trust = std::move(trust);
@@ -320,6 +362,7 @@ Result<std::shared_ptr<const WmsSourceSnapshot>> WmsSourceFactory::Build(const W
         return Output::Failure(WmsFailure(StatusCode::InvalidCapabilities));
     }
     std::set<std::string> seen;
+    std::uint64_t numEsriAliases = 0;
     std::shared_ptr<CrsBatch> batch;
     for (const auto& list : record->document->crsLists)
     {
@@ -378,6 +421,20 @@ Result<std::shared_ptr<const WmsSourceSnapshot>> WmsSourceFactory::Build(const W
                     resolved = standard;
                 }
             }
+            else if (!standard.IsSuccess() && standard.GetStatus().GetCode() == StatusCode::InvalidCrs && Lower(identifier).compare(0, 5, "epsg:") == 0)
+            {
+                // 仅接受固定登记表中确实存在的ESRI同编号；不修改通用EPSG解析或协议请求值。
+                const auto compatible = CrsResolver::ResolveInBatch({CrsDialect::Authority, "ESRI:" + identifier.substr(5)}, *batch);
+                if (!compatible.IsSuccess() && IsFatalCrsStatus(compatible.GetStatus().GetCode()))
+                {
+                    return Output::Failure(compatible.GetStatus());
+                }
+                if (compatible.IsSuccess())
+                {
+                    resolved = compatible;
+                    numEsriAliases++;
+                }
+            }
             WmsCrsCandidate candidate;
             candidate.identifier = identifier;
             candidate.status = resolved.GetStatus();
@@ -387,6 +444,19 @@ Result<std::shared_ptr<const WmsSourceSnapshot>> WmsSourceFactory::Build(const W
             }
             record->candidates.push_back(std::move(candidate));
         }
+    }
+    if (numEsriAliases != 0)
+    {
+        if (record->diagnostics.size() >= limits.numPlanUnits)
+        {
+            return Output::Failure(WmsFailure(StatusCode::ResourceExhausted));
+        }
+        WmsDiagnostic diagnostic;
+        diagnostic.code = WmsDiagnosticCode::RegisteredEsriCrsAlias;
+        diagnostic.action = WmsDiagnosticAction::PreservedWithWarning;
+        diagnostic.field = WmsDiagnosticField::Crs;
+        diagnostic.numOccurrences = numEsriAliases;
+        record->diagnostics.push_back(diagnostic);
     }
     return Output::Success(std::shared_ptr<const WmsSourceSnapshot>(new WmsSourceSnapshot(std::move(record))));
 }
@@ -431,7 +501,7 @@ Result<std::shared_ptr<const LayerSource>> WmsSourceFactory::CreateLayer(const W
     {
         return Output::Failure(WmsFailure());
     }
-    if (selection.format != "image/png")
+    if (!IsPngMediaType(selection.format))
     {
         return Output::Failure(WmsFailure(StatusCode::UnsupportedInput));
     }

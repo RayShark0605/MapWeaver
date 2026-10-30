@@ -1,3 +1,4 @@
+#include "HeadlessTestMain.h"
 #include "MapController.h"
 #include "MapLayerModel.h"
 #include "ServiceBrowserModel.h"
@@ -37,6 +38,29 @@ class MapControllerTests final : public QObject
 {
     Q_OBJECT
 private slots:
+    void GeographicOnlyExtentWorksForAddAndFit()
+    {
+        GuiFixture fixture;
+        QVERIFY(fixture.session);
+        const auto source = fixture.Discover(QStringLiteral("/gui/geographic-only/capabilities"));
+        QVERIFY(source);
+        MapController controller(fixture.runtime, fixture.session);
+        QVERIFY(controller.SetViewport(QSize(240, 120), 1.0).IsSuccess());
+        QVERIFY(controller.AddLayer(GuiFixture::Select(source)).IsSuccess());
+        QVERIFY(WaitFrame(controller));
+        const auto instance = controller.GetScene()->layers.front().source->GetInstanceId();
+        const auto firstGeneration = controller.GetGeneration();
+        QVERIFY(controller.FitLayer(instance).IsSuccess());
+        QVERIFY(QTest::qWaitFor([&] { return controller.GetGeneration() > firstGeneration; }, 5000));
+        QVERIFY(WaitFrame(controller));
+        const auto fittedGeneration = controller.GetGeneration();
+        QVERIFY(controller.FitAllLayers().IsSuccess());
+        QVERIFY(QTest::qWaitFor([&] { return controller.GetGeneration() > fittedGeneration; }, 5000));
+        QVERIFY(WaitFrame(controller));
+        QCOMPARE(controller.GetWorkState(), MapWorkState::Ready);
+        controller.PrepareClose();
+        QVERIFY(fixture.Close());
+    }
     void GlobalGeographicExtentFitsViewport_data()
     {
         QTest::addColumn<QSize>("logicalSize");
@@ -480,6 +504,7 @@ private slots:
         QVERIFY(controller.AddLayer(GuiFixture::Select(bad)).IsSuccess());
         QVERIFY(WaitFrame(controller));
         QCOMPARE(controller.GetWorkState(), MapWorkState::Partial);
+        QCOMPARE(controller.GetWorkStatus().GetCode(), StatusCode::PartialResult);
         QVERIFY(controller.IsFrameCurrent());
         const auto partial = controller.GetFrame();
         QVERIFY(layers.data(layers.index(0, 0), Qt::ToolTipRole).toString().contains(QStringLiteral("失败")));
@@ -491,6 +516,7 @@ private slots:
                                 },
                                 5000));
         QCOMPARE(controller.GetFrame(), partial);
+        QVERIFY(!controller.GetWorkStatus().IsSuccess());
         QVERIFY(!controller.IsFrameCurrent());
         QVERIFY(controller.GetStatusText().contains(QStringLiteral("失败")));
         QVERIFY(controller.GetStatusText().contains(QStringLiteral("旧图")));
@@ -583,5 +609,5 @@ private slots:
         QVERIFY(fixture.Close());
     }
 };
-QTEST_MAIN(MapControllerTests)
+MAPWEAVER_HEADLESS_TEST_MAIN(MapControllerTests)
 #include "MapControllerTests.moc"

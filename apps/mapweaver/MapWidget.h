@@ -12,6 +12,13 @@ namespace app
 {
 class MapController;
 class ServiceBrowserModel;
+/** @brief 与QGIS常用导航一致：左键按所选工具操作，中键始终临时平移。 */
+enum class MapNavigationTool
+{
+    Pan,
+    ZoomIn,
+    ZoomOut
+};
 /** @brief 画布的实际绘制输入；矩阵把原图物理像素映到控件物理像素，不是核心新帧。 */
 struct MapPresentation
 {
@@ -34,9 +41,13 @@ public:
     MapWidget(MapController* controller, ServiceBrowserModel* browser = nullptr, QWidget* parent = nullptr);
     ~MapWidget() override;
     MapPresentation GetPresentation() const;
-    Status Zoom(double factor); ///< 工具按钮以实际地图矩形中心缩放，factor小于1表示放大。
+    Status Zoom(double factor); ///< 以实际地图矩形中心缩放，factor小于1表示放大。
+    void SetNavigationTool(MapNavigationTool tool); ///< 只切换输入工具，不隐式提交地图请求。
     /** @brief 安装窗口统一加入入口；回调只在GUI线程执行，其捕获须由宿主保持到画布销毁。 */
     void SetAddHandler(std::function<Status(const WmsLayerSelection&)> handler);
+
+signals:
+    void PointerPositionChanged(const QPointF& position, bool valid); ///< 地图显示轴/原单位；留白和离开画布时valid为false。
 
 protected:
     bool event(QEvent* event) override;
@@ -59,6 +70,7 @@ private:
     QRectF GetTargetRect() const;
     Status ZoomAt(double factor, const QPointF& logicalPosition);
     void UpdatePan(const QPointF& logicalPosition);
+    void UpdateCursor();
 };
 } // namespace app
 } // namespace mapweaver

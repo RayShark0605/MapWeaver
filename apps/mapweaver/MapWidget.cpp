@@ -54,6 +54,10 @@ struct MapWidget::Private
     QString imageDiagnostic;
     bool dragging = false;
     bool dragMoved = false;
+    bool zoomGesture = false;
+    Qt::MouseButton dragButton = Qt::NoButton;
+    MapNavigationTool tool = MapNavigationTool::Pan;
+    QPointF currentPosition;
     QPointF pressPosition;
     ViewSpec pressView;
     double pressDevicePixelRatio = 1.0;
@@ -79,7 +83,8 @@ MapWidget::MapWidget(MapController* controller, ServiceBrowserModel* browser, QW
         connect(controller, &MapController::NavigationCanceled, this, [this]
                 {
                     state->dragging = false;
-                    setCursor(Qt::OpenHandCursor);
+                    state->dragButton = Qt::NoButton;
+                    UpdateCursor();
                     update();
                 });
     }
@@ -179,15 +184,21 @@ void MapWidget::paintEvent(QPaintEvent*)
         painter.drawImage(QPointF(0.0, 0.0), presentation.image);
         painter.restore();
     }
-    const auto status = !state->imageDiagnostic.isEmpty() ? state->imageDiagnostic : state->controller ? state->controller->GetStatusText()
-                                                                                                       : QStringLiteral("地图控制器不可用");
-    const QRect statusRect(8, 8, std::max(0, width() - 16), 52);
-    painter.fillRect(statusRect, QColor(255, 255, 255, 225));
-    painter.setPen(palette().text().color());
-    painter.drawText(statusRect.adjusted(5, 3, -5, -3), Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap, status);
+    if (!state->imageDiagnostic.isEmpty())
+    {
+        painter.setPen(palette().text().color());
+        painter.drawText(rect().adjusted(12, 12, -12, -12), Qt::AlignTop | Qt::TextWordWrap, state->imageDiagnostic);
+    }
     if (presentation.image.isNull() && state->controller && !state->controller->GetTargetView())
     {
-        painter.drawText(rect().adjusted(12, 70, -12, -12), Qt::AlignCenter | Qt::TextWordWrap, QStringLiteral("发现WMS服务能力，在图层下选择完整来源后加入地图。\n需要可靠范围；不会自动猜测世界范围或修改来源CRS。"));
+        painter.setPen(palette().placeholderText().color());
+        painter.drawText(rect().adjusted(12, 12, -12, -12), Qt::AlignCenter | Qt::TextWordWrap, QStringLiteral("在浏览器中连接服务，然后双击图层或将图层拖到这里"));
+    }
+    if (state->dragging && state->zoomGesture)
+    {
+        painter.setPen(QPen(QColor(47, 118, 171), 1, Qt::DashLine));
+        painter.setBrush(QColor(70, 140, 190, 35));
+        painter.drawRect(QRectF(state->pressPosition, state->currentPosition).normalized().intersected(GetTargetRect()));
     }
 }
 void MapWidget::UpdateViewport()
@@ -204,6 +215,10 @@ bool MapWidget::event(QEvent* event)
     if (type == QEvent::DevicePixelRatioChange)
     {
         UpdateViewport();
+    }
+    if (type == QEvent::Leave)
+    {
+        emit PointerPositionChanged({}, false);
     }
     return handled;
 }
@@ -230,7 +245,7 @@ QRectF MapWidget::GetTargetRect() const
 }
 void MapWidget::mousePressEvent(QMouseEvent* event)
 {
-    if (event->button() != Qt::LeftButton || !state->controller || !InsideWidget(*this, event->position()) || !GetTargetRect().contains(event->position()) || state->controller->GetWorkState() == MapWorkState::Closing)
+    if ((event->button() != Qt::LeftButton && event->button() != Qt::MiddleButton) || !state->controller || !InsideWidget(*this, event->position()) || !GetTargetRect().contains(event->position()) || state->controller->GetWorkState() == MapWorkState::Closing)
     {
         event->ignore();
         return;
@@ -241,7 +256,10 @@ void MapWidget::mousePressEvent(QMouseEvent* event)
     state->pressDevicePixelRatio = devicePixelRatioF();
     state->dragging = true;
     state->dragMoved = false;
-    setCursor(Qt::ClosedHandCursor);
+    state->currentPosition = event->position();
+    state->dragButton = event->button();
+    state->zoomGesture = event->button() == Qt::LeftButton && state->tool != MapNavigationTool::Pan;
+    setCursor(state->zoomGesture ? Qt::CrossCursor : Qt::ClosedHandCursor);
     event->accept();
 }
 void MapWidget::UpdatePan(const QPointF& logicalPosition)
@@ -264,27 +282,95 @@ void MapWidget::UpdatePan(const QPointF& logicalPosition)
 }
 void MapWidget::mouseMoveEvent(QMouseEvent* event)
 {
-    if (!state->dragging || !event->buttons().testFlag(Qt::LeftButton))
+    const auto target = state->controller ? state->controller->GetTargetView() : nullptr;
+    const auto rectangle = GetTargetRect();
+    if (target && rectangle.contains(event->position()))
+    {
+        const auto point = (event->position() - rectangle.topLeft()) * devicePixelRatioF();
+        const auto& grid = target->grid.transform;
+        const QPointF coordinates(grid[0] + point.x() * grid[1] + point.y() * grid[2], grid[3] + point.x() * grid[4] + point.y() * grid[5]);
+        emit PointerPositionChanged(coordinates, std::isfinite(coordinates.x()) && std::isfinite(coordinates.y()));
+    }
+    else
+    {
+        emit PointerPositionChanged({}, false);
+    }
+    if (!state->dragging || !event->buttons().testFlag(state->dragButton))
     {
         event->ignore();
         return;
     }
-    UpdatePan(event->position());
+    if (state->zoomGesture)
+    {
+        state->currentPosition = event->position();
+        update();
+    }
+    else
+    {
+        UpdatePan(event->position());
+    }
     event->accept();
 }
 void MapWidget::mouseReleaseEvent(QMouseEvent* event)
 {
-    if (event->button() != Qt::LeftButton || !state->dragging || !state->controller)
+    if (event->button() != state->dragButton || !state->dragging || !state->controller)
     {
         event->ignore();
         return;
     }
-    UpdatePan(event->position());
+    if (state->zoomGesture)
+    {
+        const auto targetRect = GetTargetRect();
+        const auto rectangle = QRectF(state->pressPosition, event->position()).normalized().intersected(targetRect);
+        state->dragging = false;
+        if (rectangle.width() >= 5.0 && rectangle.height() >= 5.0)
+        {
+            auto view = state->pressView;
+            const auto point = (rectangle.center() - targetRect.topLeft()) * state->pressDevicePixelRatio;
+            const auto centerX = view.grid.transform[0] + point.x() * view.grid.transform[1] + point.y() * view.grid.transform[2];
+            const auto centerY = view.grid.transform[3] + point.x() * view.grid.transform[4] + point.y() * view.grid.transform[5];
+            const auto boxFactor = std::max(rectangle.width() / targetRect.width(), rectangle.height() / targetRect.height());
+            const auto factor = state->tool == MapNavigationTool::ZoomOut ? 1.0 / boxFactor : boxFactor;
+            for (const auto index : {1, 2, 4, 5})
+            {
+                view.grid.transform[static_cast<std::size_t>(index)] *= factor;
+            }
+            view.grid.transform[0] = centerX - (view.grid.numColumns * view.grid.transform[1] + view.grid.numRows * view.grid.transform[2]) / 2.0;
+            view.grid.transform[3] = centerY - (view.grid.numColumns * view.grid.transform[4] + view.grid.numRows * view.grid.transform[5]) / 2.0;
+            detail::MakeGridExpressible(view.grid);
+            state->controller->PreviewNavigation(view);
+        }
+        else
+        {
+            ZoomAt(state->tool == MapNavigationTool::ZoomIn ? 0.5 : 2.0, state->pressPosition);
+        }
+    }
+    else
+    {
+        UpdatePan(event->position());
+    }
     state->dragging = false;
-    setCursor(Qt::OpenHandCursor);
+    state->dragButton = Qt::NoButton;
+    UpdateCursor();
     state->controller->CommitNavigation();
     event->accept();
     update();
+}
+void MapWidget::SetNavigationTool(const MapNavigationTool tool)
+{
+    if (state->dragging && state->controller)
+    {
+        state->controller->Cancel();
+    }
+    state->dragging = false;
+    state->tool = tool;
+    UpdateCursor();
+    setFocus();
+    update();
+}
+void MapWidget::UpdateCursor()
+{
+    setCursor(state->tool == MapNavigationTool::Pan ? Qt::OpenHandCursor : Qt::CrossCursor);
 }
 Status MapWidget::ZoomAt(const double factor, const QPointF& logicalPosition)
 {

@@ -66,6 +66,8 @@ class FixtureServers:
                         content = content.replace(b"<Title>Named parent</Title>", b'<Title>&lt;img src="https://maps.example.invalid/label.png"&gt;</Title>')
                     if "/engineering/" in route:
                         content = content.replace(b"CRS:84", b"LOCAL:fixture")
+                    if "/geographic-only/" in route:
+                        content = re.sub(rb"<BoundingBox\b[^>]*/>", b"", content)
                     if "/noextent/" in route:
                         content = re.sub(rb"<BoundingBox\b[^>]*/>", b"", content)
                         content = re.sub(rb"<EX_GeographicBoundingBox>.*?</EX_GeographicBoundingBox>", b"", content, flags=re.S)

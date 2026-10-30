@@ -1,4 +1,5 @@
 #include "MainWindow.h"
+#include "ProxySettingsStore.h"
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QDir>
@@ -23,6 +24,9 @@ int main(int numArguments, char* arguments[])
     const auto configPath = parser.isSet(configOption) ? parser.value(configOption) : QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation) + QStringLiteral("/connections.json");
     const auto resourcePath = parser.isSet(resourcesOption) ? QDir(parser.value(resourcesOption)).absolutePath() : QDir(QCoreApplication::applicationDirPath()).absoluteFilePath(QStringLiteral("../share/mapweaver"));
     mapweaver::RuntimeOptions options;
+    mapweaver::app::ProxySettingsStore proxyStore;
+    proxyStore.Load(configPath); // 缺失/损坏使用System；窗口显示诊断，不覆盖原文件。
+    options.proxyOptions = proxyStore.GetOptions();
     options.resourceLocations.resourceDirectory = resourcePath.toStdString();
     const auto created = mapweaver::Runtime::Create(options);
     if (!created.IsSuccess())

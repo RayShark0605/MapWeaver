@@ -3,6 +3,7 @@
 #include "QtNotificationContext.h"
 #include "ServiceBrowserModel.h"
 #include "ViewGeometry.h"
+#include "wms/WmsSourceBounds.h"
 #include <QPointer>
 #include <QTimer>
 #include <algorithm>
@@ -135,33 +136,8 @@ Result<ViewSpec> ExtentView(const std::shared_ptr<const CrsSnapshot>& crs, const
 }
 Result<std::array<double, 4>> SourceExtent(const LayerSource& source)
 {
-    using Output = Result<std::array<double, 4>>;
-    const auto& selection = source.GetSelection();
-    if (!selection.source || !selection.layerId || selection.layerId > selection.source->GetLayers().size())
-    {
-        return Output::Failure(MapError(StatusCode::InvalidArgument, "来源未关联合法图层"));
-    }
-    const auto& layer = selection.source->GetLayers()[static_cast<std::size_t>(selection.layerId - 1)];
-    const auto found = std::find_if(layer.boundingBoxes.begin(), layer.boundingBoxes.end(), [&](const WmsBoundingBox& box)
-                                    {
-                                        return box.crsIdentifier == selection.crsIdentifier;
-                                    });
-    if (found == layer.boundingBoxes.end() || !ValidExtent(found->bounds))
-    {
-        return Output::Failure(MapError(StatusCode::NotReady, "该来源请求CRS没有可直接使用的有限范围，请明确输入地图范围"));
-    }
-    auto bounds = found->bounds;
-    if (selection.source->GetVersion() == WmsVersion::V130)
-    {
-        const auto mapped = source.GetCrs()->GetDefaultDisplayMapping();
-        if (!mapped.IsSuccess())
-        {
-            return Output::Failure(mapped.GetStatus());
-        }
-        const auto& mapping = *mapped.GetValue();
-        bounds = {{mapping.xSign > 0 ? found->bounds[mapping.xAxisIndex] : -found->bounds[mapping.xAxisIndex + 2], mapping.ySign > 0 ? found->bounds[mapping.yAxisIndex] : -found->bounds[mapping.yAxisIndex + 2], mapping.xSign > 0 ? found->bounds[mapping.xAxisIndex + 2] : -found->bounds[mapping.xAxisIndex], mapping.ySign > 0 ? found->bounds[mapping.yAxisIndex + 2] : -found->bounds[mapping.yAxisIndex]}};
-    }
-    return Output::Success(bounds);
+    const auto extent = mapweaver::detail::GetWmsSourceDisplayBounds(source);
+    return extent.GetStatus().GetCode() == StatusCode::NotReady ? Result<std::array<double, 4>>::Failure(MapError(StatusCode::NotReady, "该来源请求CRS没有可直接使用的有限范围，请明确输入地图范围")) : extent;
 }
 bool SameConnectionInput(const ConnectionRecord& record, const WmsConnectionSpec& original)
 {
@@ -1011,6 +987,10 @@ QString MapController::GetStatusText() const
 const Status& MapController::GetLastStatus() const noexcept
 {
     return state->lastStatus;
+}
+const Status& MapController::GetWorkStatus() const noexcept
+{
+    return state->completionStatus;
 }
 QSize MapController::GetPhysicalSize() const noexcept
 {

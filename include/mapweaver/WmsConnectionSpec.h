@@ -5,7 +5,7 @@
 
 namespace mapweaver
 {
-/** @brief 本批次支持的WMS版本；首选值不覆盖服务返回的实际版本。 */
+/** @brief 本批次支持的WMS版本；实际响应决定快照版本与后续请求轴序。 */
 enum class WmsVersion
 {
     V111,
@@ -27,7 +27,7 @@ struct CrsAliasBinding
 struct WmsConnectionSpec
 {
     std::string url;
-    WmsVersion preferredVersion = WmsVersion::V130;
+    WmsVersion preferredVersion = WmsVersion::V130; ///< 无显式URL版本时的协商起点；完整能力链接中的版本自动采用。
     bool allowHttp = false; ///< 是否允许直接提供HTTP入口；服务声明地址及HTTP(S)跳转默认兼容混用。
     std::vector<CrsAliasBinding> crsAliases;
 };

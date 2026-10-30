@@ -44,7 +44,10 @@ enum class StatusCode
     PartialResult, ///< 新帧含合法内容及独立来源失败；不等价于完整成功。
     NoCoordinateOperation, ///< 无满足所选参考/资源策略的可用坐标操作。
     UnprovenGeometry, ///< 不能建立本次可用的映射/网格，不当作自然透明。
-    AccuracyNotAchieved ///< 数值积分或映射未达到本次声明的精度，不发布近似成功。
+    AccuracyNotAchieved, ///< 数值积分或映射未达到本次声明的精度，不发布近似成功。
+    ProxyResolutionFailed, ///< 系统代理配置/自动解析失败，不伪装为成功直连。
+    ProxyAuthenticationFailed, ///< 代理认证被拒绝，不作为源站认证失败。
+    ProxyConnectionFailed ///< 无法建立所选代理连接，不静默回退直连。
 };
 
 /** @brief 状态发生的操作阶段；None表示没有错误阶段。 */

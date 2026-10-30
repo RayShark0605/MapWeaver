@@ -1,3 +1,4 @@
+#include "HeadlessTestMain.h"
 #include "MapViewDialog.h"
 #include "MapController.h"
 #include "GuiFixture.h"
@@ -121,5 +122,5 @@ private slots:
         QVERIFY(fixture.Close());
     }
 };
-QTEST_MAIN(MapViewDialogTests)
+MAPWEAVER_HEADLESS_TEST_MAIN(MapViewDialogTests)
 #include "MapViewDialogTests.moc"

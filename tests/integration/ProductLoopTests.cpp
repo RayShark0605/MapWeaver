@@ -1,3 +1,4 @@
+#include "../gui/HeadlessTestMain.h"
 #include "MainWindow.h"
 #include "MapController.h"
 #include "MapWidget.h"
@@ -165,5 +166,5 @@ private slots:
         QVERIFY(file.commit());
     }
 };
-QTEST_MAIN(ProductLoopTests)
+MAPWEAVER_HEADLESS_TEST_MAIN(ProductLoopTests)
 #include "ProductLoopTests.moc"

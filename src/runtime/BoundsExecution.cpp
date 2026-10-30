@@ -1,6 +1,7 @@
 #include "RuntimeState.h"
 #include "../crs/ProjectionOperation.h"
 #include "../wms/WmsSource.h"
+#include "../wms/WmsSourceBounds.h"
 #include <mapweaver/BoundsSnapshot.h>
 #include <algorithm>
 #include <cmath>
@@ -67,26 +68,17 @@ WorkResult ExecuteBounds(const std::shared_ptr<BoundsRecord>& record, const Reso
         {
             return WorkResult::Failure(TaskOutcomeKind::Bounds, context.GetStopStatus());
         }
-        const auto& selection = source->GetSelection();
-        const auto& layer = selection.source->GetLayers()[static_cast<std::size_t>(selection.layerId - 1)];
-        const auto found = std::find_if(layer.boundingBoxes.begin(), layer.boundingBoxes.end(), [&](const WmsBoundingBox& box)
+        const auto extent = GetWmsSourceDisplayBounds(*source);
+        if (!extent.IsSuccess())
         {
-            return box.crsIdentifier == selection.crsIdentifier;
-        });
-        if (found == layer.boundingBoxes.end())
-        {
-            return WorkResult::Failure(TaskOutcomeKind::Bounds, BoundsError(StatusCode::NotReady));
+            return WorkResult::Failure(TaskOutcomeKind::Bounds, extent.GetStatus());
         }
-        auto input = found->bounds;
-        if (selection.source->GetVersion() != WmsVersion::V130)
+        const auto sourceMapping = source->GetCrs()->GetDefaultDisplayMapping();
+        if (!sourceMapping.IsSuccess())
         {
-            const auto mapping = source->GetCrs()->GetDefaultDisplayMapping();
-            if (!mapping.IsSuccess())
-            {
-                return WorkResult::Failure(TaskOutcomeKind::Bounds, mapping.GetStatus());
-            }
-            input = DisplayToNative(input, *mapping.GetValue());
+            return WorkResult::Failure(TaskOutcomeKind::Bounds, sourceMapping.GetStatus());
         }
+        const auto input = DisplayToNative(*extent.GetValue(), *sourceMapping.GetValue());
         const auto operation = ProjectionOperation::Create(*source->GetCrs(), *record->spec.targetCrs, *resources.GetValue(), ledger, context);
         if (!operation.IsSuccess())
         {

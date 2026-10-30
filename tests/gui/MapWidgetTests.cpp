@@ -1,3 +1,4 @@
+#include "HeadlessTestMain.h"
 #include "MapWidget.h"
 #include "MapController.h"
 #include "ServiceBrowserModel.h"
@@ -512,5 +513,5 @@ private slots:
         QVERIFY(fixture.Close());
     }
 };
-QTEST_MAIN(MapWidgetTests)
+MAPWEAVER_HEADLESS_TEST_MAIN(MapWidgetTests)
 #include "MapWidgetTests.moc"

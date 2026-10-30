@@ -1,4 +1,6 @@
 #include "ServiceBrowserModel.h"
+#include "image/PngFormat.h"
+#include "UiIcons.h"
 #include <QColor>
 #include <QDataStream>
 #include <QIODevice>
@@ -19,7 +21,7 @@ Status BrowserError(const StatusCode code, const char* text)
 }
 bool SameRequest(const ConnectionRecord& first, const ConnectionRecord& second)
 {
-    if (first.protocol != second.protocol || first.url != second.url || first.preferredVersion != second.preferredVersion || first.allowHttp != second.allowHttp || first.crsAliases.size() != second.crsAliases.size())
+    if (first.protocol != second.protocol || first.url != second.url || first.preferredVersion != second.preferredVersion || first.crsAliases.size() != second.crsAliases.size())
     {
         return false;
     }
@@ -46,7 +48,7 @@ bool MatchesSource(const ConnectionRecord& connection, const WmsSourceSnapshot& 
 }
 QString DescribeDiagnostic(const WmsDiagnostic& diagnostic)
 {
-    const QStringList codes{QStringLiteral("非规范服务标签"), QStringLiteral("缺少显示标题"), QStringLiteral("无效范围"), QStringLiteral("子层覆盖同名样式"), QStringLiteral("重复等价样式"), QStringLiteral("样式声明冲突"), QStringLiteral("图层元数据无效"), QStringLiteral("继承元数据无效"), QStringLiteral("兼容安全的Vendor声明")};
+    const QStringList codes{QStringLiteral("非规范服务标签"), QStringLiteral("缺少显示标题"), QStringLiteral("无效范围"), QStringLiteral("子层覆盖同名样式"), QStringLiteral("重复等价样式"), QStringLiteral("样式声明冲突"), QStringLiteral("图层元数据无效"), QStringLiteral("继承元数据无效"), QStringLiteral("兼容安全的Vendor声明"), QStringLiteral("按已登记ESRI定义兼容服务CRS标识")};
     const QStringList fields{QStringLiteral("ServiceName"), QStringLiteral("Title"), QStringLiteral("Name"), QStringLiteral("Style"), QStringLiteral("CRS"), QStringLiteral("Bounds"), QStringLiteral("Dimension"), QStringLiteral("RequestConstraint"), QStringLiteral("Doctype")};
     const QStringList actions{QStringLiteral("保留并警告"), QStringLiteral("只替换显示标签"), QStringLiteral("忽略该字段"), QStringLiteral("使用子层声明"), QStringLiteral("合并等价项"), QStringLiteral("禁用受影响候选")};
     return QStringLiteral("%1 · %2 · %3：%4；%5（%6次）").arg(diagnostic.severity == WmsDiagnosticSeverity::Warning ? QStringLiteral("警告") : QStringLiteral("提示"), diagnostic.layerId ? QStringLiteral("图层 #%1").arg(diagnostic.layerId) : QStringLiteral("服务"), fields.value(static_cast<int>(diagnostic.field)), codes.value(static_cast<int>(diagnostic.code)), actions.value(static_cast<int>(diagnostic.action))).arg(diagnostic.numOccurrences);
@@ -59,8 +61,8 @@ struct ServiceBrowserModel::Private
     {
         Root,
         Connection,
+        Failure,
         Layer,
-        Parameter,
         Diagnostics,
         Diagnostic
     };
@@ -85,7 +87,6 @@ struct ServiceBrowserModel::Private
         int styleIndex = -1;
         int formatIndex = -1;
         int crsIndex = -1;
-        int nextParameter = 0;
         QString label;
         bool fetched = false;
         std::vector<std::unique_ptr<Node>> children;
@@ -96,6 +97,12 @@ struct ServiceBrowserModel::Private
     QUuid modelIdentity = QUuid::createUuid();
     std::uint64_t nextRevision = 1;
     std::uint64_t nextToken = 1;
+    std::shared_ptr<const CrsSnapshot> preferredCrs;
+    const QIcon serviceIcon = GetUiIcon(UiIcon::Crs);
+    const QIcon connectionIcon = GetUiIcon(UiIcon::Connection);
+    const QIcon folderIcon = GetUiIcon(UiIcon::Folder);
+    const QIcon layerIcon = GetUiIcon(UiIcon::Raster);
+    const QIcon informationIcon = GetUiIcon(UiIcon::Information);
 
     Connection* Find(const QUuid& id) const
     {
@@ -123,49 +130,56 @@ struct ServiceBrowserModel::Private
     {
         return node.connection->source->GetLayers()[node.layerIndex];
     }
-    int Count(const Node& node, const int parameter) const
+    void MakeFailureNode(Node& parent)
     {
-        if (parameter == 0)
-        {
-            return static_cast<int>(Layer(node).styles.size()) + 1;
-        }
-        if (parameter == 1)
-        {
-            return static_cast<int>(node.connection->source->GetFormats().size());
-        }
-        return static_cast<int>(Layer(node).GetCrsIdentifiers().size());
+        const auto& status = parent.connection->status;
+        const auto description = status.GetCode() == StatusCode::HttpError ? QStringLiteral("服务器拒绝了请求")
+            : status.GetCode() == StatusCode::ProxyResolutionFailed ? QStringLiteral("无法读取或解析系统代理，请检查代理设置")
+            : status.GetCode() == StatusCode::ProxyAuthenticationFailed ? QStringLiteral("代理认证失败，请检查用户名和密码")
+            : status.GetCode() == StatusCode::ProxyConnectionFailed ? QStringLiteral("无法连接代理，请检查代理是否运行及地址端口")
+            : status.GetCode() == StatusCode::DeadlineExceeded ? QStringLiteral("连接或发现超时")
+            : status.GetCode() == StatusCode::TlsValidationFailed ? QStringLiteral("无法验证服务器证书")
+            : status.GetCode() == StatusCode::TransportError ? QStringLiteral("无法连接服务器")
+            : status.GetCode() == StatusCode::InvalidCapabilities ? QStringLiteral("无法解析服务能力文档")
+            : status.GetCode() == StatusCode::UnexpectedResponse ? QStringLiteral("服务器未返回WMS能力文档")
+            : QStringLiteral("未能发现服务能力");
+        MakeNode(parent.children, &parent, Kind::Failure, parent.connection, description + QStringLiteral("：") + QString::fromStdString(status.GetDiagnostic()))->fetched = true;
     }
-    void Choose(Node& node, const int parameter, const int value)
-    {
-        if (parameter == 0)
-        {
-            node.styleIndex = value;
-        }
-        else if (parameter == 1)
-        {
-            node.formatIndex = value;
-        }
-        else
-        {
-            node.crsIndex = value;
-        }
-        node.nextParameter = parameter + 1;
-    }
-    void CollapseSingletons(Node& node)
+    void InitializeSelection(Node& node)
     {
         if (Layer(node).name.empty())
         {
-            node.nextParameter = 3;
             return;
         }
-        while (node.nextParameter < 3 && Count(node, node.nextParameter) == 1)
+        node.styleIndex = 0;
+        const auto& formats = node.connection->source->GetFormats();
+        auto png = std::find(formats.begin(), formats.end(), "image/png");
+        if (png == formats.end())
         {
-            Choose(node, node.nextParameter, 0);
+            png = std::find_if(formats.begin(), formats.end(), mapweaver::detail::IsPngMediaType);
         }
-    }
-    int ParameterCount(const Node& node) const
-    {
-        return node.nextParameter < 3 && !Layer(node).name.empty() ? Count(node, node.nextParameter) : 0;
+        node.formatIndex = png == formats.end() ? -1 : static_cast<int>(png - formats.begin());
+        int bestRank = 1000;
+        const auto& identifiers = Layer(node).GetCrsIdentifiers();
+        for (std::size_t index = 0; index < identifiers.size(); index++)
+        {
+            const auto found = node.connection->crsCandidates.find(identifiers[index]);
+            if (found == node.connection->crsCandidates.end())
+            {
+                continue;
+            }
+            const auto& candidate = node.connection->source->GetCrsCandidates()[found->second];
+            if (!candidate.status.IsSuccess() || !candidate.crs || !candidate.crs->GetDefaultDisplayMapping().IsSuccess())
+            {
+                continue;
+            }
+            const int rank = preferredCrs && candidate.crs->GetCanonicalWkt() == preferredCrs->GetCanonicalWkt() ? 0 : identifiers[index] == "CRS:84" ? 10 : identifiers[index] == "EPSG:4326" ? 20 : 100;
+            if (rank < bestRank)
+            {
+                bestRank = rank;
+                node.crsIndex = static_cast<int>(index);
+            }
+        }
     }
     int ChildCount(const Node& node) const
     {
@@ -177,7 +191,7 @@ struct ServiceBrowserModel::Private
         {
             return static_cast<int>(node.connection->source->GetDiagnostics().size());
         }
-        int count = node.kind == Kind::Layer || node.kind == Kind::Parameter ? ParameterCount(node) : 0;
+        int count = 0;
         if (node.kind == Kind::Connection || node.kind == Kind::Layer)
         {
             const auto parentId = node.kind == Kind::Layer ? Layer(node).layerId : 0;
@@ -199,18 +213,26 @@ struct ServiceBrowserModel::Private
         {
             return Result<WmsLayerSelection>::Failure(BrowserError(code, text));
         };
-        if (!node || !node->connection || !node->connection->source || (node->kind != Kind::Layer && node->kind != Kind::Parameter))
+        if (!node || !node->connection || !node->connection->source || node->kind != Kind::Layer)
         {
-            return failed(StatusCode::NotReady, "请选择图层下的完整来源组合");
+            return failed(StatusCode::NotReady, "请选择要添加的地图图层");
         }
         const auto& layer = Layer(*node);
         if (!layer.metadataStatus.IsSuccess())
         {
             return Result<WmsLayerSelection>::Failure(layer.metadataStatus);
         }
-        if (layer.name.empty() || node->nextParameter != 3 || node->styleIndex < 0 || node->formatIndex < 0 || node->crsIndex < 0)
+        if (layer.name.empty())
         {
-            return failed(StatusCode::NotReady, "参数尚未完整，或所选节点只是分组");
+            return failed(StatusCode::NotReady, "这是图层分组，请选择其中的地图图层");
+        }
+        if (node->formatIndex < 0)
+        {
+            return failed(StatusCode::UnsupportedInput, "服务没有提供当前可读取的PNG地图格式");
+        }
+        if (node->crsIndex < 0)
+        {
+            return failed(StatusCode::InvalidCrs, "该图层没有可解释的二维坐标系，无法确定正确地图位置");
         }
         if (node->styleIndex > 0 && !layer.styles[static_cast<std::size_t>(node->styleIndex - 1)].metadataStatus.IsSuccess())
         {
@@ -223,14 +245,14 @@ struct ServiceBrowserModel::Private
         selection.styleName = node->styleIndex == 0 ? std::string() : layer.styles[static_cast<std::size_t>(node->styleIndex - 1)].name;
         selection.format = selection.source->GetFormats()[static_cast<std::size_t>(node->formatIndex)];
         selection.crsIdentifier = layer.GetCrsIdentifiers()[static_cast<std::size_t>(node->crsIndex)];
-        if (selection.format != "image/png")
+        if (!mapweaver::detail::IsPngMediaType(selection.format))
         {
             return failed(StatusCode::UnsupportedInput, "当前批次尚未支持此真实图像格式");
         }
         const auto candidateIndex = node->connection->crsCandidates.find(selection.crsIdentifier);
         if (candidateIndex == node->connection->crsCandidates.end())
         {
-            return failed(StatusCode::InvalidCrs, "该来源CRS尚无可靠解释，请在连接中明确配置");
+            return failed(StatusCode::InvalidCrs, "该图层的坐标系目前无法解释");
         }
         const auto& candidate = selection.source->GetCrsCandidates()[candidateIndex->second];
         if (!candidate.status.IsSuccess() || !candidate.crs)
@@ -250,6 +272,10 @@ struct ServiceBrowserModel::Private
             return node->row == 0 ? QStringLiteral("WMS当前可发现/选择；WMTS仅保存配置，后续批次接入。两种协议只在展示合根。") : node->label + QStringLiteral("后端由后续批次接入；当前只保存连接配置，不伪造地图功能。");
         }
         const auto& connection = *node->connection;
+        if (node->kind == Kind::Failure)
+        {
+            return node->label + QStringLiteral("\n可重新双击连接或使用“连接 / 刷新”重试。\n") + QString::fromStdString(connection.status.GetDiagnostic());
+        }
         if (node->kind == Kind::Diagnostics || node->kind == Kind::Diagnostic)
         {
             return node->label + QStringLiteral("\n这是核心对当前能力快照的处理结果，不表示全部候选或地图请求成功。");
@@ -268,7 +294,7 @@ struct ServiceBrowserModel::Private
             {
                 return QString::fromStdString(connection.status.GetDiagnostic());
             }
-            return QStringLiteral("WMS能力已读取；选择完整参数后加入地图。处理记录：%1项。").arg(connection.source ? connection.source->GetDiagnostics().size() : 0);
+            return QStringLiteral("双击图层或将图层拖入地图即可添加。格式和坐标系自动适配；需要时可选择参数后添加。处理记录：%1项。").arg(connection.source ? connection.source->GetDiagnostics().size() : 0);
         }
         const auto& layer = Layer(*node);
         QString text = QStringLiteral("图层：%1\n请求Name：%2").arg(QString::fromStdString(layer.title), QString::fromStdString(layer.name));
@@ -286,7 +312,7 @@ struct ServiceBrowserModel::Private
             text += QStringLiteral("\n来源请求CRS：%1").arg(QString::fromStdString(layer.GetCrsIdentifiers()[static_cast<std::size_t>(node->crsIndex)]));
         }
         const auto selected = Selection(node);
-        text += selected.IsSuccess() ? QStringLiteral("\n完整来源；加入仍需核心场景准入。") : QStringLiteral("\n不可加入：") + QString::fromStdString(selected.GetStatus().GetDiagnostic());
+        text += selected.IsSuccess() ? QStringLiteral("\n双击或拖入地图即可添加。") : QStringLiteral("\n不可加入：") + QString::fromStdString(selected.GetStatus().GetDiagnostic());
         return text;
     }
 };
@@ -348,6 +374,10 @@ QVariant ServiceBrowserModel::data(const QModelIndex& index, const int role) con
             {
                 return node->label + QStringLiteral("（正在发现）");
             }
+            if (!node->connection->status.IsSuccess() && node->connection->status.GetCode() != StatusCode::NotReady)
+            {
+                return node->label + QStringLiteral("（连接失败）");
+            }
         }
         return node->label;
     }
@@ -359,7 +389,23 @@ QVariant ServiceBrowserModel::data(const QModelIndex& index, const int role) con
     {
         return state->Summary(node);
     }
-    if (role == Qt::ForegroundRole && (node->kind == Private::Kind::Layer || node->kind == Private::Kind::Parameter) && node->nextParameter == 3 && !state->Selection(node).IsSuccess())
+    if (role == Qt::DecorationRole)
+    {
+        if (node->kind == Private::Kind::Root)
+        {
+            return state->serviceIcon;
+        }
+        if (node->kind == Private::Kind::Connection)
+        {
+            return state->connectionIcon;
+        }
+        if (node->kind == Private::Kind::Layer)
+        {
+            return state->Layer(*node).name.empty() ? state->folderIcon : state->layerIcon;
+        }
+        return state->informationIcon;
+    }
+    if (role == Qt::ForegroundRole && node->kind == Private::Kind::Layer && !state->Layer(*node).name.empty() && !state->Selection(node).IsSuccess())
     {
         return QColor(Qt::darkGray);
     }
@@ -412,34 +458,6 @@ void ServiceBrowserModel::fetchMore(const QModelIndex& parent)
             state->MakeNode(node->children, node, Private::Kind::Diagnostic, node->connection, DescribeDiagnostic(diagnostic))->fetched = true;
         }
     }
-    if (node->kind == Private::Kind::Layer || node->kind == Private::Kind::Parameter)
-    {
-        const auto numParameters = state->ParameterCount(*node);
-        for (int value = 0; value < numParameters; value++)
-        {
-            QString label;
-            const auto parameter = node->nextParameter;
-            if (parameter == 0)
-            {
-                label = value == 0 ? QStringLiteral("Style：服务缺省（STYLES=）") : QStringLiteral("Style：%1").arg(QString::fromStdString(state->Layer(*node).styles[static_cast<std::size_t>(value - 1)].name));
-            }
-            else if (parameter == 1)
-            {
-                label = QStringLiteral("Format：%1").arg(QString::fromStdString(node->connection->source->GetFormats()[static_cast<std::size_t>(value)]));
-            }
-            else
-            {
-                label = QStringLiteral("CRS：%1").arg(QString::fromStdString(state->Layer(*node).GetCrsIdentifiers()[static_cast<std::size_t>(value)]));
-            }
-            const auto child = state->MakeNode(node->children, node, Private::Kind::Parameter, node->connection, label);
-            child->layerIndex = node->layerIndex;
-            child->styleIndex = node->styleIndex;
-            child->formatIndex = node->formatIndex;
-            child->crsIndex = node->crsIndex;
-            state->Choose(*child, parameter, value);
-            state->CollapseSingletons(*child);
-        }
-    }
     if (node->kind == Private::Kind::Connection || node->kind == Private::Kind::Layer)
     {
         const auto parentId = node->kind == Private::Kind::Connection ? 0 : state->Layer(*node).layerId;
@@ -452,7 +470,7 @@ void ServiceBrowserModel::fetchMore(const QModelIndex& parent)
                 const auto label = QString::fromStdString(layer.title.empty() ? layer.name : layer.title);
                 const auto child = state->MakeNode(node->children, node, Private::Kind::Layer, node->connection, label);
                 child->layerIndex = layerIndex;
-                state->CollapseSingletons(*child);
+                state->InitializeSelection(*child);
             }
         }
     }
@@ -479,7 +497,11 @@ void ServiceBrowserModel::Rebuild()
             continue;
         }
         const auto root = state->roots[static_cast<std::size_t>(rootIndex)].get();
-        state->MakeNode(root->children, root, Private::Kind::Connection, connection.get(), connection->record.name);
+        const auto node = state->MakeNode(root->children, root, Private::Kind::Connection, connection.get(), connection->record.name);
+        if (connection->record.protocol == ConnectionProtocol::Wms && !connection->loading && !connection->status.IsSuccess() && connection->status.GetCode() != StatusCode::NotReady)
+        {
+            state->MakeFailureNode(*node);
+        }
     }
 }
 QModelIndex ServiceBrowserModel::ConnectionIndex(const QUuid& connectionId) const
@@ -559,6 +581,7 @@ Result<std::uint64_t> ServiceBrowserModel::BeginDiscovery(const QUuid& connectio
     ClearBranch(index);
     connection->revision = state->nextRevision++;
     connection->loading = true;
+    connection->status = BrowserError(StatusCode::NotReady, "正在发现服务能力");
     connection->source.reset();
     connection->childLayers.clear();
     connection->crsCandidates.clear();
@@ -607,6 +630,13 @@ bool ServiceBrowserModel::SetFailure(const QUuid& connectionId, const std::uint6
     connection->loading = false;
     connection->status = status;
     const auto index = ConnectionIndex(connectionId);
+    if (index.isValid())
+    {
+        const auto node = static_cast<Private::Node*>(index.internalPointer());
+        beginInsertRows(index, 0, 0);
+        state->MakeFailureNode(*node);
+        endInsertRows();
+    }
     emit dataChanged(index, index, {Qt::DisplayRole, Qt::ToolTipRole, Qt::StatusTipRole});
     return true;
 }
@@ -629,9 +659,18 @@ std::shared_ptr<const WmsSourceSnapshot> ServiceBrowserModel::GetSource(const QU
     const auto connection = state->Find(connectionId);
     return connection ? connection->source : nullptr;
 }
+Status ServiceBrowserModel::GetDiscoveryStatus(const QUuid& connectionId) const
+{
+    const auto connection = state->Find(connectionId);
+    return connection ? connection->status : BrowserError(StatusCode::InvalidArgument, "连接不存在");
+}
 Result<WmsLayerSelection> ServiceBrowserModel::GetSelection(const QModelIndex& index) const
 {
     return state->Selection(index.isValid() && index.model() == this ? static_cast<Private::Node*>(index.internalPointer()) : nullptr);
+}
+void ServiceBrowserModel::SetPreferredCrs(std::shared_ptr<const CrsSnapshot> crs)
+{
+    state->preferredCrs = std::move(crs);
 }
 QString ServiceBrowserModel::GetSummary(const QModelIndex& index) const
 {

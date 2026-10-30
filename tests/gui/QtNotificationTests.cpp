@@ -1,3 +1,4 @@
+#include "HeadlessTestMain.h"
 #include "QtNotificationContext.h"
 #include "GuiFixture.h"
 #include <QPointer>
@@ -187,5 +188,5 @@ private slots:
         QVERIFY(fixture.Close());
     }
 };
-QTEST_MAIN(QtNotificationTests)
+MAPWEAVER_HEADLESS_TEST_MAIN(QtNotificationTests)
 #include "QtNotificationTests.moc"

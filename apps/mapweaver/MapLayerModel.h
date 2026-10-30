@@ -3,6 +3,8 @@
 #include <mapweaver/SceneLayer.h>
 #include <QAbstractListModel>
 #include <QPointer>
+#include <QIcon>
+#include <QUuid>
 
 namespace mapweaver
 {
@@ -24,12 +26,18 @@ public:
     Qt::ItemFlags flags(const QModelIndex& index) const override;
     bool setData(const QModelIndex& index, const QVariant& value, int role) override;
     QVariant headerData(int section, Qt::Orientation orientation, int role) const override;
+    QStringList mimeTypes() const override;
+    QMimeData* mimeData(const QModelIndexList& indexes) const override;
+    bool dropMimeData(const QMimeData* data, Qt::DropAction action, int row, int column, const QModelIndex& parent) override;
+    Qt::DropActions supportedDropActions() const override;
     std::uint64_t GetInstanceId(const QModelIndex& index) const noexcept; ///< 无有效实例时为0。
 
 private:
     void Synchronize();
     QPointer<MapController> controller;
     std::vector<SceneLayer> layers;
+    QUuid modelIdentity = QUuid::createUuid();
+    QIcon layerIcon;
 };
 } // namespace app
 } // namespace mapweaver

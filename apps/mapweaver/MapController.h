@@ -75,6 +75,7 @@ public:
     bool IsFrameCurrent() const noexcept;
     QString GetStatusText() const;                ///< 普通文本，包含旧图/失败/部分状态，不能当HTML。
     const Status& GetLastStatus() const noexcept; ///< 最近地图控制拒绝；独立发现错误由对应服务节点报告。
+    const Status& GetWorkStatus() const noexcept; ///< 已查询到的任务完成状态；须结合工作终态读取，Loading不是成功。
     QSize GetPhysicalSize() const noexcept;
     bool CanNavigate() const noexcept;
     bool HasPendingNavigation() const noexcept;

@@ -6,6 +6,7 @@ namespace mapweaver
 {
 namespace detail
 {
+class ProxyState;
 /**
  * @brief 匿名GET的私有有界后端，不是公开HTTP客户端或另一套工作线程池。
  * @details Create、Start、Cancel、Close及Poll由同一控制线程串行调用。
@@ -17,7 +18,7 @@ class HttpTransport
 {
 public:
     /** @brief 使用同一Runtime账本及固定预算创建；不加载系统CA或用户配置。 */
-    static Result<std::shared_ptr<HttpTransport>> Create(BudgetLedger ledger, const BudgetLimits& limits);
+    static Result<std::shared_ptr<HttpTransport>> Create(BudgetLedger ledger, const BudgetLimits& limits, std::shared_ptr<ProxyState> proxyState = {});
     ~HttpTransport();
     HttpTransport(const HttpTransport&) = delete;
     HttpTransport& operator=(const HttpTransport&) = delete;

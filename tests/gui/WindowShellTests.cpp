@@ -1,3 +1,4 @@
+#include "HeadlessTestMain.h"
 #include "MainWindow.h"
 #include "ConnectionDialog.h"
 #include <QAction>
@@ -8,6 +9,13 @@
 #include <QPushButton>
 #include <QTemporaryDir>
 #include <QTableWidget>
+#include <QCheckBox>
+#include <QComboBox>
+#include <QDockWidget>
+#include <QToolBar>
+#include <QLabel>
+#include <QStatusBar>
+#include <QStatusTipEvent>
 #include <QTimer>
 #include <QtTest>
 
@@ -18,6 +26,36 @@ class WindowShellTests final : public QObject
 {
     Q_OBJECT
 private slots:
+    void TestEntryIsOffscreenWithoutNativeDialogs()
+    {
+        QCOMPARE(QGuiApplication::platformName(), QStringLiteral("offscreen"));
+        QVERIFY(QCoreApplication::testAttribute(Qt::AA_DontUseNativeDialogs));
+    }
+    void MapStatusSurvivesConnectionAndBrowserNotices()
+    {
+        QTemporaryDir directory;
+        RuntimeOptions options;
+        options.resourceLocations.resourceDirectory = MAPWEAVER_TEST_RESOURCES;
+        const auto created = Runtime::Create(options);
+        QVERIFY(created.IsSuccess());
+        const auto runtime = *created.GetValue();
+        const auto opened = runtime->CreateMapSession();
+        QVERIFY(opened.IsSuccess());
+        MainWindow window(runtime, *opened.GetValue(), directory.filePath(QStringLiteral("connections.json")));
+        window.show();
+        const auto status = window.findChild<QLabel*>(QStringLiteral("mapStatus"));
+        QVERIFY(status);
+        QVERIFY(window.statusBar()->currentMessage().isEmpty()); // 配置提示不能占据并遮住地图状态区域。
+        QVERIFY(status->isVisible());
+        QStatusTipEvent browserTip(QStringLiteral("浏览图层提示"));
+        QApplication::sendEvent(&window, &browserTip);
+        QVERIFY(window.statusBar()->currentMessage().isEmpty());
+        QVERIFY(status->isVisible());
+        QVERIFY(status->text().contains(QStringLiteral("尚未载入地图")));
+        QVERIFY(status->text().contains(QStringLiteral("浏览图层提示")));
+        window.close();
+        QTRY_VERIFY_WITH_TIMEOUT(runtime->Close()->GetState().IsQuiescent(), 5000);
+    }
     void DialogDoesNotTruncateExistingLegalFields()
     {
         ConnectionRecord record;
@@ -36,15 +74,52 @@ private slots:
         name->setText(editedName);
         QCOMPARE(name->text().size(), editedName.size());
         const auto table = dialog.findChild<QTableWidget*>(QStringLiteral("connectionAliases"));
-        const auto identifier = static_cast<QLineEdit*>(table->cellWidget(0, 0));
-        QCOMPARE(identifier->text().size(), static_cast<qsizetype>(record.crsAliases.front().identifier.size()));
+        QVERIFY(table == nullptr); // 简化界面，但必须原样保留已有显式解释。
         dialog.findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
         QCOMPARE(dialog.result(), static_cast<int>(QDialog::Accepted));
         QVERIFY(dialog.GetConnection().name == editedName);
         QVERIFY(dialog.GetConnection().url == record.url);
         QVERIFY(dialog.GetConnection().crsAliases.front().identifier == record.crsAliases.front().identifier);
     }
-    void WindowConnectionEditsNeedExplicitSaveAndCloseIsAsync()
+    void DialogSupportsHttpWithoutTechnicalControls()
+    {
+        ConnectionRecord record;
+        record.name = QStringLiteral("直接HTTP入口");
+        record.url = QStringLiteral("http://maps.example.invalid/wms?VERSION=1.1.1&request=GetCapabilities&service=WMS");
+        record.allowHttp = false; // 存量目录中的旧开关不再给普通用户增加门槛。
+        ConnectionDialog dialog(record);
+        QVERIFY(dialog.findChildren<QCheckBox*>().isEmpty());
+        QVERIFY(dialog.findChild<QTableWidget*>() == nullptr);
+        QCOMPARE(dialog.findChildren<QComboBox*>().size(), 1); // 只保留服务类别，不要求选择协议版本。
+        dialog.findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
+        QCOMPARE(dialog.result(), static_cast<int>(QDialog::Accepted));
+        QVERIFY(dialog.GetConnection().ToWmsConnection().allowHttp);
+    }
+    void WindowHasDockPanelsAndIconTools()
+    {
+        QTemporaryDir directory;
+        RuntimeOptions options;
+        options.resourceLocations.resourceDirectory = MAPWEAVER_TEST_RESOURCES;
+        const auto created = Runtime::Create(options);
+        QVERIFY(created.IsSuccess());
+        const auto runtime = *created.GetValue();
+        const auto opened = runtime->CreateMapSession();
+        QVERIFY(opened.IsSuccess());
+        MainWindow window(runtime, *opened.GetValue(), directory.filePath(QStringLiteral("connections.json")));
+        QVERIFY(window.findChild<QDockWidget*>(QStringLiteral("browserDock")));
+        QVERIFY(window.findChild<QDockWidget*>(QStringLiteral("layersDock")));
+        const auto pan = window.findChild<QAction*>(QStringLiteral("panMap"));
+        QVERIFY(pan && !pan->icon().isNull() && pan->isCheckable());
+        const auto zoomIn = window.findChild<QAction*>(QStringLiteral("zoomIn"));
+        QVERIFY(zoomIn && !zoomIn->icon().isNull() && zoomIn->isCheckable());
+        for (const auto toolbar : window.findChildren<QToolBar*>())
+        {
+            QCOMPARE(toolbar->toolButtonStyle(), Qt::ToolButtonIconOnly);
+        }
+        window.close();
+        QTRY_VERIFY_WITH_TIMEOUT(runtime->Close()->GetState().IsQuiescent(), 5000);
+    }
+    void WindowConnectionEditsPersistAndCloseIsAsync()
     {
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
@@ -75,8 +150,8 @@ private slots:
         });
         window.findChild<QAction*>(QStringLiteral("newConnection"))->trigger();
         QVERIFY(accepted);
-        QVERIFY(window.isWindowModified());
-        QVERIFY(!QFile::exists(path));
+        QVERIFY(!window.isWindowModified());
+        QVERIFY(QFile::exists(path)); // 与QGIS连接编辑一致，确认连接即保存，不再要求另找保存目录按钮。
         window.findChild<QAction*>(QStringLiteral("saveConnections"))->trigger();
         QVERIFY(QFile::exists(path));
         QVERIFY(!window.isWindowModified());
@@ -87,5 +162,5 @@ private slots:
     }
 };
 
-QTEST_MAIN(WindowShellTests)
+MAPWEAVER_HEADLESS_TEST_MAIN(WindowShellTests)
 #include "WindowShellTests.moc"

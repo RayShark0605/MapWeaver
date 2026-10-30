@@ -14,8 +14,8 @@ namespace app
  * @brief 正式服务浏览树；只消费核心能力，不联网、不创建地图实例、不复制参数组合积。
  * @details 所有操作在所属GUI线程调用。每连接发现修订独立；重新发现只撤去该连接的旧选择/
  * 拖放，不使其他连接的完整选择失效，也不修改其他拥有者持有的核心来源。目录更新仍重置
- * 全部模型索引。只在展开时生成当前一层参数候选，
- * 不支持候选保留可见，唯一值压缩后仍保留完整摘要。返回索引/借用记录依附当前模型版本。
+ * 全部模型索引。树只展示真实图层/分组，不展开格式和坐标系的组合积。
+ * 默认参数在节点形成时固定，详细候选仍由原能力快照提供；返回索引依附当前模型版本。
  */
 class ServiceBrowserModel final : public QAbstractItemModel
 {
@@ -47,6 +47,10 @@ public:
     const ConnectionRecord* GetConnection(const QModelIndex& index) const; ///< 借用到下一次目录修改。
     const ConnectionRecord* FindConnection(const QUuid& connectionId) const;
     std::shared_ptr<const WmsSourceSnapshot> GetSource(const QUuid& connectionId) const;
+    /** @return 发现中/尚未发现为NotReady；终态返回真实错误或成功，未知连接为InvalidArgument。 */
+    Status GetDiscoveryStatus(const QUuid& connectionId) const;
+    /** @brief 新形成图层优先使用与当前地图同定义的请求CRS；不改既有选择或拖放内容。 */
+    void SetPreferredCrs(std::shared_ptr<const CrsSnapshot> crs);
     /** @return 仅完整且当前可用的结构化选择；最终来源/场景准入仍由核心验证。 */
     Result<WmsLayerSelection> GetSelection(const QModelIndex& index) const;
     QString GetSummary(const QModelIndex& index) const; ///< 普通文本，不作为HTML执行。

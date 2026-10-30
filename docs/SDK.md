@@ -4,6 +4,24 @@
 
 使用安装组件`CoreSdk`。核心自有代码、公开头文件和调用者保持C++14、无Qt；内部PROJ使用更高标准不向调用者传播。导出目标为`MapWeaver::Core`，具名导入PROJ/SQLite、私有curl/OpenSSL/zlib、Expat、libpng、线程与必要系统库。静态库不承诺任意版本稳定ABI或运行中热卸载。
 
+## 代理配置与更新
+
+核心新增`ProxyOptions`，不包含Qt类型。为避免旧SDK因宿主环境突然改变路由，`RuntimeOptions::proxyOptions`缺省为`ProxyMode::Direct`；**正式桌面应用显式缺省为System**。可在创建时配置，也可调用`Runtime::SetProxyOptions`更新后续HTTP请求；资源位置和预算仍不可热调。
+
+```cpp
+mapweaver::RuntimeOptions options;
+options.proxyOptions.mode = mapweaver::ProxyMode::System;
+const auto created = mapweaver::Runtime::Create(options);
+```
+
+`Custom`使用`ProxyType::Http`或`ProxyType::Socks5`及显式`host`/`port`。host是主机/IP而非带路径的URL；IPv6可带括号。HTTP代理通过CONNECT承载HTTPS目标，SOCKS5由代理解析目标名称。可提供username/password及bypassHosts；当前HTTP代理认证为Basic，SOCKS5为用户名/密码，不承诺Digest、NTLM或集成认证。TLS-to-proxy及未明确SOCKS版本不假装已支持。
+
+`SetProxyOptions`线程安全、有界验证并原子发布，失败保留旧值；关闭后拒绝更新，`GetProxyOptions`仍可取得当前独立副本。每个已接收HTTP请求保留原配置；重试/跳转不会改用新应用设置，System按新目标解释该次系统配置。新请求读取最新配置，不取消已有任务、不清场景或地图代。调用者须检查返回Status，配置接纳不等于代理可连接或地图成功。
+
+Custom才使用端点、认证和自定义例外；System遵循系统配置/例外，Direct显式忽略代理环境。Windows只读当前用户设置并异步解析PAC/WPAD；Linux常见环境分支存在，但本轮未作Linux或真实WPAD验收。PAC采用首候选；自动解析失败只有明确的有效手动代理才可兜底，不自动补Direct。解析结果就绪与原生句柄退休分开，取消/截止/关闭继续真实收束。
+
+总UTF-8文本最多64KiB，host最多4096字节、username/password各16384字节、例外最多256项且每项4096字节；Custom端口为1—65535。密码只由调用者和会话持有，不由核心保存；查询副本也包含秘密，宿主不得写入日志。代理错误分别报告`ProxyResolutionFailed`、`ProxyAuthenticationFailed`、`ProxyConnectionFailed`，不输出端点或凭据原文。
+
 ```cmake
 cmake_minimum_required(VERSION 3.28)
 project(MapClient LANGUAGES CXX)
@@ -34,6 +52,10 @@ wms_view <absolute-resource-directory> <wms-url> <layer-name> <style-name-or-emp
 空样式字符串表示服务缺省`STYLES=`；传参工具必须真的保留空字符串。名称有歧义时示例拒绝，完整宿主应从当前快照明确选择`layerId`。四个范围值使用所选CRS缺省显示轴的原单位，不是协议BBOX轴序；不把经纬度数值跨度说成地面等距。示例目标与来源使用同一CRS快照，构造明确外边界网格，渲染后再刷新一次，打印帧身份、尺寸和首像素，然后等待异步关闭。它演示API使用，不是另一个地图GUI或稳定命令行产品，不猜全球范围、不自动换CRS/格式，也不增加影像导出功能。
 
 ## 一条完整业务链
+
+`WmsConnectionSpec::url`可为服务入口或完整GetCapabilities链接；完整链接中的受支持VERSION自动采用，不与缺省`preferredVersion`构成拒绝条件，无显式版本时该字段仅决定协商起点。实际响应版本决定快照和后续GetMap轴序，客户端拥有的WMS操作参数会统一重建，其他部署参数保持原编码。
+
+WMS候选首先按真实权威名解释；服务将未登记的EPSG编号用于已登记的ESRI同编号时，可自动按该固定定义兼容，并通过`RegisteredEsriCrsAlias`诊断说明，候选`identifier`与实际请求仍保留服务原值。通用`ResolveCrs()`不会因此把不存在的EPSG登记说成存在。SDK调用者仍以完整`WmsLayerSelection`表达选择，官方GUI的默认选择和主动参数窗口只是应用层适配，不把Qt或GUI策略引入公共核心。
 
 1. `Runtime::Create(options)`使用显式绝对UTF-8资源目录，创建后通过`CreateMapSession()`取得空会话。创建不意味着已经完成所有后端资源校验或网络工作。
 2. `DiscoverWms(connection)`返回逻辑任务；轮询或通知后查询`GetOutcome()`，再读取`GetWmsSource()`。检查任务/结果类型及状态，不能把同步受理当作完成。
@@ -71,7 +93,7 @@ WMS最大尺寸或固定尺寸需要多请求时，实际分片按唯一源像�
 
 ## 能力与交付限制
 
-已实现切片为匿名WMS1.1.1/1.3.0 KVP GET、受控通用二维定义（含保留完整底座参考的二维派生投影）、无损直通以及已接入场景的最近邻及Automatic重投影、静态8位RGB/RGBA PNG及可解释sRGB。`SceneLayer`末尾的`samplingPolicy`默认`Automatic`，旧两字段聚合初始化保持有效；调用者可显式选择`SamplingPolicy::NearestNeighbor`。Automatic按目标局部缩小使用目标面积数值积分，否则使用双线性；实际算法可局部混用，不能把策略名当实际单一算法。实际Direct/Warp、自动采样、处理/范围信息与正式GUI完成范围以[项目状态](STATUS.md)为准，不将有限受测组合当完整B。其他图像格式后端、WMTS/XYZ/ArcGIS REST图像后端、点选、认证及业务缓存仍未实现，四类服务、七类格式和双平台目标保留。
+已实现切片为匿名WMS1.1.1/1.3.0 KVP GET、受控通用二维定义（含保留完整底座参考的二维派生投影）、无损直通以及已接入场景的最近邻及Automatic重投影、静态PNG（8位RGB/RGBA、1/2/4/8位调色板/灰度、8位灰度加alpha及tRNS）及可解释sRGB。`SceneLayer`末尾的`samplingPolicy`默认`Automatic`，旧两字段聚合初始化保持有效；调用者可显式选择`SamplingPolicy::NearestNeighbor`。Automatic按目标局部缩小使用目标面积数值积分，否则使用双线性；实际算法可局部混用，不能把策略名当实际单一算法。实际Direct/Warp、自动采样、处理/范围信息与正式GUI完成范围以[项目状态](STATUS.md)为准，不将有限受测组合当完整B。WMS声明的`image/png; mode=...`可选并原文请求，不擅自替换为未声明的纯`image/png`；这不表示16位或未知颜色配置已支持。JPEG等其他图像格式后端、WMTS/XYZ/ArcGIS REST图像后端、点选、认证及业务缓存仍未实现，四类服务、七类格式和双平台目标保留。
 
 初始HTTP入口由明确`allowHttp`控制；能力操作地址与普通匿名HTTP/HTTPS跳转默认兼容互转，不静默改写协议。固定CA正常验证链/主机名/有效期，无系统信任搜索和自动吊销/补链。错误诊断有界，不应记录用户URL、原始响应或秘密。
 

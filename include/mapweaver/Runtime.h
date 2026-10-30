@@ -27,6 +27,10 @@ public:
     static Result<std::shared_ptr<Runtime>> Create(const RuntimeOptions& options);
     ~Runtime();
     Result<std::shared_ptr<MapSession>> CreateMapSession(); ///< 创建无场景空会话，不绑定单一连接。
+    /** @brief 有界校验并原子更新后续HTTP请求的代理；不联网、不清场景或取消在途任务。 */
+    Status SetProxyOptions(const ProxyOptions& options);
+    /** @return 当前代理值的独立副本，包括会话认证；关闭后仍可查询，调用者不得泄漏秘密。 */
+    ProxyOptions GetProxyOptions() const;
     /**
      * @brief 校验本Runtime的完整能力选择并建立独立来源实例，不联网/查库/改地图目标。
      * @param selection 本Runtime成功发现的快照及真实图层/样式/格式/请求CRS。

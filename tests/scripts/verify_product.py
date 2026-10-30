@@ -153,9 +153,29 @@ def verify_runtime(arguments, work):
     environment = os.environ.copy()
     environment["PYTHONIOENCODING"] = "utf-8"
     environment["PATH"] = os.pathsep.join([str(application / "bin"), str(Path(os.environ["SystemRoot"]) / "System32"), os.environ["SystemRoot"]])
-    code = "import ctypes,os,sys; from pathlib import Path; root=Path(sys.argv[1]); suffix=sys.argv[2]; scope=os.add_dll_directory(str(root)); names=[f'Qt6{module}{suffix}.dll' for module in ('Core','Gui','Widgets')]+[f'platforms/qwindows{suffix}.dll']; libraries=[ctypes.WinDLL(str(root/name)) for name in names]; print('Installed Qt and platform dependency closure loaded')"
+    code = "import ctypes,os,sys; from pathlib import Path; root=Path(sys.argv[1]); suffix=sys.argv[2]; scope=os.add_dll_directory(str(root)); names=[f'Qt6{module}{suffix}.dll' for module in ('Core','Gui','Widgets')]+[f'platforms/qwindows{suffix}.dll',f'styles/qmodernwindowsstyle{suffix}.dll']; libraries=[ctypes.WinDLL(str(root/name)) for name in names]; print('Installed Qt, platform and native style dependency closure loaded')"
     run([sys.executable, "-I", "-c", code, application / "bin", "d" if arguments.configuration == "Debug" else ""], work / "runtime-load.log", environment)
     return {"status": "PASS", "level": "fresh-process Windows dependency loader", "nativeInput": "NOT_RUN"}
+
+
+def verify_styles(arguments, work):
+    application = install(arguments, work, "Application")
+    environment = os.environ.copy()
+    environment["PATH"] = os.pathsep.join([str(application / "bin"), str(arguments.qt_test_prefix / "bin"), environment.get("PATH", "")])
+    environment["QT_QPA_PLATFORM_PLUGIN_PATH"] = str(arguments.qt_platform_prefix / "plugins/platforms")
+    report = work / "styles.json"
+    run([arguments.control_program, "--inspect-styles", "--style-root", application / "bin", "--output", report, "-platform", "windows"], work / "styles.log", environment, timeout=20)
+    result = json.loads(report.read_text(encoding="utf-8"))
+    if result.get("platform") != "offscreen" or not result.get("nativeDialogsDisabled") or not result.get("nativeStylesCreatable"):
+        raise RuntimeError("Installed native styles could not be created in isolated headless process")
+    missing = work / "empty-plugin-root"
+    missing.mkdir()
+    negative = work / "missing-styles.json"
+    run([arguments.control_program, "--inspect-styles", "--style-root", missing, "--output", negative], work / "missing-styles.log", environment, expected_success=False, timeout=20)
+    if json.loads(negative.read_text(encoding="utf-8")).get("nativeStylesCreatable"):
+        raise RuntimeError("Missing installed plugin was masked by a developer style fallback")
+    result.update(status="PASS", nativeInput="NOT_RUN", desktopAppearance="NOT_RUN")
+    return result
 
 
 def run_native(arguments, work):
@@ -212,7 +232,7 @@ def main():
     parser.add_argument("--cmake", type=Path, required=True)
     parser.add_argument("--openssl", type=Path, required=True)
     parser.add_argument("--configuration", choices=("Release", "Debug"), required=True)
-    parser.add_argument("--mode", choices=("sdk", "controls", "runtime", "native"), required=True)
+    parser.add_argument("--mode", choices=("sdk", "controls", "runtime", "styles", "native"), required=True)
     parser.add_argument("--control-program", type=Path)
     parser.add_argument("--qt-test-prefix", type=Path)
     parser.add_argument("--qt-platform-prefix", type=Path)
@@ -226,7 +246,7 @@ def main():
         raise RuntimeError("Product evidence escaped its workspace")
     result = {"status": "FAIL", "mode": arguments.mode}
     try:
-        result = {"sdk": verify_sdk, "controls": verify_controls, "runtime": verify_runtime, "native": run_native}[arguments.mode](arguments, work)
+        result = {"sdk": verify_sdk, "controls": verify_controls, "runtime": verify_runtime, "styles": verify_styles, "native": run_native}[arguments.mode](arguments, work)
     except Exception as error:
         result["diagnostic"] = str(error)
         raise

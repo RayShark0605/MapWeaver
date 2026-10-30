@@ -5,6 +5,7 @@
 #include "image/PngRead.h"
 #include "../support/FailingAllocation.h"
 #include <cstdlib>
+#include <array>
 
 using namespace mapweaver;
 using namespace mapweaver::detail;
@@ -52,12 +53,56 @@ TEST_CASE("PngStaticRgbRgbaAndColorPriority")
         CHECK(pixels[7] == (std::string(name) == "trns" ? 0 : 255));
         CHECK(pixels[23] == 255);
     }
+    for (const auto& name : {"gray", "palette"})
+    {
+        INFO(name);
+        const auto bytes = ReadPng(name);
+        const auto decoded = DecodePng(bytes.data(), bytes.size(), 3, 2, fixture.ledger, fixture.context, fixture.limits);
+        REQUIRE(decoded.IsSuccess());
+        const auto& pixels = (*decoded.GetValue())->pixels;
+        for (std::size_t index = 0; index < 6; index++)
+        {
+            CHECK(pixels[index * 4] == (std::string(name) == "palette" ? 255 : 0));
+            CHECK(pixels[index * 4 + 1] == 0);
+            CHECK(pixels[index * 4 + 2] == 0);
+            CHECK(pixels[index * 4 + 3] == 255);
+        }
+    }
+    const std::vector<std::uint8_t> indexedPixels{255, 0, 0, 128, 10, 20, 30, 0, 255, 0, 0, 128, 10, 20, 30, 0, 10, 20, 30, 0, 255, 0, 0, 128};
+    for (const auto& name : {"palette1", "palette2", "palette4", "palette_adam7"})
+    {
+        INFO(name);
+        const auto bytes = ReadPng(name);
+        const auto decoded = DecodePng(bytes.data(), bytes.size(), 3, 2, fixture.ledger, fixture.context, fixture.limits);
+        REQUIRE(decoded.IsSuccess());
+        CHECK((*decoded.GetValue())->pixels == indexedPixels);
+    }
+    for (const auto depth : {1, 2, 4})
+    {
+        const auto bytes = ReadPng("gray" + std::to_string(depth));
+        const auto decoded = DecodePng(bytes.data(), bytes.size(), 3, 2, fixture.ledger, fixture.context, fixture.limits);
+        REQUIRE(decoded.IsSuccess());
+        const auto& pixels = (*decoded.GetValue())->pixels;
+        const std::array<int, 6> gray{{0, 255 / ((1 << depth) - 1), 255, 255 / ((1 << depth) - 1), 0, 255}};
+        for (std::size_t index = 0; index < gray.size(); index++)
+        {
+            CHECK(pixels[index * 4] == gray[index]);
+            CHECK(pixels[index * 4 + 1] == gray[index]);
+            CHECK(pixels[index * 4 + 2] == gray[index]);
+            CHECK(pixels[index * 4 + 3] == 255);
+        }
+    }
+    const auto grayAlpha = ReadPng("gray_alpha");
+    const auto expanded = DecodePng(grayAlpha.data(), grayAlpha.size(), 3, 2, fixture.ledger, fixture.context, fixture.limits);
+    REQUIRE(expanded.IsSuccess());
+    const std::vector<std::uint8_t> expectedGrayAlpha{10, 10, 10, 0, 20, 20, 20, 128, 30, 30, 30, 255, 40, 40, 40, 0, 50, 50, 50, 64, 60, 60, 60, 255};
+    CHECK((*expanded.GetValue())->pixels == expectedGrayAlpha);
 }
 
 TEST_CASE("PngRejectsDamageDimensionsAndUnsupportedPrimaryWithoutFallback")
 {
     ImageFixture fixture;
-    for (const auto& name : {"unsupported_cicp", "icc", "gamma", "gray", "palette", "sixteen", "apng"})
+    for (const auto& name : {"unsupported_cicp", "icc", "gamma", "sixteen", "apng"})
     {
         const auto bytes = ReadPng(name);
         const auto decoded = DecodePng(bytes.data(), bytes.size(), 3, 2, fixture.ledger, fixture.context, fixture.limits);

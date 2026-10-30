@@ -11,7 +11,7 @@ def chunk(kind, data):
 
 
 def png(width, height, pixels, *, color_type=6, depth=8, interlaced=False, before=(), after=()):
-    channels = {0: 1, 2: 3, 3: 1, 6: 4}[color_type]
+    channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[color_type]
     sample_bytes = channels * (2 if depth == 16 else 1)
     passes = [(0, 0, 1, 1)] if not interlaced else [
         (0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4),
@@ -23,6 +23,13 @@ def png(width, height, pixels, *, color_type=6, depth=8, interlaced=False, befor
             continue
         for y in range(start_y, height, step_y):
             rows.append(0)
+            if depth < 8:
+                values = [pixels[y * width + x] for x in range(start_x, width, step_x)]
+                packed = bytearray((len(values) * depth + 7) // 8)
+                for index, value in enumerate(values):
+                    packed[index * depth // 8] |= value << (8 - depth - index * depth % 8)
+                rows.extend(packed)
+                continue
             for x in range(start_x, width, step_x):
                 offset = (y * width + x) * sample_bytes
                 rows.extend(pixels[offset:offset + sample_bytes])
@@ -57,6 +64,13 @@ def generate(output):
         "duplicate_color": png(3, 2, rgba, before=[(b"sRGB", b"\x00"), (b"sRGB", b"\x00")]),
         "unknown_ancillary": png(3, 2, rgba, before=[(b"vpAg", bytes([1, 2, 3]))]),
     }
+    for depth in (1, 2, 4):
+        cases[f"gray{depth}"] = png(3, 2, bytes([0, 1, (1 << depth) - 1, 1, 0, (1 << depth) - 1]), color_type=0, depth=depth)
+        cases[f"palette{depth}"] = png(3, 2, bytes([0, 1, 0, 1, 1, 0]), color_type=3, depth=depth,
+                                       before=[(b"PLTE", bytes([255, 0, 0, 10, 20, 30])), (b"tRNS", bytes([128, 0]))])
+    cases["gray_alpha"] = png(3, 2, bytes([10, 0, 20, 128, 30, 255, 40, 0, 50, 64, 60, 255]), color_type=4)
+    cases["palette_adam7"] = png(3, 2, bytes([0, 1, 0, 1, 1, 0]), color_type=3, depth=2, interlaced=True,
+                                  before=[(b"PLTE", bytes([255, 0, 0, 10, 20, 30])), (b"tRNS", bytes([128, 0]))])
     cases["truncated"] = cases["rgba"][:-7]
     bad_crc = bytearray(cases["rgba"])
     bad_crc[-1] ^= 1

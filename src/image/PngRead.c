@@ -101,6 +101,8 @@ int ReadPngLeaf(struct PngReadState* state, const size_t numChunkBytes)
     int numPasses;
     int pass;
     uint32_t row;
+    int colorType;
+    int bitDepth;
     static const png_byte metadata[] = {'c','I','C','P',0,'i','C','C','P',0,'s','R','G','B',0,'g','A','M','A',0,'c','H','R','M',0,'a','c','T','L',0,'f','c','T','L',0,'f','d','A','T',0};
     state->failure = 1;
     state->png = png_create_read_struct_2(PNG_LIBPNG_VER_STRING, state, OnError, OnWarning, state, Allocate, Free);
@@ -134,17 +136,31 @@ int ReadPngLeaf(struct PngReadState* state, const size_t numChunkBytes)
     {
         png_error(png, "PNG dimensions do not match the request");
     }
-    if (png_get_bit_depth(png, info) != 8 || (png_get_color_type(png, info) != PNG_COLOR_TYPE_RGB && png_get_color_type(png, info) != PNG_COLOR_TYPE_RGBA) || ((state->colorFlags & 1) != 0 ? !state->cicpIsSrgb : (state->colorFlags & 2) != 0 || ((state->colorFlags & 4) == 0 && (state->colorFlags & 24) != 0)))
+    colorType = png_get_color_type(png, info);
+    bitDepth = png_get_bit_depth(png, info);
+    if (bitDepth > 8 || ((state->colorFlags & 1) != 0 ? !state->cicpIsSrgb : (state->colorFlags & 2) != 0 || ((state->colorFlags & 4) == 0 && (state->colorFlags & 24) != 0)))
     {
         state->failure = 2;
         png_error(png, "Unsupported PNG samples or effective color declaration");
     }
     state->assumedSrgb = (state->colorFlags & 5) == 0;
+    if (colorType == PNG_COLOR_TYPE_PALETTE)
+    {
+        png_set_palette_to_rgb(png);
+    }
+    if (colorType == PNG_COLOR_TYPE_GRAY && bitDepth < 8)
+    {
+        png_set_expand_gray_1_2_4_to_8(png);
+    }
+    if (colorType == PNG_COLOR_TYPE_GRAY || colorType == PNG_COLOR_TYPE_GRAY_ALPHA)
+    {
+        png_set_gray_to_rgb(png);
+    }
     if (png_get_valid(png, info, PNG_INFO_tRNS))
     {
         png_set_tRNS_to_alpha(png);
     }
-    else if (png_get_color_type(png, info) == PNG_COLOR_TYPE_RGB)
+    else if ((colorType & PNG_COLOR_MASK_ALPHA) == 0)
     {
         png_set_add_alpha(png, 255, PNG_FILLER_AFTER);
     }
