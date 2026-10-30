@@ -16,6 +16,7 @@ struct ViewBoundsRecord
     std::array<double, 4> extent{};
     std::vector<std::array<double, 4>> pieces;
     std::string databaseHash;
+    CoordinateOperationDescription operation;
 };
 class ViewBoundsFactory
 {
@@ -31,7 +32,7 @@ bool ValidViewMapping(const DisplayAxisMapping& mapping)
 {
     return mapping.xAxisIndex < 2 && mapping.yAxisIndex < 2 && mapping.xAxisIndex != mapping.yAxisIndex && (mapping.xSign == 1 || mapping.xSign == -1) && (mapping.ySign == 1 || mapping.ySign == -1);
 }
-WorkResult ExecuteViewBounds(const std::shared_ptr<ViewBoundsRecord>& record, const ResourceLocations& locations, BudgetLedger ledger, const WorkContext& context)
+WorkResult ExecuteViewBounds(const std::shared_ptr<ViewBoundsRecord>& record, const ResourceLocations& locations, BudgetLedger ledger, const WorkContext& context, const CoordinateOperationPolicy policy)
 {
     const auto resources = ResourceBundle::Open(locations, ledger, &context);
     if (!resources.IsSuccess())
@@ -60,11 +61,16 @@ WorkResult ExecuteViewBounds(const std::shared_ptr<ViewBoundsRecord>& record, co
     native[sourceMapping.xAxisIndex + 2] = sourceMapping.xSign > 0 ? display[2] : -display[0];
     native[sourceMapping.yAxisIndex] = sourceMapping.ySign > 0 ? display[1] : -display[3];
     native[sourceMapping.yAxisIndex + 2] = sourceMapping.ySign > 0 ? display[3] : -display[1];
-    const auto operation = ProjectionOperation::Create(*spec.sourceView.crs, *spec.targetCrs, *resources.GetValue(), ledger, context);
+    const auto operation = ProjectionOperation::Create(*spec.sourceView.crs, *spec.targetCrs, *resources.GetValue(), ledger, context, policy);
     if (!operation.IsSuccess())
     {
         return WorkResult::Failure(TaskOutcomeKind::ViewBounds, operation.GetStatus());
     }
+    record->operation.sourceCrs = spec.sourceView.crs;
+    record->operation.targetCrs = spec.targetCrs;
+    record->operation.sourceDisplayMapping = spec.sourceView.displayMapping;
+    record->operation.targetDisplayMapping = spec.targetDisplayMapping;
+    (*operation.GetValue())->FillDescription(record->operation);
     const auto transformed = (*operation.GetValue())->TransformBounds(native, context);
     if (!transformed.IsSuccess())
     {
@@ -143,9 +149,9 @@ Result<std::shared_ptr<TaskHandle>> RuntimeState::ResolveViewBounds(const std::u
     record->spec = spec;
     WorkRequest request;
     request.kind = TaskOutcomeKind::ViewBounds;
-    request.execute = [record, locations = options.resourceLocations, workLedger = ledger](const WorkContext& context)
+    request.execute = [record, locations = options.resourceLocations, workLedger = ledger, policy = options.coordinateOperationPolicy](const WorkContext& context)
     {
-        return ExecuteViewBounds(record, locations, workLedger, context);
+        return ExecuteViewBounds(record, locations, workLedger, context, policy);
     };
     return Submit(sessionId, std::move(request));
 }
@@ -169,5 +175,9 @@ const std::vector<std::array<double, 4>>& ViewBoundsSnapshot::GetPieces() const 
 const std::string& ViewBoundsSnapshot::GetDatabaseHash() const noexcept
 {
     return record->databaseHash;
+}
+const CoordinateOperationDescription& ViewBoundsSnapshot::GetOperation() const noexcept
+{
+    return record->operation;
 }
 }

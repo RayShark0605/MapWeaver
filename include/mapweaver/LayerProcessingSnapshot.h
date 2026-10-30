@@ -2,6 +2,7 @@
 
 #include <mapweaver/SceneLayer.h>
 #include <mapweaver/ViewSpec.h>
+#include <mapweaver/CoordinateOperationDescription.h>
 
 namespace mapweaver
 {
@@ -20,18 +21,6 @@ enum class CoverageKind
     FullCoverage,
     PartialCoverage,
     NoCoverage
-};
-/** @brief 同一已选操作的可保留描述；未知精度不填0，不含原生指针、地址或本机路径。 */
-struct CoordinateOperationDescription
-{
-    std::shared_ptr<const CrsSnapshot> sourceCrs;
-    std::shared_ptr<const CrsSnapshot> targetCrs;
-    DisplayAxisMapping sourceDisplayMapping;
-    DisplayAxisMapping targetDisplayMapping;
-    std::string identity; ///< 原CRS、操作定义和数据库逻辑身份的SHA-256，不是可执行句柄。
-    std::string databaseHash;
-    bool hasAccuracy = false;
-    double accuracyMetres = 0; ///< 仅hasAccuracy时有效，是后端报告精度，不是影像积分误差保证。
 };
 /** @brief 实际HTTP请求网格；失败也保留状态，编码尺寸不使用拼接虚拟尺寸。 */
 struct SourceRequestResult

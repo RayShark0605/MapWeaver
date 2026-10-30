@@ -75,6 +75,10 @@ class FixtureServers:
                     return
                 if route.startswith("/scene/") and route.endswith("/capabilities"):
                     content = (Path(__file__).parent / "wms/capabilities-130.xml").read_bytes()
+                    if "/cgcs2000/" in route:
+                        content = (Path(__file__).parent / "wms/cgcs2000-111.xml").read_bytes()
+                    if "/cgcs2000-limited-fail/" in route:
+                        content = (Path(__file__).parent / "wms/cgcs2000-130-limited.xml").read_bytes()
                     if "/limited" in route:
                         content = content.replace(b"<MaxWidth>4096</MaxWidth>", b"<MaxWidth>3</MaxWidth>").replace(b"<MaxHeight>4096</MaxHeight>", b"<MaxHeight>3</MaxHeight>")
                     if "/fixed/" in route:
@@ -123,7 +127,7 @@ class FixtureServers:
                     if kind == "fixed" and (width != 4 or height != 3):
                         self.respond(400, b"declared fixed size", {"Content-Type": "text/plain"})
                         return
-                    if kind == "limited-fail" and count == 2:
+                    if kind in ("limited-fail", "cgcs2000-limited-fail") and count == 2:
                         self.respond(200, b"invalid second tile", {"Content-Type": "image/png"})
                         return
                     pixels = bytes(sample) * (width * height)

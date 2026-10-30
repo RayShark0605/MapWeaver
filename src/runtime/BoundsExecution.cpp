@@ -54,7 +54,7 @@ std::array<double, 4> NativeToDisplay(const std::array<double, 4>& native, const
         mapping.xSign > 0 ? native[mapping.xAxisIndex + 2] : -native[mapping.xAxisIndex],
         mapping.ySign > 0 ? native[mapping.yAxisIndex + 2] : -native[mapping.yAxisIndex]}};
 }
-WorkResult ExecuteBounds(const std::shared_ptr<BoundsRecord>& record, const ResourceLocations& locations, BudgetLedger ledger, const WorkContext& context)
+WorkResult ExecuteBounds(const std::shared_ptr<BoundsRecord>& record, const ResourceLocations& locations, BudgetLedger ledger, const WorkContext& context, const CoordinateOperationPolicy policy)
 {
     const auto resources = ResourceBundle::Open(locations, ledger, &context);
     if (!resources.IsSuccess())
@@ -79,7 +79,7 @@ WorkResult ExecuteBounds(const std::shared_ptr<BoundsRecord>& record, const Reso
             return WorkResult::Failure(TaskOutcomeKind::Bounds, sourceMapping.GetStatus());
         }
         const auto input = DisplayToNative(*extent.GetValue(), *sourceMapping.GetValue());
-        const auto operation = ProjectionOperation::Create(*source->GetCrs(), *record->spec.targetCrs, *resources.GetValue(), ledger, context);
+        const auto operation = ProjectionOperation::Create(*source->GetCrs(), *record->spec.targetCrs, *resources.GetValue(), ledger, context, policy);
         if (!operation.IsSuccess())
         {
             return WorkResult::Failure(TaskOutcomeKind::Bounds, operation.GetStatus());
@@ -110,6 +110,11 @@ WorkResult ExecuteBounds(const std::shared_ptr<BoundsRecord>& record, const Reso
         }
         LayerBoundsResult result;
         result.source = source;
+        result.operation.sourceCrs = source->GetCrs();
+        result.operation.targetCrs = record->spec.targetCrs;
+        result.operation.sourceDisplayMapping = *sourceMapping.GetValue();
+        result.operation.targetDisplayMapping = record->spec.displayMapping;
+        (*operation.GetValue())->FillDescription(result.operation);
         for (const auto& native : nativePieces)
         {
             const auto display = NativeToDisplay(native, record->spec.displayMapping);
@@ -166,9 +171,9 @@ Result<std::shared_ptr<TaskHandle>> RuntimeState::ResolveLayerBounds(const std::
     record->layers.reserve(spec.sources.size());
     WorkRequest request;
     request.kind = TaskOutcomeKind::Bounds;
-    request.execute = [record, locations = options.resourceLocations, workLedger = ledger](const WorkContext& context)
+    request.execute = [record, locations = options.resourceLocations, workLedger = ledger, policy = options.coordinateOperationPolicy](const WorkContext& context)
     {
-        return ExecuteBounds(record, locations, workLedger, context);
+        return ExecuteBounds(record, locations, workLedger, context, policy);
     };
     return Submit(sessionId, std::move(request));
 }

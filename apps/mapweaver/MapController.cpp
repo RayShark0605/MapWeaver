@@ -1171,6 +1171,28 @@ QString MapController::GetStatusText() const
     {
         text += QStringLiteral(" · 旧图（原代 %1）").arg(state->frame->GetMetadata().generation);
     }
+    if (state->frame)
+    {
+        bool isBallpark = false;
+        bool usedFallback = false;
+        for (const auto& layer : state->frame->GetMetadata().layers)
+        {
+            // 部分分片失败仍可能贡献真实像素，质量提示不能以整层完整成功为前提。
+            if (layer.processing && layer.processing->hasCoverage && layer.processing->coverageKind != CoverageKind::NoCoverage)
+            {
+                isBallpark = isBallpark || layer.processing->operation.isBallpark;
+                usedFallback = usedFallback || layer.processing->operation.usedFallback;
+            }
+        }
+        if (isBallpark)
+        {
+            text += IsFrameCurrent() ? QStringLiteral(" · 近似重投影（精度未知）") : QStringLiteral(" · 旧图近似重投影（精度未知）");
+        }
+        else if (usedFallback)
+        {
+            text += IsFrameCurrent() ? QStringLiteral(" · 使用可用替代坐标变换") : QStringLiteral(" · 旧图使用可用替代坐标变换");
+        }
+    }
     if (state->pendingNavigation)
     {
         text = QStringLiteral("导航预览（目标修订 %1） · ").arg(state->targetRevision) + text;

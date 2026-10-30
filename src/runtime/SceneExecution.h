@@ -33,6 +33,7 @@ struct SceneJob
     AllocationLease metadataLease;
     BudgetLedger ledger;
     BudgetLimits limits;
+    CoordinateOperationPolicy coordinateOperationPolicy = CoordinateOperationPolicy::Strict;
     bool isRefresh = false;
     std::shared_ptr<const PreparedScene> scene;
     std::shared_ptr<LinearImage> image;

@@ -219,7 +219,7 @@ WorkResult NextSceneItem(const std::shared_ptr<SceneJob>& job, const WorkContext
             }
             job->resources = *opened.GetValue();
         }
-        const auto planned = PlanRasterWarp(*layer.source->GetCrs(), job->scene->spec.view, job->resources, job->ledger, context, job->limits);
+        const auto planned = PlanRasterWarp(*layer.source->GetCrs(), job->scene->spec.view, job->resources, job->ledger, context, job->limits, job->coordinateOperationPolicy);
         if (!planned.IsSuccess())
         {
             if (context.IsStopRequested() || IsGlobalFailure(planned.GetStatus()) || planned.GetStatus().GetCode() == StatusCode::ResourceExhausted)
@@ -282,10 +282,7 @@ WorkResult NextSceneItem(const std::shared_ptr<SceneJob>& job, const WorkContext
         processing.operation.databaseHash = layer.source->GetCrs()->GetDatabaseHash();
         if (item.requiresWarp)
         {
-            processing.operation.identity = job->warpPlan->operation->GetIdentity();
-            const double accuracy = job->warpPlan->operation->GetAccuracyMetres();
-            processing.operation.hasAccuracy = std::isfinite(accuracy) && accuracy >= 0;
-            processing.operation.accuracyMetres = processing.operation.hasAccuracy ? accuracy : 0;
+            job->warpPlan->operation->FillDescription(processing.operation);
         }
         else
         {
@@ -418,6 +415,7 @@ Result<std::shared_ptr<TaskHandle>> RuntimeState::ApplyScene(const std::uint64_t
     }
     const auto job = std::make_shared<SceneJob>(ledger, options.budgetLimits);
     job->resourceLocations = options.resourceLocations;
+    job->coordinateOperationPolicy = options.coordinateOperationPolicy;
     job->lease = *reserved.GetValue();
     job->isRefresh = refresh;
     if (!refresh)

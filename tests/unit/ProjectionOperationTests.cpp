@@ -2,6 +2,8 @@
 #include "crs/ProjectionOperation.h"
 #include "../support/CrsFixture.h"
 #include "../support/MercatorOperationFixture.h"
+#include <mapweaver/CoordinateOperationPolicy.h>
+#include <mapweaver/CoordinateOperationDescription.h>
 #include <chrono>
 #include <cmath>
 #include <limits>
@@ -32,6 +34,95 @@ struct ProjectionFixture
         resources = *opened.GetValue();
     }
 };
+}
+
+TEST_CASE("BestAvailableCgcs2000KeepsQualityAndStrictDefault")
+{
+    ProjectionFixture fixture;
+    const auto source = fixture.crs.Resolve({CrsDialect::Authority, "EPSG:4490"});
+    const auto target = fixture.crs.Resolve({CrsDialect::Authority, "EPSG:4326"});
+    const auto strict = ProjectionOperation::Create(*source, *target, fixture.resources, fixture.ledger, Work());
+    REQUIRE_FALSE(strict.IsSuccess());
+    CHECK(strict.GetStatus().GetCode() == StatusCode::UnprovenCrsRelation);
+    const auto available = ProjectionOperation::Create(*source, *target, fixture.resources, fixture.ledger, Work(), CoordinateOperationPolicy::BestAvailable);
+    INFO(available.GetStatus().GetDiagnostic());
+    REQUIRE(available.IsSuccess());
+    CoordinateOperationDescription description;
+    description.sourceCrs = source;
+    description.targetCrs = target;
+    (*available.GetValue())->FillDescription(description);
+    CHECK(description.sourceCrs == source);
+    CHECK(description.targetCrs == target);
+    CHECK(description.isBallpark);
+    CHECK(description.usedFallback);
+    CHECK_FALSE(description.hasAccuracy);
+    CHECK_FALSE(description.identity.empty());
+    const auto forward = (*available.GetValue())->Transform(ProjectionDirection::Forward, {{23.25, 113.5}}, Work());
+    REQUIRE(forward.IsSuccess());
+    // 只验证PROJ已声明的近似操作行为，不把数值不变当作大地基准的精确真值。
+    CHECK(std::abs((*forward.GetValue())[0] - 23.25) < 1e-10);
+    CHECK(std::abs((*forward.GetValue())[1] - 113.5) < 1e-10);
+    const auto inverse = (*available.GetValue())->Transform(ProjectionDirection::Inverse, *forward.GetValue(), Work());
+    REQUIRE(inverse.IsSuccess());
+    CHECK(std::abs((*inverse.GetValue())[0] - 23.25) < 1e-10);
+    CHECK(std::abs((*inverse.GetValue())[1] - 113.5) < 1e-10);
+}
+
+TEST_CASE("BestAvailableKeepsDefinedOperationsAndRejectsUnknownReferences")
+{
+    ProjectionFixture fixture;
+    const auto geographic = fixture.crs.Resolve({CrsDialect::Authority, "EPSG:4326"});
+    const auto mercator = fixture.crs.Resolve({CrsDialect::Authority, "EPSG:3857"});
+    const auto normal = ProjectionOperation::Create(*geographic, *mercator, fixture.resources, fixture.ledger, Work(), CoordinateOperationPolicy::BestAvailable);
+    REQUIRE(normal.IsSuccess());
+    CoordinateOperationDescription description;
+    (*normal.GetValue())->FillDescription(description);
+    CHECK_FALSE(description.isBallpark);
+    CHECK_FALSE(description.usedFallback);
+    const auto first = fixture.crs.Resolve(EngineeringDefinition("metre", "1"));
+    const auto second = fixture.crs.Resolve(EngineeringDefinition("metre", "1"));
+    const auto unknown = ProjectionOperation::Create(*first, *second, fixture.resources, fixture.ledger, Work(), CoordinateOperationPolicy::BestAvailable);
+    REQUIRE_FALSE(unknown.IsSuccess());
+    CHECK(unknown.GetStatus().GetCode() == StatusCode::UnprovenCrsRelation);
+}
+
+TEST_CASE("BestAvailableCanReplaceUnavailablePreferredOperation")
+{
+    ProjectionFixture fixture;
+    const auto source = fixture.crs.Resolve({CrsDialect::Authority, "EPSG:27700"});
+    const auto target = fixture.crs.Resolve({CrsDialect::Authority, "EPSG:4326"});
+    const auto strict = ProjectionOperation::Create(*source, *target, fixture.resources, fixture.ledger, Work());
+    INFO(strict.GetStatus().GetDiagnostic());
+    REQUIRE_FALSE(strict.IsSuccess());
+    const auto available = ProjectionOperation::Create(*source, *target, fixture.resources, fixture.ledger, Work(), CoordinateOperationPolicy::BestAvailable);
+    INFO(available.GetStatus().GetDiagnostic());
+    REQUIRE(available.IsSuccess());
+    CoordinateOperationDescription description;
+    (*available.GetValue())->FillDescription(description);
+    CHECK(description.usedFallback);
+    CHECK_FALSE(description.identity.empty());
+    const auto transformed = (*available.GetValue())->Transform(ProjectionDirection::Forward, {{530000, 180000}}, Work());
+    REQUIRE(transformed.IsSuccess());
+    CHECK(std::isfinite((*transformed.GetValue())[0]));
+    CHECK(std::isfinite((*transformed.GetValue())[1]));
+}
+
+TEST_CASE("InvalidCoordinateOperationPolicyIsRejectedAtCreation")
+{
+    RuntimeOptions options;
+    options.resourceLocations.resourceDirectory = MAPWEAVER_TEST_RESOURCES;
+    options.coordinateOperationPolicy = static_cast<CoordinateOperationPolicy>(99);
+    const auto runtime = Runtime::Create(options);
+    if (runtime.IsSuccess())
+    {
+        const auto closed = (*runtime.GetValue())->Close();
+        REQUIRE(WaitFor([&]
+        {
+            return closed->GetState().IsQuiescent();
+        }));
+    }
+    REQUIRE_FALSE(runtime.IsSuccess());
+    CHECK(runtime.GetStatus().GetCode() == StatusCode::InvalidArgument);
 }
 
 TEST_CASE("ProjectionOperationUsesOriginalAxesAndSameInverse")

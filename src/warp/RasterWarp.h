@@ -37,7 +37,7 @@ struct RasterWarpSummary
 
 /** @brief 按实际目标网格规划源请求；超限不降低分辨率，失败不返回部分计划。 */
 Result<std::shared_ptr<RasterWarpPlan>> PlanRasterWarp(const CrsSnapshot& source, const ViewSpec& target,
-    const std::shared_ptr<const ResourceBundle>& resources, BudgetLedger ledger, const WorkContext& context, const BudgetLimits& limits);
+    const std::shared_ptr<const ResourceBundle>& resources, BudgetLedger ledger, const WorkContext& context, const BudgetLimits& limits, CoordinateOperationPolicy policy = CoordinateOperationPolicy::Strict);
 
 /**
  * @brief 完整像素边界坐标映射，targetToSource为true使用同一原操作逆向。

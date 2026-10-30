@@ -73,6 +73,19 @@ WMS候选首先按真实权威名解释；服务将未登记的EPSG编号用于�
 - `PixelBufferView`只是借用视图，须保持其`FrameSnapshot`拥有者；浅复制GUI图像也必须延续拥有期。不得写入只读像素，旧帧预览不改变原网格/身份。
 - 未请求的输出返回明确状态。正常全透明不等于缺数据，逐源成功和整帧完整性不能从alpha推断。
 
+## 坐标操作策略
+
+`RuntimeOptions::coordinateOperationPolicy`创建后固定。`CoordinateOperationPolicy::Strict`保持旧SDK默认：不使用ballpark，首选不可用时明确失败。`BestAvailable`优先选择当前可执行的有定义操作，再考虑已知参考之间由PROJ提供的近似；不补高度/历元、不猜独立未知局部参考、不下载或搜索额外格网。正式桌面main显式选BestAvailable，嵌入MainWindow不覆盖宿主Runtime。
+
+```cpp
+mapweaver::RuntimeOptions options;
+options.coordinateOperationPolicy = mapweaver::CoordinateOperationPolicy::BestAvailable;
+```
+
+策略同时用于实际影像Warp、`ResolveLayerBounds()`和`ResolveViewBounds()`，刷新不变。源请求CRS与`ViewSpec::crs`分别保留，不能用改标签代替重投影；未知参考、必要输入不足、真实几何/采样/资源或取消失败仍准确报告。BestAvailable是浏览可用性策略，不是测绘精度保证，也不把变换元数据精度与图像采样误差混为一谈。
+
+`CoordinateOperationDescription`由独立公开头提供，旧`LayerProcessingSnapshot.h`仍包含它。原来源/目标、映射、身份、数据库和精度字段保持，新增`isBallpark`与`usedFallback`说明实际选择；`hasAccuracy == false`时数值字段无效，不能解读为0米。帧的`LayerProcessingSnapshot::operation`、每源`LayerBoundsResult::operation`及`ViewBoundsSnapshot::GetOperation()`均提供实际操作描述，快照在关闭后可保留。返回范围不等于地图已完成，来源失败/Partial与坐标质量独立判断。
+
 ## 重投影、实际处理与辅助范围
 
 `SceneLayer::samplingPolicy`缺省为`Automatic`，局部缩小时采用完整目标像元面积加权，其他像素采用双线性；`NearestNeighbor`为显式半开最近邻覆盖。处理在线性预乘域进行，源外/无效邻点不重新归一。保持来源CRS不变、只替换`SceneSpec::view`的目标CRS/网格即可触发客户端重投影；来源和目标仍须由同一Runtime解析。
@@ -91,7 +104,7 @@ WMS最大尺寸或固定尺寸需要多请求时，实际分片按唯一源像�
 
 - `ListCrs`从同一已核验的固定PROJ数据库枚举轻量水平候选。可按authority筛选及包含已弃用项；不为每条记录预先生成WKT。目录含其他天体时保留其说明，目录记录数不是可用于当前场景的支持计数。
 - `TaskOutcome::GetCrsCatalog()`取得可保留的`CrsCatalogSnapshot`；每条包含真实名称、来源、代码、类别、天体和声明地理适用域。西经度大于东经度表示跨反经线；`hasBounds=false`不能被当作全球。
-- `GetCrsMetadata()`取得完整WKT、基准、椭球、投影方法和原轴／原单位。**详情可读不等于可应用**：必须单独检查`GetResolvedCrs()`和实际显示映射；必要高度、历元、未知参考或缺少格网仍准确失败，不补默认值或ballpark变换。
+- `GetCrsMetadata()`取得完整WKT、基准、椭球、投影方法和原轴／原单位。**详情可读不等于可应用**：必须单独检查`GetResolvedCrs()`和实际显示映射；CRS解析不补必要高度/历元或猜未知参考；实际转换按Runtime策略单独准入，缺少首选格网可否选择替代也由该策略决定。
 - `GetViewBounds()`与既有`GetBounds()`是不同结果类别，错误getter返回`WrongResultKind`。前者转换调用者明确提供的完整`sourceView`，后者联合来源图层声明范围；不能互相重解释。
 - 视野边界使用原有PROJ加密边界路径，显式转换显示映射／原轴及原单位。`GetPieces()`保留反经线连续片，`GetExtent()`是规范保守包络，可能比最短跨缝窗口大；旋转视野先取显示平面包络。不宣称全区域数学证明，也不修改来源请求。
 - 所有结果引用借用相应快照，快照可跨线程只读、关闭后保留，持续计量至最后释放。不同Runtime的实际CRS不能混用；相同WKT不会自动合并未知工程参考的身份。

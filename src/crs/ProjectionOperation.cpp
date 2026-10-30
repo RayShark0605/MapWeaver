@@ -25,6 +25,33 @@ Status Failure(const StatusCode code, const char* message)
     return Status::Error(code, OperationStage::Processing, message);
 }
 
+Result<std::string> DescribeUsableOperation(PJ_CONTEXT* const context, PJ* const operation)
+{
+    if (!proj_coordoperation_is_instantiable(context, operation))
+    {
+        return Result<std::string>::Failure(Failure(StatusCode::MissingResource, "The coordinate operation requires unavailable resources"));
+    }
+    if (!proj_pj_info(operation).has_inverse)
+    {
+        return Result<std::string>::Failure(Failure(StatusCode::UnprovenCrsRelation, "The coordinate operation has no inverse"));
+    }
+    if (proj_coordoperation_requires_per_coordinate_input_time(context, operation))
+    {
+        return Result<std::string>::Failure(Failure(StatusCode::MissingCoordinateComponent, "The coordinate operation requires an explicit epoch"));
+    }
+    const char* const definition = proj_as_proj_string(context, operation, PJ_PROJ_5, nullptr);
+    if (!definition)
+    {
+        return Result<std::string>::Failure(Failure(StatusCode::UnprovenCrsRelation, "The coordinate operation cannot be described"));
+    }
+    const std::string pipeline(definition);
+    if (pipeline.find("proj=cart") != std::string::npos || pipeline.find("proj=helmert") != std::string::npos)
+    {
+        return Result<std::string>::Failure(Failure(StatusCode::MissingCoordinateComponent, "The coordinate operation requires components beyond the two supplied axes"));
+    }
+    return Result<std::string>::Success(pipeline);
+}
+
 const char* DenyResource(PJ_CONTEXT*, const char*, void*) noexcept
 {
     return "mapweaver-denied-resource";
@@ -123,6 +150,8 @@ struct ProjectionOperation::State
     std::string operationIdentity;
     double accuracyMetres = -1;
     bool separableDisplayAxes = false;
+    bool isBallpark = false;
+    bool usedFallback = false;
 };
 
 ProjectionOperation::ProjectionOperation(std::shared_ptr<State> state) noexcept : state(std::move(state))
@@ -130,9 +159,13 @@ ProjectionOperation::ProjectionOperation(std::shared_ptr<State> state) noexcept 
 }
 
 Result<std::shared_ptr<ProjectionOperation>> ProjectionOperation::Create(const CrsSnapshot& source, const CrsSnapshot& target,
-    const std::shared_ptr<const ResourceBundle>& resources, BudgetLedger ledger, const WorkContext& context)
+    const std::shared_ptr<const ResourceBundle>& resources, BudgetLedger ledger, const WorkContext& context, const CoordinateOperationPolicy policy)
 {
     using Output = Result<std::shared_ptr<ProjectionOperation>>;
+    if (policy != CoordinateOperationPolicy::Strict && policy != CoordinateOperationPolicy::BestAvailable)
+    {
+        return Output::Failure(Failure(StatusCode::InvalidArgument, "Coordinate operation policy is not recognized"));
+    }
     if (!context.stop)
     {
         return Output::Failure(Failure(StatusCode::InvalidArgument, "A current projection work context is required"));
@@ -214,37 +247,62 @@ Result<std::shared_ptr<ProjectionOperation>> ProjectionOperation::Create(const C
             {
                 return Output::Failure(Failure(StatusCode::ResourceExhausted, "Projection selection could not be created"));
             }
-            proj_operation_factory_context_set_allow_ballpark_transformations(native, factory.get(), 0);
+            const bool bestAvailable = policy == CoordinateOperationPolicy::BestAvailable;
+            proj_operation_factory_context_set_allow_ballpark_transformations(native, factory.get(), bestAvailable ? 1 : 0);
             proj_operation_factory_context_set_grid_availability_use(native, factory.get(), PROJ_GRID_AVAILABILITY_IGNORED);
             const std::unique_ptr<PJ_OBJ_LIST, decltype(&proj_list_destroy)> candidates(
                 proj_create_operations(native, sourceObject.get(), targetObject.get(), factory.get()), proj_list_destroy);
             if (!candidates || proj_list_get_count(candidates.get()) == 0)
             {
-                return Output::Failure(Failure(StatusCode::UnprovenCrsRelation, "No non-ballpark coordinate operation is available"));
+                return Output::Failure(Failure(StatusCode::UnprovenCrsRelation, bestAvailable ? "No coordinate operation is available for these references" : "No non-ballpark coordinate operation is available"));
             }
-            state->operation.reset(proj_list_get(native, candidates.get(), 0));
-            if (!state->operation || proj_coordoperation_has_ballpark_transformation(native, state->operation.get()))
+            std::string pipeline;
+            Status rejection = Failure(StatusCode::UnprovenCrsRelation, "No executable two-dimensional coordinate operation is available");
+            bool hasRejection = false;
+            const int numCandidates = bestAvailable ? proj_list_get_count(candidates.get()) : 1;
+            for (int pass = 0; pass < (bestAvailable ? 2 : 1) && !state->operation; pass++)
             {
-                return Output::Failure(Failure(StatusCode::UnprovenCrsRelation, "A definite coordinate operation is required"));
+                for (int index = 0; index < numCandidates; index++)
+                {
+                    if (context.IsStopRequested())
+                    {
+                        return Output::Failure(context.GetStopStatus());
+                    }
+                    ProjObject candidate(proj_list_get(native, candidates.get(), index), proj_destroy);
+                    if (!candidate)
+                    {
+                        return Output::Failure(Failure(StatusCode::InternalError, "A coordinate operation candidate could not be read"));
+                    }
+                    const bool isBallpark = proj_coordoperation_has_ballpark_transformation(native, candidate.get()) != 0;
+                    if (isBallpark != (pass == 1))
+                    {
+                        continue;
+                    }
+                    const auto described = DescribeUsableOperation(native, candidate.get());
+                    if (!described.IsSuccess())
+                    {
+                        if (!bestAvailable)
+                        {
+                            return Output::Failure(described.GetStatus());
+                        }
+                        if (!hasRejection)
+                        {
+                            rejection = described.GetStatus();
+                            hasRejection = true;
+                        }
+                        continue;
+                    }
+                    pipeline = *described.GetValue();
+                    state->operation = std::move(candidate);
+                    state->isBallpark = isBallpark;
+                    state->usedFallback = isBallpark || index != 0;
+                    break;
+                }
             }
-            if (!proj_coordoperation_is_instantiable(native, state->operation.get()))
+            if (!state->operation)
             {
-                return Output::Failure(Failure(StatusCode::MissingResource, "The best coordinate operation requires unavailable resources"));
+                return Output::Failure(rejection);
             }
-            if (!proj_pj_info(state->operation.get()).has_inverse)
-            {
-                return Output::Failure(Failure(StatusCode::UnprovenCrsRelation, "The selected coordinate operation has no inverse"));
-            }
-            if (proj_coordoperation_requires_per_coordinate_input_time(native, state->operation.get()))
-            {
-                return Output::Failure(Failure(StatusCode::MissingCoordinateComponent, "The coordinate operation requires an explicit epoch"));
-            }
-            const char* const definition = proj_as_proj_string(native, state->operation.get(), PJ_PROJ_5, nullptr);
-            if (definition == nullptr)
-            {
-                return Output::Failure(Failure(StatusCode::UnprovenCrsRelation, "The selected coordinate operation cannot be described"));
-            }
-            const std::string pipeline(definition);
             bool separable = true;
             std::istringstream tokens(pipeline);
             std::string token;
@@ -266,17 +324,14 @@ Result<std::shared_ptr<ProjectionOperation>> ProjectionOperation::Create(const C
             }
             state->separableDisplayAxes = separable && sourceRecord->hasDefaultMapping && targetRecord->hasDefaultMapping;
             Sha256 digest;
-            for (const auto* text : {&sourceRecord->canonicalWkt, &targetRecord->canonicalWkt, &pipeline, &sourceRecord->databaseHash})
+            const std::array<const std::string*, 4> identityTexts{{&sourceRecord->canonicalWkt, &targetRecord->canonicalWkt, &pipeline, &sourceRecord->databaseHash}};
+            for (const auto* text : identityTexts)
             {
                 digest.Update(reinterpret_cast<const unsigned char*>(text->data()), text->size());
                 digest.Update(reinterpret_cast<const unsigned char*>("\0"), 1);
             }
             state->operationIdentity = digest.Finish();
             state->accuracyMetres = proj_coordoperation_get_accuracy(native, state->operation.get());
-            if (pipeline.find("proj=cart") != std::string::npos || pipeline.find("proj=helmert") != std::string::npos)
-            {
-                return Output::Failure(Failure(StatusCode::MissingCoordinateComponent, "The coordinate operation requires components beyond the two supplied axes"));
-            }
         }
         if (identity)
         {
@@ -371,6 +426,15 @@ const std::string& ProjectionOperation::GetIdentity() const noexcept
 double ProjectionOperation::GetAccuracyMetres() const noexcept
 {
     return state->accuracyMetres;
+}
+void ProjectionOperation::FillDescription(CoordinateOperationDescription& description) const
+{
+    description.identity = state->operationIdentity;
+    description.databaseHash = state->resources->GetDatabaseHash();
+    description.hasAccuracy = std::isfinite(state->accuracyMetres) && state->accuracyMetres >= 0;
+    description.accuracyMetres = description.hasAccuracy ? state->accuracyMetres : 0;
+    description.isBallpark = state->isBallpark;
+    description.usedFallback = state->usedFallback;
 }
 bool ProjectionOperation::HasSeparableDisplayAxes() const noexcept
 {

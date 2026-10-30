@@ -165,6 +165,10 @@ RuntimeState::RuntimeState(const RuntimeOptions& options, BudgetLedger ledger, A
 
 Result<std::shared_ptr<RuntimeState>> RuntimeState::Create(const RuntimeOptions& options)
 {
+    if (options.coordinateOperationPolicy != CoordinateOperationPolicy::Strict && options.coordinateOperationPolicy != CoordinateOperationPolicy::BestAvailable)
+    {
+        return Result<std::shared_ptr<RuntimeState>>::Failure(Status::Error(StatusCode::InvalidArgument, OperationStage::Validation, "Coordinate operation policy is not recognized"));
+    }
     EnsureNativeLifetimeOwner(); // 必须先于RuntimeReaper登记，正常退出先收束运行时再清理原生公共状态。
     const auto valid = ValidateBudgetLimits(options.budgetLimits);
     if (!valid.IsSuccess())

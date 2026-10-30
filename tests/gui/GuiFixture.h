@@ -13,7 +13,7 @@ namespace mapweaver_test
 class GuiFixture
 {
 public:
-    explicit GuiFixture(mapweaver::BudgetLimits limits = mapweaver::BudgetLimits())
+    explicit GuiFixture(mapweaver::BudgetLimits limits = mapweaver::BudgetLimits(), const mapweaver::CoordinateOperationPolicy policy = mapweaver::CoordinateOperationPolicy::Strict)
     {
         QFile file(qEnvironmentVariable("MAPWEAVER_HTTP_FIXTURE"));
         if (!file.open(QIODevice::ReadOnly))
@@ -22,6 +22,7 @@ public:
         }
         metadata = QJsonDocument::fromJson(file.readAll()).object();
         mapweaver::RuntimeOptions options;
+        options.coordinateOperationPolicy = policy;
         options.budgetLimits = std::move(limits);
         options.resourceLocations.resourceDirectory = metadata.value(QStringLiteral("resources")).toObject().value(QStringLiteral("trusted")).toString().toUtf8().toStdString();
         const auto created = mapweaver::Runtime::Create(options);

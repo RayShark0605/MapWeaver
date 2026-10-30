@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CrsResolver.h"
+#include <mapweaver/CoordinateOperationDescription.h>
 #include <array>
 
 namespace mapweaver
@@ -23,12 +24,13 @@ class ProjectionOperation
 {
 public:
     /**
-     * @brief 从同owner的原快照和已验证资源创建一个无ballpark、可逆的二维操作。
-     * @details 最佳候选缺资源明确失败，不联网、搜索用户资源或另选较差候选。
+     * @brief 从同owner的原快照和已验证资源按策略创建同一可逆二维操作。
+     * @details Strict保持原非ballpark首选规则；BestAvailable选可执行的有定义候选，必要时近似并记录质量。
+     * 不联网或搜索用户资源，不补必要高度/历元；停止和期限不会被候选替代掩盖。
      * 同一原未知局部快照允许恒等，不由同名/相同WKT猜独立局部参考关系。
      */
     static Result<std::shared_ptr<ProjectionOperation>> Create(const CrsSnapshot& source, const CrsSnapshot& target,
-        const std::shared_ptr<const ResourceBundle>& resources, BudgetLedger ledger, const WorkContext& context);
+        const std::shared_ptr<const ResourceBundle>& resources, BudgetLedger ledger, const WorkContext& context, CoordinateOperationPolicy policy = CoordinateOperationPolicy::Strict);
 
     /**
      * @brief 使用同一PJ正/逆变换一个原轴二维点，单位沿该方向输入/输出CRS。
@@ -40,6 +42,8 @@ public:
     Result<std::array<double, 4>> TransformBounds(const std::array<double, 4>& nativeBounds, const WorkContext& context) const;
     const std::string& GetIdentity() const noexcept;
     double GetAccuracyMetres() const noexcept; ///< 负数表示后端未知，不以0代替。
+    /** @brief 填写实际操作身份、数据库、精度与质量，不修改描述中的来源/目标及显示轴快照。 */
+    void FillDescription(CoordinateOperationDescription& description) const;
     /** @brief 实际选定pipeline仅含可分离的角轴/单位/Mercator构件；只用于精确边界快路，不收窄通用后备。 */
     bool HasSeparableDisplayAxes() const noexcept;
 

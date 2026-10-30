@@ -6,6 +6,7 @@
 #include <mapweaver/CrsCatalog.h>
 #include <mapweaver/CrsMetadataSnapshot.h>
 #include <mapweaver/ViewBoundsSnapshot.h>
+#include <mapweaver/CoordinateOperationDescription.h>
 #include <algorithm>
 #include <cmath>
 
@@ -39,6 +40,74 @@ mapweaver::TaskOutcome AwaitPublicTask(const mapweaver::Result<std::shared_ptr<m
         std::this_thread::yield();
     }
     return *task->GetOutcome().GetValue();
+}
+int RunReprojectionConsumer(const std::string& resourceDirectory)
+{
+    if (mapweaver::RuntimeOptions().coordinateOperationPolicy != mapweaver::CoordinateOperationPolicy::Strict)
+    {
+        return 70;
+    }
+    for (const auto policy : {mapweaver::CoordinateOperationPolicy::Strict, mapweaver::CoordinateOperationPolicy::BestAvailable})
+    {
+        mapweaver::RuntimeOptions options;
+        options.resourceLocations.resourceDirectory = resourceDirectory;
+        options.coordinateOperationPolicy = policy;
+        const auto created = mapweaver::Runtime::Create(options);
+        if (!created.IsSuccess())
+        {
+            return 71;
+        }
+        const auto runtime = *created.GetValue();
+        const auto opened = runtime->CreateMapSession();
+        if (!opened.IsSuccess())
+        {
+            return 72;
+        }
+        const auto session = *opened.GetValue();
+        const auto source = AwaitPublicTask(session->ResolveCrs({mapweaver::CrsDialect::Authority, "EPSG:4490"})).GetCrs();
+        const auto target = AwaitPublicTask(session->ResolveCrs({mapweaver::CrsDialect::Authority, "EPSG:4326"})).GetCrs();
+        if (!source.IsSuccess() || !target.IsSuccess())
+        {
+            return 73;
+        }
+        mapweaver::ViewBoundsSpec spec;
+        spec.sourceView.crs = *source.GetValue();
+        spec.sourceView.displayMapping = *spec.sourceView.crs->GetDefaultDisplayMapping().GetValue();
+        spec.sourceView.grid.numColumns = 3;
+        spec.sourceView.grid.numRows = 2;
+        spec.sourceView.grid.transform = {{106.875, 3.75, 0.0, 28.125, 0.0, -4.21875}};
+        spec.targetCrs = *target.GetValue();
+        spec.targetDisplayMapping = *spec.targetCrs->GetDefaultDisplayMapping().GetValue();
+        const auto outcome = AwaitPublicTask(session->ResolveViewBounds(spec));
+        if (policy == mapweaver::CoordinateOperationPolicy::Strict && outcome.GetCompletionStatus().GetCode() != mapweaver::StatusCode::UnprovenCrsRelation)
+        {
+            return 74;
+        }
+        const auto bounds = outcome.GetViewBounds();
+        if (policy == mapweaver::CoordinateOperationPolicy::BestAvailable && (!outcome.GetCompletionStatus().IsSuccess() || !bounds.IsSuccess()))
+        {
+            return 75;
+        }
+        const auto closed = runtime->Close();
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        while (!closed->GetState().IsQuiescent() && std::chrono::steady_clock::now() < deadline)
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        if (!closed->GetState().IsQuiescent())
+        {
+            return 76;
+        }
+        if (bounds.IsSuccess())
+        {
+            const auto& operation = (*bounds.GetValue())->GetOperation();
+            if (!operation.isBallpark || !operation.usedFallback || operation.hasAccuracy || operation.sourceCrs != *source.GetValue() || operation.targetCrs != *target.GetValue() || operation.identity.empty())
+            {
+                return 77;
+            }
+        }
+    }
+    return 0;
 }
 int RunSceneConsumer(const std::string& resourceDirectory, const std::string& url)
 {
@@ -310,11 +379,11 @@ int wmain(const int numArguments, wchar_t* arguments[])
     {
         return 12;
     }
-    return numArguments == 4 ? RunSceneConsumer(resourceDirectory, url) : RunConsumer(resourceDirectory, url);
+    return url == "--best-available" ? RunReprojectionConsumer(resourceDirectory) : numArguments == 4 ? RunSceneConsumer(resourceDirectory, url) : RunConsumer(resourceDirectory, url);
 }
 #else
 int main(const int numArguments, char* arguments[])
 {
-    return numArguments == 2 ? RunConsumer(arguments[1]) : numArguments == 3 ? RunConsumer(arguments[1], arguments[2]) : numArguments == 4 ? RunSceneConsumer(arguments[1], arguments[2]) : 7;
+    return numArguments == 2 ? RunConsumer(arguments[1]) : numArguments == 3 && std::string(arguments[2]) == "--best-available" ? RunReprojectionConsumer(arguments[1]) : numArguments == 3 ? RunConsumer(arguments[1], arguments[2]) : numArguments == 4 ? RunSceneConsumer(arguments[1], arguments[2]) : 7;
 }
 #endif

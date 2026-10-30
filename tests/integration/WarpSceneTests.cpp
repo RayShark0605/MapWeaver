@@ -1,6 +1,7 @@
 #include "../support/SceneFixture.h"
 #include "image/LinearImage.h"
 #include <mapweaver/BoundsSnapshot.h>
+#include <mapweaver/ViewBoundsSnapshot.h>
 #include <cmath>
 #include <map>
 #include <sstream>
@@ -320,4 +321,103 @@ TEST_CASE("SceneWarpTileFailureRetainsOnlyValidNewPieces")
         numFailed += request.status.IsSuccess() ? 0 : 1;
     }
     CHECK(numFailed == 1);
+}
+
+TEST_CASE("BestAvailableSceneReprojectsCgcs2000AndKeepsRequestCrs")
+{
+    RuntimeOptions options;
+    options.coordinateOperationPolicy = CoordinateOperationPolicy::BestAvailable;
+    SceneFixture fixture(options);
+    const auto source = fixture.Layer("cgcs2000", "EPSG:4490");
+    const auto resolved = fixture.core->session->ResolveCrs({CrsDialect::Authority, "EPSG:4326"});
+    REQUIRE(resolved.IsSuccess());
+    const auto target = *fixture.Await(*resolved.GetValue()).GetCrs().GetValue();
+    auto scene = fixture.Scene(source);
+    scene.view.crs = target;
+    scene.view.displayMapping = *target->GetDefaultDisplayMapping().GetValue();
+    scene.view.grid.transform = {{106.875, 3.75, 0.0, 28.125, 0.0, -4.21875}};
+    scene.layers[0].samplingPolicy = SamplingPolicy::NearestNeighbor;
+    const auto frame = fixture.Frame(scene);
+    REQUIRE(frame->GetMetadata().completeness == FrameCompleteness::Complete);
+    const auto processing = frame->GetMetadata().layers[0].processing;
+    REQUIRE(processing);
+    CHECK(processing->path == LayerProcessingPath::Warp);
+    CHECK(processing->operation.sourceCrs == source->GetCrs());
+    CHECK(processing->operation.targetCrs == target);
+    CHECK(processing->operation.isBallpark);
+    CHECK(processing->operation.usedFallback);
+    CHECK_FALSE(processing->operation.hasAccuracy);
+    CHECK(source->GetSelection().crsIdentifier == "EPSG:4490");
+    CHECK(LastQuery(fixture, "/scene/cgcs2000/map").at("SRS") == "EPSG:4490");
+    const auto pixels = frame->GetPixels(PixelFormat::Rgba8Srgb);
+    REQUIRE(pixels.IsSuccess());
+    const auto* bytes = static_cast<const std::uint8_t*>(pixels.GetValue()->data);
+    for (std::size_t index = 0; index < pixels.GetValue()->numBytes; index += 4)
+    {
+        CHECK(bytes[index] == 255);
+        CHECK(bytes[index + 1] == 0);
+        CHECK(bytes[index + 2] == 0);
+        CHECK(bytes[index + 3] == 128);
+    }
+    const auto refreshed = fixture.core->session->Refresh();
+    REQUIRE(refreshed.IsSuccess());
+    const auto renewed = fixture.Await(*refreshed.GetValue()).GetFrame();
+    REQUIRE(renewed.IsSuccess());
+    CHECK((*renewed.GetValue())->GetMetadata().layers[0].processing->operation.isBallpark);
+    CHECK(fixture.server.RequestCount("/scene/cgcs2000/map") == 2);
+}
+
+TEST_CASE("BestAvailableBoundsConvertCgcs2000WithoutFetchingMap")
+{
+    for (const auto policy : {CoordinateOperationPolicy::Strict, CoordinateOperationPolicy::BestAvailable})
+    {
+        RuntimeOptions options;
+        options.coordinateOperationPolicy = policy;
+        SceneFixture fixture(options);
+        const auto source = fixture.Layer("cgcs2000", "EPSG:4490");
+        const auto resolved = fixture.core->session->ResolveCrs({CrsDialect::Authority, "EPSG:4326"});
+        REQUIRE(resolved.IsSuccess());
+        const auto target = *fixture.Await(*resolved.GetValue()).GetCrs().GetValue();
+        LayerBoundsSpec spec;
+        spec.sources = {source};
+        spec.targetCrs = target;
+        spec.displayMapping = *target->GetDefaultDisplayMapping().GetValue();
+        const auto started = fixture.core->session->ResolveLayerBounds(spec);
+        REQUIRE(started.IsSuccess());
+        const auto outcome = fixture.Await(*started.GetValue());
+        if (policy == CoordinateOperationPolicy::Strict)
+        {
+            CHECK(outcome.GetCompletionStatus().GetCode() == StatusCode::UnprovenCrsRelation);
+            continue;
+        }
+        INFO(outcome.GetCompletionStatus().GetDiagnostic());
+        REQUIRE(outcome.GetCompletionStatus().IsSuccess());
+        const auto bounds = outcome.GetBounds();
+        REQUIRE(bounds.IsSuccess());
+        REQUIRE((*bounds.GetValue())->GetLayers().size() == 1);
+        const auto& boundsOperation = (*bounds.GetValue())->GetLayers()[0].operation;
+        CHECK(boundsOperation.sourceCrs == source->GetCrs());
+        CHECK(boundsOperation.targetCrs == target);
+        CHECK(boundsOperation.isBallpark);
+        CHECK(boundsOperation.usedFallback);
+        CHECK_FALSE(boundsOperation.hasAccuracy);
+        CHECK((*bounds.GetValue())->GetExtent() == std::array<double, 4>{{106.875, 19.6875, 118.125, 28.125}});
+        ViewBoundsSpec viewSpec;
+        viewSpec.sourceView = fixture.Scene(source).view;
+        viewSpec.sourceView.grid.transform = {{106.875, 3.75, 0.0, 28.125, 0.0, -4.21875}};
+        viewSpec.targetCrs = target;
+        viewSpec.targetDisplayMapping = spec.displayMapping;
+        const auto viewStarted = fixture.core->session->ResolveViewBounds(viewSpec);
+        REQUIRE(viewStarted.IsSuccess());
+        const auto viewOutcome = fixture.Await(*viewStarted.GetValue());
+        INFO(viewOutcome.GetCompletionStatus().GetDiagnostic());
+        REQUIRE(viewOutcome.GetCompletionStatus().IsSuccess());
+        REQUIRE(viewOutcome.GetViewBounds().IsSuccess());
+        const auto& viewOperation = (*viewOutcome.GetViewBounds().GetValue())->GetOperation();
+        CHECK(viewOperation.isBallpark);
+        CHECK_FALSE(viewOperation.hasAccuracy);
+        CHECK(viewOperation.identity == boundsOperation.identity);
+        CHECK((*viewOutcome.GetViewBounds().GetValue())->GetExtent() == (*bounds.GetValue())->GetExtent());
+        CHECK(fixture.server.RequestCount("/scene/cgcs2000/map") == 0);
+    }
 }

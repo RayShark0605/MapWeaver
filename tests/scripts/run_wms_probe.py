@@ -41,6 +41,7 @@ def main():
     parser.add_argument("--timeout", type=float, default=115)
     parser.add_argument("--pause", type=float, default=0.25)
     parser.add_argument("--proxy-mode", choices=("system", "direct"), default="system", help="Follow the desktop default, or explicitly isolate controlled fixtures")
+    parser.add_argument("--canvas-crs", default="", help="Optionally change the canvas through the real selector after the first frame")
     arguments = parser.parse_args()
     if not 1 <= arguments.timeout <= 300 or not 0 <= arguments.pause <= 60:
         parser.error("timeout must be 1..300 seconds; pause must be 0..60 seconds")
@@ -69,6 +70,8 @@ def main():
         path = directory / "result.json"
         started = time.monotonic()
         command = [str(program), "--resources", str(resources), "--url", url, "--output", str(path), "--proxy-mode", arguments.proxy_mode]
+        if arguments.canvas_crs:
+            command.extend(["--canvas-crs", arguments.canvas_crs])
         record = {}
         exit_code = None
         failure = None

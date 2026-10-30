@@ -79,6 +79,8 @@ python tests/scripts/run_wms_probe.py --program "<gui-build>/tests/gui/mapweaver
 
 输入为UTF-8/BOM可选、每非空行一个HTTP(S) URL。默认串行、项间等待0.25秒、每进程115秒上限；核心自身传输/CPU/总期限照常生效。原始清单可能含私有地址，报告也可能含服务标题/URL，只保存在调用者选定的忽略目录，不纳入提交。
 
+需要复现“先按来源CRS加载，再切画布CRS”时，给`run_wms_probe.py`增加`--canvas-crs EPSG:4326 --timeout 180`。它使用真实坐标系选择器，记录`initialCanvasCrs`、`initialFrameGeneration`、最终`canvasCrs`／`frameCanvasCrs`／`frameGeneration`和实际`operations`质量；原`crs`仍是来源请求值。不能只看选择器接受或旧帧，必须核对最终目标、本代完整帧和像素。`headless.BestAvailableCanvasReprojection`以受控4490服务验证相同探针，`reprojection_workflow`覆盖先加载/先选CRS、刷新、全图、近似标记清除与取消后的旧帧归属。安装后C++14无Qt消费者另检查Strict/BestAvailable及关闭后质量快照。
+
 每项保存`result.json`、进程日志、`connection.png`、`window.png`；实际取得RGBA8时另存`frame.png`。总表为`summary.json`和`summary.md`，同时记录输入与探针SHA-256、发现/来源准入/地图状态、选择参数、尺寸/像素计数、关闭与离屏断言。全部取得完整帧时退出0；任一服务/工作流失败退出1，但不会因此跳过后续项；探针退出、超时、损坏报告另列基础设施故障。正常透明帧不是损坏，不拿非透明像素数代替完整性。
 
 `headless.*` CTest只访问受控服务，验证成功、HTTP拒绝、异常XML、小写地理CRS、带mode参数的PNG、驱动器故障隔离和强制离屏；外部清单不会自动进入默认CTest。Windows安装测试另验证同版本原生样式插件可实际实例化，以及缺失时不能被开发机插件掩盖。离屏截图不代表原生主题、设备/DPI或Linux验收。

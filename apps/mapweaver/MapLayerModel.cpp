@@ -71,6 +71,23 @@ QVariant MapLayerModel::data(const QModelIndex& index, const int role) const
                     summary += controller->IsFrameCurrent() ? QStringLiteral("\n当前帧：") : QStringLiteral("\n上一合法帧（代%1）：").arg(metadata.generation);
                     summary += !result.status.IsSuccess() ? QStringLiteral("失败；") + QString::fromStdString(result.status.GetDiagnostic()) : result.acquired ? QStringLiteral("已成功获取并解释")
                                                                                                                                                                : QStringLiteral("隐藏，未发图像请求");
+                    if (result.processing)
+                    {
+                        const auto& processing = *result.processing;
+                        const auto& operation = processing.operation;
+                        if (operation.targetCrs)
+                        {
+                            summary += QStringLiteral("\n显示目标CRS：") + QString::fromStdString(operation.targetCrs->GetDefinition().text).left(160);
+                        }
+                        if (processing.path == LayerProcessingPath::Warp)
+                        {
+                            summary += operation.isBallpark ? QStringLiteral("\n近似重投影；精度未知") : operation.usedFallback ? QStringLiteral("\n使用可用替代坐标变换") : QStringLiteral("\n采用有定义的重投影操作");
+                            if (!operation.isBallpark)
+                            {
+                                summary += operation.hasAccuracy ? QStringLiteral("\n坐标操作声明精度：%1 m").arg(operation.accuracyMetres, 0, 'g', 10) : QStringLiteral("\n坐标操作声明精度：未知");
+                            }
+                        }
+                    }
                     break;
                 }
             }

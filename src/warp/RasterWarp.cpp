@@ -160,7 +160,7 @@ PointResult TransformRasterPoint(const RasterWarpPlan& plan, const bool targetTo
 }
 
 Result<std::shared_ptr<RasterWarpPlan>> PlanRasterWarp(const CrsSnapshot& source, const ViewSpec& target,
-    const std::shared_ptr<const ResourceBundle>& resources, BudgetLedger ledger, const WorkContext& context, const BudgetLimits& limits)
+    const std::shared_ptr<const ResourceBundle>& resources, BudgetLedger ledger, const WorkContext& context, const BudgetLimits& limits, const CoordinateOperationPolicy policy)
 {
     using Output = Result<std::shared_ptr<RasterWarpPlan>>;
     if (!context.stop || !target.crs || !IsPixelGridValid(target.grid) || !ValidMapping(target.displayMapping))
@@ -181,7 +181,7 @@ Result<std::shared_ptr<RasterWarpPlan>> PlanRasterWarp(const CrsSnapshot& source
     {
         return Output::Failure(sourceMapping.GetStatus());
     }
-    const auto operation = ProjectionOperation::Create(source, *target.crs, resources, ledger, context);
+    const auto operation = ProjectionOperation::Create(source, *target.crs, resources, ledger, context, policy);
     if (!operation.IsSuccess())
     {
         return Output::Failure(operation.GetStatus());

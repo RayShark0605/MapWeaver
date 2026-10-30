@@ -22,6 +22,7 @@ def main():
     parser.add_argument("--qt-test-prefix", type=Path, required=True)
     parser.add_argument("--work-root", type=Path, required=True)
     parser.add_argument("--application-bin", type=Path)
+    parser.add_argument("--canvas-crs", default="")
     arguments = parser.parse_args()
     arguments.work_root.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="headless-", dir=arguments.work_root)).resolve()
@@ -54,6 +55,10 @@ def main():
                 body, status = b"remote access denied", 403
             elif route == "/invalid":
                 body, status = b"<WMS_Capabilities>", 200
+            elif route == "/cgcs2000":
+                body = (SOURCE / "tests/fixtures/wms/cgcs2000-111.xml").read_bytes()
+                body = body.replace(b'xlink:href="map"', f'xlink:href="http://localhost:{self.server.server_port}/map"'.encode())
+                status = 200
             elif route == "/map":
                 import struct
                 import zlib
@@ -94,16 +99,33 @@ def main():
     thread.start()
     try:
         listing = work / "urls.txt"
-        listing.write_text("\ufeff\n" + "\n".join(f"http://localhost:{server.server_port}/{route}" for route in ("capabilities", "blocked", "invalid", "lowercase", "parameterized", "projected-first", "projected-only", "missing-time")) + "\n", encoding="utf-8")
+        routes = ("cgcs2000",) if arguments.canvas_crs else ("capabilities", "blocked", "invalid", "lowercase", "parameterized", "projected-first", "projected-only", "missing-time")
+        listing.write_text("\ufeff\n" + "\n".join(f"http://localhost:{server.server_port}/{route}" for route in routes) + "\n", encoding="utf-8")
         output = work / "report"
         command = [sys.executable, SOURCE / "tests/scripts/run_wms_probe.py", "--program", arguments.program.resolve(), "--resources", arguments.resources.resolve(),
                    "--qt-prefix", arguments.qt_prefix.resolve(), "--qt-test-prefix", arguments.qt_test_prefix.resolve(), "--urls", listing, "--output", output, "--pause", "0", "--proxy-mode", "direct"]
+        if arguments.canvas_crs:
+            command.extend(["--canvas-crs", arguments.canvas_crs])
         result = subprocess.run([str(value) for value in command], capture_output=True, timeout=90)
         (work / "driver.log").write_bytes(result.stdout + result.stderr)
-        if result.returncode != 1:  # 服务失败使批量命令非零，但仍须完整保存全部结果。
-            raise RuntimeError(f"Expected mixed-service failure exit, received {result.returncode}: {work}")
+        expected_exit = 0 if arguments.canvas_crs else 1  # 混合服务失败仍须完整报告；重投影单例必须真正出图。
+        if result.returncode != expected_exit:
+            raise RuntimeError(f"Expected workflow exit {expected_exit}, received {result.returncode}: {work}")
         summary = json.loads((output / "summary.json").read_text(encoding="utf-8"))
         records = summary["services"]
+        if arguments.canvas_crs:
+            if len(records) != 1 or records[0]["result"] != "frame_complete":
+                raise RuntimeError(f"Reprojection did not reach a complete frame: {records}")
+            record = records[0]
+            if record.get("initialCanvasCrs") != "EPSG:4490" or record.get("canvasCrs") != arguments.canvas_crs or record.get("crs") != "EPSG:4490" or not record.get("canvasCrsAccepted"):
+                raise RuntimeError(f"The real CRS selector/source identity path was not preserved: {record}")
+            operations = record.get("operations", [])
+            if not operations or not operations[0]["isBallpark"] or operations[0]["hasAccuracy"] or not record.get("frameCurrent") or record.get("numNonTransparentPixels", 0) <= 0:
+                raise RuntimeError(f"Actual approximate-frame quality is missing: {record}")
+            if not record.get("closed") or record.get("platform") != "offscreen" or not record.get("nativeDialogsDisabled"):
+                raise RuntimeError(f"Invalid offscreen lifecycle: {record}")
+            print("PASS: real connection, initial CGCS2000 frame, CRS selector, 4326 frame and honest approximation quality")
+            return 0
         if len(records) != 8 or [item["result"] for item in records] != ["frame_complete", "discovery_failed", "discovery_failed", "frame_complete", "frame_complete", "frame_complete", "needs_extent", "layer_admission_failed"]:
             raise RuntimeError(f"Unexpected workflow outcomes: {records}")
         if records[5].get("layerName") != "controlled":

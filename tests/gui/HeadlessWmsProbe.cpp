@@ -2,6 +2,7 @@
 #include "HeadlessTestMain.h"
 #include "MainWindow.h"
 #include "ConnectionDialog.h"
+#include "CrsWorkflow.h"
 #include <QPlainTextEdit>
 #include "MapController.h"
 #include "ServiceBrowserModel.h"
@@ -143,9 +144,10 @@ BrowserSelection FindDefaultLayer(ServiceBrowserModel& model, const QModelIndex&
     return result;
 }
 
-bool ProbeWms(const QString& url, const QString& resources, const QString& proxyMode, const QDir& output, const QString& reportPath, QJsonObject& report)
+bool ProbeWms(const QString& url, const QString& resources, const QString& proxyMode, const QString& canvasCrs, const QDir& output, const QString& reportPath, QJsonObject& report)
 {
     RuntimeOptions options;
+    options.coordinateOperationPolicy = CoordinateOperationPolicy::BestAvailable;
     options.proxyOptions.mode = proxyMode == QStringLiteral("system") ? ProxyMode::System : ProxyMode::Direct;
     report.insert(QStringLiteral("proxyMode"), proxyMode);
     options.resourceLocations.resourceDirectory = resources.toUtf8().toStdString();
@@ -180,6 +182,7 @@ bool ProbeWms(const QString& url, const QString& resources, const QString& proxy
     bool workflowValid = model && browser && controller && create && discover && add;
     bool screenshotsValid = true;
     bool unexpectedDialog = false;
+    bool changingCanvasCrs = false;
     report.insert(QStringLiteral("stage"), QStringLiteral("connection_dialog"));
     WriteReport(reportPath, report);
     if (workflowValid)
@@ -223,6 +226,10 @@ bool ProbeWms(const QString& url, const QString& resources, const QString& proxy
                      {
                          if (const auto modal = qobject_cast<QDialog*>(QApplication::activeModalWidget()))
                          {
+                             if (changingCanvasCrs && qobject_cast<CrsSelectionDialog*>(modal))
+                             {
+                                 return;
+                             }
                              unexpectedDialog = true;
                              modal->reject();
                          }
@@ -298,7 +305,31 @@ bool ProbeWms(const QString& url, const QString& resources, const QString& proxy
                     browser->scrollTo(mapweaver_test::MapIndexToView(*browser, selected.index));
                     elapsed.restart();
                     add->trigger();
-                    const bool frameSettled = QTest::qWaitFor([&] { return controller->GetWorkState() != MapWorkState::Loading; }, 65000);
+                    bool frameSettled = QTest::qWaitFor([&] { return controller->GetWorkState() != MapWorkState::Loading; }, 65000);
+                    bool canvasApplied = true;
+                    if (!canvasCrs.isEmpty() && frameSettled && controller->IsFrameCurrent())
+                    {
+                        report.insert(QStringLiteral("initialCanvasCrs"), QString::fromStdString(controller->GetCanvasCrs()->GetDefinition().text));
+                        report.insert(QStringLiteral("initialFrameGeneration"), static_cast<double>(controller->GetFrame()->GetMetadata().generation));
+                        report.insert(QStringLiteral("initialMapStatus"), DescribeStatus(controller->GetWorkStatus()));
+                        report.insert(QStringLiteral("stage"), QStringLiteral("canvas_crs"));
+                        WriteReport(reportPath, report);
+                        changingCanvasCrs = true;
+                        canvasApplied = mapweaver_test::ChangeCanvasCrs(window, canvasCrs);
+                        changingCanvasCrs = false;
+                        report.insert(QStringLiteral("canvasCrsAccepted"), canvasApplied);
+                        if (canvasApplied)
+                        {
+                            frameSettled = QTest::qWaitFor([&]
+                            {
+                                return controller->GetWorkState() != MapWorkState::Loading;
+                            }, 65000);
+                        }
+                    }
+                    if (controller->GetCanvasCrs())
+                    {
+                        report.insert(QStringLiteral("canvasCrs"), QString::fromStdString(controller->GetCanvasCrs()->GetDefinition().text));
+                    }
                     report.insert(QStringLiteral("mapMs"), static_cast<double>(elapsed.elapsed()));
                     report.insert(QStringLiteral("mapAdmissionStatus"), DescribeStatus(controller->GetLastStatus()));
                     report.insert(QStringLiteral("mapStatus"), DescribeStatus(controller->GetScene() ? controller->GetWorkStatus() : controller->GetLastStatus()));
@@ -313,10 +344,22 @@ bool ProbeWms(const QString& url, const QString& resources, const QString& proxy
                         report.insert(QStringLiteral("viewGrid"), QJsonObject{{QStringLiteral("columns"), static_cast<int>(target->grid.numColumns)}, {QStringLiteral("rows"), static_cast<int>(target->grid.numRows)}, {QStringLiteral("transform"), transform}});
                     }
                     const auto frame = controller->GetFrame();
-                    if (frameSettled && frame && controller->IsFrameCurrent())
+                    if (canvasApplied && frameSettled && frame && controller->IsFrameCurrent())
                     {
                         report.insert(QStringLiteral("frameCurrent"), true);
                         const auto& metadata = frame->GetMetadata();
+                        report.insert(QStringLiteral("frameGeneration"), static_cast<double>(metadata.generation));
+                        report.insert(QStringLiteral("frameCanvasCrs"), QString::fromStdString(metadata.view.crs->GetDefinition().text));
+                        QJsonArray operations;
+                        for (const auto& frameLayer : metadata.layers)
+                        {
+                            if (frameLayer.processing)
+                            {
+                                const auto& operation = frameLayer.processing->operation;
+                                operations.append(QJsonObject{{QStringLiteral("isBallpark"), operation.isBallpark}, {QStringLiteral("usedFallback"), operation.usedFallback}, {QStringLiteral("hasAccuracy"), operation.hasAccuracy}, {QStringLiteral("accuracyMetres"), operation.accuracyMetres}, {QStringLiteral("identity"), QString::fromStdString(operation.identity)}});
+                            }
+                        }
+                        report.insert(QStringLiteral("operations"), operations);
                         report.insert(QStringLiteral("numSucceededLayers"), static_cast<int>(metadata.numSucceededLayers));
                         report.insert(QStringLiteral("numContributingLayers"), static_cast<int>(metadata.numContributingLayers));
                         report.insert(QStringLiteral("result"), metadata.completeness == FrameCompleteness::Complete ? QStringLiteral("frame_complete") : QStringLiteral("frame_partial"));
@@ -347,7 +390,7 @@ bool ProbeWms(const QString& url, const QString& resources, const QString& proxy
                     }
                     else
                     {
-                        report.insert(QStringLiteral("result"), frameSettled ? QStringLiteral("map_failed") : QStringLiteral("map_timeout"));
+                        report.insert(QStringLiteral("result"), !canvasApplied ? QStringLiteral("canvas_crs_failed") : frameSettled ? QStringLiteral("map_failed") : QStringLiteral("map_timeout"));
                     }
                     report.insert(QStringLiteral("unexpectedDialog"), unexpectedDialog);
                 }
@@ -373,6 +416,7 @@ int main(int numArguments, char* arguments[])
     QCommandLineParser parser;
     parser.addHelpOption();
     parser.addOption(QCommandLineOption(QStringLiteral("proxy-mode"), QStringLiteral("Desktop default system proxy, or explicit direct for controlled fixtures."), QStringLiteral("mode"), QStringLiteral("system")));
+    parser.addOption(QCommandLineOption(QStringLiteral("canvas-crs"), QStringLiteral("Change the canvas using its real selector after the initial frame, using an authority:code identifier."), QStringLiteral("identifier")));
     parser.addOptions({{{QStringLiteral("url")}, QStringLiteral("One external WMS URL; never read from the user configuration."), QStringLiteral("url")},
                        {{QStringLiteral("resources")}, QStringLiteral("Fixed production resource directory."), QStringLiteral("directory")},
                        {{QStringLiteral("output")}, QStringLiteral("Required JSON report; screenshots are written alongside."), QStringLiteral("file")},
@@ -413,7 +457,7 @@ int main(int numArguments, char* arguments[])
     {
         return 2;
     }
-    const bool valid = ProbeWms(parser.value(QStringLiteral("url")), parser.value(QStringLiteral("resources")), proxyMode, output, reportPath, report);
+    const bool valid = ProbeWms(parser.value(QStringLiteral("url")), parser.value(QStringLiteral("resources")), proxyMode, parser.value(QStringLiteral("canvas-crs")), output, reportPath, report);
     if (!valid)
     {
         report.insert(QStringLiteral("serviceResult"), report.value(QStringLiteral("result")));

@@ -402,6 +402,16 @@ MSVC实测暴露原生分配块头破坏16字节jump-buffer对齐的问题：调
 
 Automatic按局部最大奇异值区分缩小，目标面积权重交真实GDAL核读取源样本；不是源平面average或预制RGBA。实际pipeline可分离时，以同一PJ正向变换源像元边界直接求目标矩形交叠；普通非线性则保留自适应收敛与工作限额。原全图超时有安装SDK/正式窗口证据，边界快路在不改分辨率/阈值/原期限时修正，不以缓存命中或旧图伪造完成。范围、算法、请求和结果语义见[接入设计](superpowers/specs/2026-10-29-product-reprojection-library-reuse-design.md)及[SDK说明](SDK.md)，实际完成层次仅由[STATUS](STATUS.md)维护。
 
+### 最佳可用操作与自动重投影显示
+
+[PROJ操作计算](https://proj.org/en/stable/operations/operations_computation.html)和[C API操作工厂](https://proj.org/en/stable/development/reference/functions.html#c.proj_create_operations)用于复用真实候选排序、实例化、逆操作和分量资格；BestAvailable先选可执行非ballpark，再考虑近似，不以一个布尔开关假装所有操作都能执行。[ballpark术语](https://proj.org/en/stable/glossary.html#term-Ballpark-transformation)说明近似可能没有实际基准偏移修正、精度未知，不能因数值不变或往返一致就记为0误差。
+
+固定PROJ数据库包含EPSG:4490（CGCS2000）及EPSG:4326（WGS 84）定义，没有4490出发的已登记坐标操作记录；当前严格操作工厂明确禁ballpark，用户截图对应此筛选后候选为空。BestAvailable下正式库选择的4490→4326操作已记录ballpark/未知精度；EPSG:27700→4326另有首选缺格网、可用替代的实际目录回归。该行为只说明当前固定目录/资源和策略，不意味着两种基准精确等价或不存在其它权威转换资料。
+
+固定[QGIS操作选择实现](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/proj/qgscoordinatetransform_p.cpp)枚举真实候选并检查可实例化；[QGIS变换接口](https://qgis.org/pyqgis/4.2/core/QgsCoordinateTransform.html)区分回退/近似和失败。仅参考行为与公开API，不复制GPL源码，不继承其全部缺省或用原生运行的未经验证结论替代本产品证据。用户已确认普通浏览自动显示并提示，本轮[设计](superpowers/specs/2026-10-30-best-available-reprojection-design.md)据此替代旧的桌面一律拒绝策略，原SDK Strict保持。
+
+真实广东DOM_2018能力只声明4490来源。正式离屏表单、浏览器及选择器已完成初始4490→画布4326的新代完整图像，实际来源保持4490，处理描述与状态标明近似/未知精度；这是浏览闭环，不是地面控制点精度认证。原文、请求/结果和环境回执只保留本地忽略目录，阶段与适用验证统一见[STATUS](STATUS.md)。
+
 ### 真实WMS导入兼容与QGIS默认浏览
 
 研究输入为所有者反馈的广东DOM_2022 WMS完整GetCapabilities链接、ArcGIS 911CallsHotspot WMS、三张实际界面截图及当前固定QGIS参考源码。以下区分真实网络/正式核心运行与参考源码静态分析，不将手工配置验证写成默认兼容已经交付。

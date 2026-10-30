@@ -1,5 +1,6 @@
 #pragma once
 #include <mapweaver/ViewBoundsSpec.h>
+#include <mapweaver/CoordinateOperationDescription.h>
 #include <vector>
 namespace mapweaver
 {
@@ -20,6 +21,7 @@ class ViewBoundsSnapshot
     const std::array<double, 4>& GetExtent() const noexcept;              ///< 目标显示轴/原单位的规范保守包络。
     const std::vector<std::array<double, 4>>& GetPieces() const noexcept; ///< 反经线可分为两片，不是最短交互窗口。
     const std::string& GetDatabaseHash() const noexcept;
+    const CoordinateOperationDescription& GetOperation() const noexcept; ///< 实际范围操作及质量；引用借用本快照。
 
   private:
     friend class detail::ViewBoundsFactory;

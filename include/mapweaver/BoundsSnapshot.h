@@ -1,6 +1,7 @@
 #pragma once
 
 #include <mapweaver/LayerBoundsSpec.h>
+#include <mapweaver/CoordinateOperationDescription.h>
 
 namespace mapweaver
 {
@@ -14,6 +15,7 @@ struct LayerBoundsResult
 {
     std::shared_ptr<const LayerSource> source;
     std::vector<std::array<double, 4>> pieces;
+    CoordinateOperationDescription operation; ///< 实际范围操作的质量，不由影像成功或策略名称推测。
 };
 /**
  * @brief 可保留只读范围结果，不包含图像，不授予地图发布资格。
