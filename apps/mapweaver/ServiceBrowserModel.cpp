@@ -5,6 +5,7 @@
 #include <QDataStream>
 #include <QIODevice>
 #include <QMimeData>
+#include <QPersistentModelIndex>
 #include <algorithm>
 #include <limits>
 #include <unordered_map>
@@ -154,6 +155,7 @@ struct ServiceBrowserModel::Private
             return;
         }
         node.styleIndex = 0;
+        node.crsIndex = -1;
         const auto& formats = node.connection->source->GetFormats();
         auto png = std::find(formats.begin(), formats.end(), "image/png");
         if (png == formats.end())
@@ -209,7 +211,7 @@ struct ServiceBrowserModel::Private
         }
         return count;
     }
-    Result<WmsLayerSelection> Selection(const Node* node) const
+    Result<WmsLayerSelection> Selection(const Node* node, const int fixedCrsIndex = -1) const
     {
         const auto failed = [](const StatusCode code, const char* text)
         {
@@ -232,7 +234,8 @@ struct ServiceBrowserModel::Private
         {
             return failed(StatusCode::UnsupportedInput, "服务没有提供当前可读取的PNG地图格式");
         }
-        if (node->crsIndex < 0)
+        const auto crsIndex = fixedCrsIndex >= 0 ? fixedCrsIndex : node->crsIndex;
+        if (crsIndex < 0 || static_cast<std::size_t>(crsIndex) >= layer.GetCrsIdentifiers().size())
         {
             return failed(StatusCode::InvalidCrs, "该图层没有可解释的二维坐标系，无法确定正确地图位置");
         }
@@ -246,7 +249,7 @@ struct ServiceBrowserModel::Private
         selection.styleKind = node->styleIndex == 0 ? WmsStyleKind::ServiceDefault : WmsStyleKind::Named;
         selection.styleName = node->styleIndex == 0 ? std::string() : layer.styles[static_cast<std::size_t>(node->styleIndex - 1)].name;
         selection.format = selection.source->GetFormats()[static_cast<std::size_t>(node->formatIndex)];
-        selection.crsIdentifier = layer.GetCrsIdentifiers()[static_cast<std::size_t>(node->crsIndex)];
+        selection.crsIdentifier = layer.GetCrsIdentifiers()[static_cast<std::size_t>(crsIndex)];
         if (!mapweaver::detail::IsPngMediaType(selection.format))
         {
             return failed(StatusCode::UnsupportedInput, "当前批次尚未支持此真实图像格式");
@@ -690,7 +693,32 @@ Result<WmsLayerSelection> ServiceBrowserModel::GetSelection(const QModelIndex& i
 }
 void ServiceBrowserModel::SetPreferredCrs(std::shared_ptr<const CrsSnapshot> crs)
 {
+    if (state->preferredCrs == crs || (state->preferredCrs && crs && state->preferredCrs->GetCanonicalWkt() == crs->GetCanonicalWkt()))
+    {
+        return;
+    }
     state->preferredCrs = std::move(crs);
+    QVector<QPersistentModelIndex> changed;
+    for (const auto& entry : state->nodes)
+    {
+        const auto node = entry.second;
+        if (node->kind == Private::Kind::Layer)
+        {
+            const auto previous = node->crsIndex;
+            state->InitializeSelection(*node);
+            if (node->crsIndex != previous)
+            {
+                changed.push_back(createIndex(node->row, 0, node));
+            }
+        }
+    }
+    for (const auto& index : changed)
+    {
+        if (index.isValid())
+        {
+            emit dataChanged(index, index, {Qt::ToolTipRole});
+        }
+    }
 }
 QString ServiceBrowserModel::GetSummary(const QModelIndex& index) const
 {
@@ -890,13 +918,14 @@ QModelIndex ServiceBrowserModel::FindLayerIndex(const QUuid& connectionId, const
 QMimeData* ServiceBrowserModel::mimeData(const QModelIndexList& indexes) const
 {
     auto result = std::make_unique<QMimeData>();
-    if (indexes.size() == 1 && GetSelection(indexes.front()).IsSuccess())
+    const auto selection = indexes.size() == 1 ? GetSelection(indexes.front()) : Result<WmsLayerSelection>::Failure(BrowserError(StatusCode::NotReady, "请选择一个图层"));
+    if (selection.IsSuccess())
     {
         const auto node = static_cast<Private::Node*>(indexes.front().internalPointer());
         QByteArray encoded;
         QDataStream stream(&encoded, QIODevice::WriteOnly);
         stream.setVersion(QDataStream::Qt_6_0);
-        stream << quint32(0x4d575331) << state->modelIdentity << quint64(node->token);
+        stream << quint32(0x4d575332) << state->modelIdentity << quint64(node->token) << qint32(node->crsIndex);
         result->setData(mimeTypes().front(), encoded);
     }
     return result.release();
@@ -916,7 +945,7 @@ Result<WmsLayerSelection> ServiceBrowserModel::DecodeMimeData(const QMimeData* m
         return failure();
     }
     const auto encoded = mime->data(mimeTypes().front());
-    if (encoded.size() != 28)
+    if (encoded.size() != 32)
     {
         return failure();
     }
@@ -925,13 +954,14 @@ Result<WmsLayerSelection> ServiceBrowserModel::DecodeMimeData(const QMimeData* m
     quint32 magic = 0;
     QUuid identity;
     quint64 token = 0;
-    stream >> magic >> identity >> token;
+    qint32 crsIndex = -1;
+    stream >> magic >> identity >> token >> crsIndex;
     const auto found = state->nodes.find(token);
-    if (stream.status() != QDataStream::Ok || !stream.atEnd() || magic != 0x4d575331 || identity != state->modelIdentity || found == state->nodes.end())
+    if (stream.status() != QDataStream::Ok || !stream.atEnd() || magic != 0x4d575332 || identity != state->modelIdentity || found == state->nodes.end() || crsIndex < 0)
     {
         return failure();
     }
-    return state->Selection(found->second);
+    return state->Selection(found->second, crsIndex);
 }
 } // namespace app
 } // namespace mapweaver

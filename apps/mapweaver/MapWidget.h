@@ -69,6 +69,7 @@ private:
     void UpdateViewport();
     QRectF GetTargetRect() const;
     Status ZoomAt(double factor, const QPointF& logicalPosition);
+    void CenterClick(double factor); ///< 以按下时的地理位置居中；保持逻辑/物理像素比和原始视图快照。
     void UpdatePan(const QPointF& logicalPosition);
     void UpdateCursor();
 };

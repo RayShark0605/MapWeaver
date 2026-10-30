@@ -293,6 +293,11 @@ MainWindow::MainWindow(std::shared_ptr<Runtime> inputRuntime, std::shared_ptr<Ma
     mapStatus->setMinimumWidth(0);
     mapStatus->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     statusBar()->addPermanentWidget(mapStatus, 1);
+    connectionStoreStatus = new QLabel(this);
+    connectionStoreStatus->setObjectName(QStringLiteral("connectionStoreStatus"));
+    connectionStoreStatus->setTextFormat(Qt::PlainText);
+    statusBar()->addPermanentWidget(connectionStoreStatus);
+    connectionStoreStatus->hide();
     mapProgress = new QProgressBar(this);
     mapProgress->setRange(0, 0);
     mapProgress->setMaximumWidth(90);
@@ -582,18 +587,20 @@ void MainWindow::EditConnection(const QUuid& connectionId)
     }
     const auto record = *found;
     ConnectionDialog dialog(record, this);
+    dialog.SetConnectionStore(store);
     if (dialog.exec() != QDialog::Accepted)
     {
         return;
     }
     auto result = store.UpdateConnection(dialog.GetConnection());
+    const bool updated = result.IsSuccess();
     if (result.IsSuccess())
     {
         RebuildConnections(dialog.GetConnection().id);
         result = store.Save();
     }
     UpdateStoreStatus(result);
-    if (record.url != dialog.GetConnection().url && dialog.GetConnection().protocol == ConnectionProtocol::Wms)
+    if (updated && record.url != dialog.GetConnection().url && dialog.GetConnection().protocol == ConnectionProtocol::Wms)
     {
         controller->DiscoverConnection(dialog.GetConnection().id);
     }
@@ -624,6 +631,7 @@ void MainWindow::CreateConnection(const std::optional<ConnectionProtocol> fixedP
                                                                                                                               : ConnectionProtocol::Wms;
     }
     ConnectionDialog dialog(record, fixedProtocol ? ConnectionDialogMode::RootCreate : ConnectionDialogMode::GlobalCreate, this);
+    dialog.SetConnectionStore(store);
     if (dialog.exec() != QDialog::Accepted)
     {
         return;
@@ -687,6 +695,10 @@ void MainWindow::UpdateStoreStatus(const StoreResult& result)
 {
     setWindowTitle(QStringLiteral("MapWeaver[*]"));
     setWindowModified(store.IsDirty());
+    const bool needsAttention = !result.IsSuccess() || store.IsDirty();
+    connectionStoreStatus->setVisible(needsAttention);
+    connectionStoreStatus->setText(needsAttention ? store.IsDirty() ? QStringLiteral("连接配置未保存") : QStringLiteral("连接配置异常") : QString());
+    connectionStoreStatus->setToolTip(needsAttention ? (result.IsSuccess() ? QStringLiteral("连接目录尚未保存。") : result.diagnostic) + QStringLiteral("\n未保存的修改仅在当前会话中有效；可通过“文件 → 保存连接配置”重试。") : QString());
     ShowNotice(!result.IsSuccess() ? result.diagnostic : store.IsDirty() ? QStringLiteral("仅当前会话：连接目录尚未保存。")
                                                                    : result.persisted  ? QStringLiteral("连接目录已保存。")
                                                                                        : QStringLiteral("连接目录尚未创建；明确保存后才会创建。"));
@@ -733,9 +745,8 @@ void MainWindow::UpdateMapActions()
     const bool active = !closing && controller->GetWorkState() != MapWorkState::Closing;
     proxySettingsAction->setEnabled(active);
     customCrsAction->setEnabled(active);
-    const auto view = controller->GetTargetView();
-    browserModel->SetPreferredCrs(view ? view->crs : nullptr);
     const auto canvas = controller->GetCanvasCrs();
+    browserModel->SetPreferredCrs(canvas);
     QString crsName = canvas ? canvas->GetDefinition().dialect == CrsDialect::Authority ? QString::fromStdString(canvas->GetDefinition().text) : QStringLiteral("自定义 CRS") : QStringLiteral("画布 CRS：未设置");
     for (const auto& record : customLibrary->GetRecords())
     {

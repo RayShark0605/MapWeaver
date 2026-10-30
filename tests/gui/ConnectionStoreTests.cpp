@@ -105,6 +105,8 @@ private slots:
         QVERIFY(!reopened.AddConnection(duplicate).IsSuccess());
         duplicate.protocol = ConnectionProtocol::Xyz;
         duplicate.url = QStringLiteral("https://tiles.example.invalid/{z}/{x}/{y}.png");
+        QVERIFY(!reopened.AddConnection(duplicate).IsSuccess());
+        duplicate.name = QStringLiteral("瓦片示例服务");
         QVERIFY(reopened.AddConnection(duplicate).IsSuccess());
         QVERIFY(reopened.GetConnections().back().url == duplicate.url);
         QVERIFY(reopened.Save().persisted);
@@ -131,6 +133,49 @@ private slots:
         }
         QVERIFY(!reopened.AddConnection(Record(QStringLiteral("too many"))).IsSuccess());
         QVERIFY(reopened.IsDirty());
+    }
+    void GlobalNamesRejectNewCollisionsButLoadLegacyCatalog()
+    {
+        QTemporaryDir directory;
+        const auto path = directory.filePath(QStringLiteral("connections.json"));
+        const auto original = Record(QStringLiteral("共有名称"));
+        {
+            ConnectionStore store;
+            QVERIFY(store.Load(path).IsSuccess());
+            QVERIFY(store.AddConnection(original).IsSuccess());
+            QVERIFY(store.Save().persisted);
+        }
+        auto document = QJsonDocument::fromJson(Read(path)).object();
+        auto entries = document.value(QStringLiteral("connections")).toArray();
+        auto legacy = entries[0].toObject();
+        legacy.insert(QStringLiteral("id"), QUuid::createUuid().toString(QUuid::WithoutBraces));
+        legacy.insert(QStringLiteral("protocol"), QStringLiteral("xyz"));
+        legacy.insert(QStringLiteral("url"), QStringLiteral("https://tiles.example.invalid/{z}/{x}/{y}.png"));
+        entries.append(legacy);
+        document.insert(QStringLiteral("connections"), entries);
+        QVERIFY(Write(path, QJsonDocument(document).toJson()));
+        ConnectionStore store;
+        QVERIFY(store.Load(path).IsSuccess());
+        QCOMPARE(store.GetConnections().size(), 2);
+        for (const auto protocol : {ConnectionProtocol::Wms, ConnectionProtocol::Wmts, ConnectionProtocol::Xyz, ConnectionProtocol::ArcGisRest})
+        {
+            auto duplicate = Record(QStringLiteral(" 共有名称 "));
+            duplicate.protocol = protocol;
+            QVERIFY(!store.AddConnection(duplicate).IsSuccess());
+            QCOMPARE(store.GetConnections().size(), 2);
+            QVERIFY(!store.IsDirty());
+        }
+        auto edited = store.GetConnections()[0];
+        edited.url += QStringLiteral("&revision=2");
+        QVERIFY(store.UpdateConnection(edited).IsSuccess());
+        auto unique = Record(QStringLiteral("独立名称"));
+        QVERIFY(store.AddConnection(unique).IsSuccess());
+        unique.name = QStringLiteral("共有名称");
+        QVERIFY(!store.UpdateConnection(unique).IsSuccess());
+        QCOMPARE(store.GetConnections().back().name, QStringLiteral("独立名称"));
+        edited.name = QStringLiteral("共有名称已改名");
+        QVERIFY(store.UpdateConnection(edited).IsSuccess());
+        QVERIFY(store.Save().persisted);
     }
     void CorruptUnknownShortWriteAndConcurrentWriter()
     {

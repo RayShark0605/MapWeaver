@@ -177,6 +177,23 @@ TEST_CASE("SceneResponseMimeUsesCompatibleWhitespaceAndRejectsWrongType")
     CHECK_FALSE(outcome.GetFrame().IsSuccess());
 }
 
+TEST_CASE("EmptyMapResponseIsRemoteFailureNotInvalidArgumentsOrTransparentImage")
+{
+    SceneFixture fixture;
+    const auto empty = fixture.Layer("empty-image");
+    const auto applied = fixture.core->session->ApplyScene(fixture.Scene(empty));
+    REQUIRE(applied.IsSuccess());
+    const auto outcome = fixture.Await(*applied.GetValue());
+    CHECK((*applied.GetValue())->GetState() == TaskState::Failed);
+    CHECK(outcome.GetCompletionStatus().GetCode() == StatusCode::UnexpectedResponse);
+    CHECK(outcome.GetCompletionStatus().GetDiagnostic().find("0") != std::string::npos);
+    CHECK_FALSE(outcome.GetFrame().IsSuccess());
+    const auto transparent = fixture.Layer("transparent");
+    const auto frame = fixture.Frame(fixture.Scene(transparent));
+    CHECK(frame->GetMetadata().completeness == FrameCompleteness::Complete);
+    CHECK(static_cast<const std::uint8_t*>(frame->GetPixels(PixelFormat::Rgba8Srgb).GetValue()->data)[3] == 0);
+}
+
 TEST_CASE("IndependentSourceLimitOrStageTimeoutCanProducePartial")
 {
     for (const auto& kind : {"large", "slow-layer"})

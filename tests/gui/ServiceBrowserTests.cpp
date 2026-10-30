@@ -38,6 +38,49 @@ class ServiceBrowserTests final : public QObject
 {
     Q_OBJECT
 private slots:
+    void CurrentCanvasCrsUpdatesMaterializedDefaultsButNotOldDrag()
+    {
+        GuiFixture fixture;
+        const auto source = fixture.Discover(QStringLiteral("/scene/plain/capabilities"));
+        const auto preferred = fixture.Resolve("EPSG:4326");
+        QVERIFY(source && preferred);
+        const auto connection = MakeConnection(fixture, QStringLiteral("默认坐标系"), QStringLiteral("/scene/plain/capabilities"));
+        ServiceBrowserModel model;
+        model.SetConnections({connection});
+        const auto discovery = model.BeginDiscovery(connection.id);
+        QVERIFY(discovery.IsSuccess());
+        QVERIFY(model.SetSource(connection.id, *discovery.GetValue(), source));
+        const auto layer = GetNamedParent(model);
+        const auto original = model.GetSelection(layer);
+        QVERIFY(original.IsSuccess());
+        QCOMPARE(original.GetValue()->crsIdentifier, std::string("CRS:84"));
+        const auto heldSource = fixture.runtime->CreateLayerSource(*original.GetValue());
+        QVERIFY(heldSource.IsSuccess());
+        const std::unique_ptr<QMimeData> payload(model.mimeData({layer}));
+        model.SetPreferredCrs(preferred);
+        const auto current = model.GetSelection(layer);
+        QVERIFY(current.IsSuccess());
+        QCOMPARE(current.GetValue()->crsIdentifier, std::string("EPSG:4326"));
+        const auto decoded = model.DecodeMimeData(payload.get());
+        QVERIFY(decoded.IsSuccess());
+        QCOMPARE(decoded.GetValue()->crsIdentifier, std::string("CRS:84"));
+        QMimeData forwarded;
+        forwarded.setData(model.mimeTypes().front(), payload->data(model.mimeTypes().front()));
+        const auto forwardedSelection = model.DecodeMimeData(&forwarded);
+        QVERIFY(forwardedSelection.IsSuccess());
+        QCOMPARE(forwardedSelection.GetValue()->crsIdentifier, std::string("CRS:84"));
+        QCOMPARE((*heldSource.GetValue())->GetSelection().crsIdentifier, std::string("CRS:84"));
+        ServiceBrowserModel reversed;
+        reversed.SetPreferredCrs(preferred);
+        reversed.SetConnections({connection});
+        const auto second = reversed.BeginDiscovery(connection.id);
+        QVERIFY(second.IsSuccess());
+        QVERIFY(reversed.SetSource(connection.id, *second.GetValue(), source));
+        QCOMPARE(reversed.GetSelection(GetNamedParent(reversed)).GetValue()->crsIdentifier, current.GetValue()->crsIdentifier);
+        model.SetPreferredCrs(nullptr);
+        QCOMPARE(model.GetSelection(layer).GetValue()->crsIdentifier, std::string("CRS:84"));
+        QVERIFY(fixture.Close());
+    }
     void DiscoveryFailureIsVisibleAndRetryClearsIt()
     {
         GuiFixture fixture;

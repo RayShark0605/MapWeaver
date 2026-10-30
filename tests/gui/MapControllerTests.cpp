@@ -527,6 +527,30 @@ private slots:
         QCOMPARE(controller.Refresh().GetCode(), StatusCode::Closed);
         QVERIFY(fixture.Close());
     }
+    void EmptyRefreshKeepsExplicitOldFrameAndCanRetry()
+    {
+        GuiFixture fixture;
+        MapController controller(fixture.runtime, fixture.session);
+        QVERIFY(controller.SetViewport(QSize(240, 120), 1.0).IsSuccess());
+        const auto source = fixture.Discover(QStringLiteral("/scene/empty-on-refresh/capabilities"));
+        QVERIFY(source);
+        QVERIFY(controller.AddLayer(GuiFixture::Select(source)).IsSuccess());
+        QVERIFY(WaitFrame(controller));
+        const auto original = controller.GetFrame();
+        QVERIFY(controller.Refresh().IsSuccess());
+        QTRY_COMPARE_WITH_TIMEOUT(controller.GetWorkState(), MapWorkState::Failed, 5000);
+        QCOMPARE(controller.GetWorkStatus().GetCode(), StatusCode::UnexpectedResponse);
+        QVERIFY(controller.GetStatusText().contains(QStringLiteral("空")));
+        QVERIFY(controller.GetStatusText().contains(QStringLiteral("刷新")));
+        QVERIFY(controller.GetStatusText().contains(QStringLiteral("旧图")));
+        QCOMPARE(controller.GetFrame(), original);
+        QVERIFY(!controller.IsFrameCurrent());
+        QVERIFY(controller.Refresh().IsSuccess());
+        QTRY_COMPARE_WITH_TIMEOUT(controller.GetWorkState(), MapWorkState::Failed, 5000);
+        QCOMPARE(fixture.RequestCount(QStringLiteral("/scene/empty-on-refresh/map")), 3U);
+        controller.PrepareClose();
+        QVERIFY(fixture.Close());
+    }
     void CompletedButUndeliveredFrameCanStillBeCanceled()
     {
         GuiFixture fixture;

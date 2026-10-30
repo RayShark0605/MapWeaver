@@ -63,6 +63,52 @@ class MapWidgetTests final : public QObject
 {
     Q_OBJECT
 private slots:
+    void ClickToolsCenterWhileMiddleClickAndWheelKeepTheirMeaning()
+    {
+        GuiFixture fixture;
+        MapController controller(fixture.runtime, fixture.session);
+        MapWidget widget(&controller);
+        widget.resize(240, 120);
+        widget.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&widget));
+        const auto source = fixture.Discover(QStringLiteral("/scene/red/capabilities"));
+        QVERIFY(source);
+        QVERIFY(controller.AddLayer(GuiFixture::Select(source)).IsSuccess());
+        QVERIFY(WaitFrame(controller));
+        const QPointF click(60.0, 45.0);
+        for (const auto tool : {MapNavigationTool::Pan, MapNavigationTool::ZoomIn, MapNavigationTool::ZoomOut})
+        {
+            widget.SetNavigationTool(tool);
+            const auto before = controller.GetTargetView()->grid;
+            const auto clickedX = before.transform[0] + click.x() * before.transform[1] + click.y() * before.transform[2];
+            const auto clickedY = before.transform[3] + click.x() * before.transform[4] + click.y() * before.transform[5];
+            Mouse(widget, QEvent::MouseButtonPress, click, Qt::LeftButton, Qt::LeftButton);
+            Mouse(widget, QEvent::MouseButtonRelease, click, Qt::LeftButton, Qt::NoButton);
+            const auto after = controller.GetTargetView()->grid;
+            const auto centerX = after.transform[0] + (after.numColumns * after.transform[1] + after.numRows * after.transform[2]) / 2.0;
+            const auto centerY = after.transform[3] + (after.numColumns * after.transform[4] + after.numRows * after.transform[5]) / 2.0;
+            QVERIFY(std::abs(centerX - clickedX) < 1e-9);
+            QVERIFY(std::abs(centerY - clickedY) < 1e-9);
+            const double factor = tool == MapNavigationTool::ZoomIn ? 0.5 : tool == MapNavigationTool::ZoomOut ? 2.0 : 1.0;
+            QVERIFY(std::abs(after.transform[1] - before.transform[1] * factor) < 1e-9);
+            QVERIFY(WaitFrame(controller));
+            const auto generation = controller.GetGeneration();
+            const auto transform = controller.GetTargetView()->grid.transform;
+            Mouse(widget, QEvent::MouseButtonPress, click, Qt::MiddleButton, Qt::MiddleButton);
+            Mouse(widget, QEvent::MouseButtonRelease, click, Qt::MiddleButton, Qt::NoButton);
+            QCOMPARE(controller.GetTargetView()->grid.transform, transform);
+            QCOMPARE(controller.GetGeneration(), generation);
+        }
+        const auto beforeWheel = controller.GetTargetView()->grid.transform;
+        const auto anchorX = beforeWheel[0] + click.x() * beforeWheel[1] + click.y() * beforeWheel[2];
+        const auto anchorY = beforeWheel[3] + click.x() * beforeWheel[4] + click.y() * beforeWheel[5];
+        Wheel(widget, click, 120);
+        const auto afterWheel = controller.GetTargetView()->grid.transform;
+        QVERIFY(std::abs(afterWheel[0] + click.x() * afterWheel[1] + click.y() * afterWheel[2] - anchorX) < 1e-9);
+        QVERIFY(std::abs(afterWheel[3] + click.x() * afterWheel[4] + click.y() * afterWheel[5] - anchorY) < 1e-9);
+        controller.PrepareClose();
+        QVERIFY(fixture.Close());
+    }
     void GlobalExtentUsesCenteredPixelsAndRejectsMarginWheel()
     {
         GuiFixture fixture;

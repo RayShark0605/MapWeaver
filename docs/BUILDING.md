@@ -91,6 +91,8 @@ python tests/scripts/run_wms_probe.py --program "<gui-build>/tests/gui/mapweaver
 
 范围预览的缩放、拖拽、双击复位以及全文滚动/选择由`crs_area_preview`和`crs_selection`验证；目录迟到既覆盖同名自定义条目的身份保持，也覆盖已有实际快照从临时行迁入标准目录时名称/类型/来源筛选不清空选择，以及下一次主动筛选恢复严格匹配。图层信息从真实成功请求到失败/移除有独立受控回归。连续选中像素检查覆盖当前可用样式（包括Windows11）和分数DPI；这些仍是offscreen样式代码测试，不是原生主题/键鼠验收。范围复制使用Qt标准只读文本控件，测试检查完整文档、选区及copyAvailable，不触碰主机剪贴板。
 
+连接与导航回归使用`connection_store`、`browser_workflow`、`gui_shell`、`map_widget`和`service_browser`：包含任意字符软换行、全类别名称冲突/旧目录兼容、正式表单弹框及草稿保持、保存失败经实际能力读取/地图变化后持续可见、恢复目录可写后的显式保存，以及非中心点击/滚轮/中键和旧拖放CRS快照。空地图响应由`scene.EmptyMapResponseIsRemoteFailureNotInvalidArgumentsOrTransparentImage`和`map_controller.EmptyRefreshKeepsExplicitOldFrameAndCanRetry`经真实受控HTTP验证，另保留合法透明图成功对照；这些不是远端服务已恢复的证据。外网复核仍通过上述离屏清单探针，读取`mapStatus`、`frameCurrent`和最终像素结果，不以HTTP200或MIME单独判成功。
+
 Windows系统警告可能混入非UTF-8字节。测试运行器保留这些字节的转义表示，不屏蔽警告，也不让终端编码异常覆盖真实子进程退出码；`test_runner.QtLogPreservesNonUtf8WarningAndExitCode`覆盖严格本地编码输出下的成功和失败分支。
 
 CRS预览使用嵌入的Natural Earth离线轮廓；普通构建不运行派生脚本、不下载底图、不增加QtSvg或数据库驱动。来源／摘要与public domain许可说明安装在`share/licenses/MapWeaver/natural-earth`。非地球和无声明范围分别提示，不伪装成全球覆盖。CoreSdk不依赖这些GUI资源。

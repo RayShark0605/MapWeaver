@@ -348,12 +348,19 @@ void MapWidget::mouseReleaseEvent(QMouseEvent* event)
         }
         else
         {
-            ZoomAt(state->tool == MapNavigationTool::ZoomIn ? 0.5 : 2.0, state->pressPosition);
+            CenterClick(state->tool == MapNavigationTool::ZoomIn ? 0.5 : 2.0);
         }
     }
     else
     {
-        UpdatePan(event->position());
+        if (event->button() == Qt::LeftButton && !state->dragMoved && event->position() == state->pressPosition)
+        {
+            CenterClick(1.0);
+        }
+        else
+        {
+            UpdatePan(event->position());
+        }
     }
     state->dragging = false;
     state->dragButton = Qt::NoButton;
@@ -377,6 +384,21 @@ void MapWidget::SetNavigationTool(const MapNavigationTool tool)
 void MapWidget::UpdateCursor()
 {
     setCursor(state->tool == MapNavigationTool::Pan ? Qt::OpenHandCursor : Qt::CrossCursor);
+}
+void MapWidget::CenterClick(const double factor)
+{
+    auto view = state->pressView;
+    const auto point = (state->pressPosition - GetTargetRect().topLeft()) * state->pressDevicePixelRatio;
+    const auto centerX = view.grid.transform[0] + point.x() * view.grid.transform[1] + point.y() * view.grid.transform[2];
+    const auto centerY = view.grid.transform[3] + point.x() * view.grid.transform[4] + point.y() * view.grid.transform[5];
+    for (const auto index : {1, 2, 4, 5})
+    {
+        view.grid.transform[static_cast<std::size_t>(index)] *= factor;
+    }
+    view.grid.transform[0] = centerX - (view.grid.numColumns * view.grid.transform[1] + view.grid.numRows * view.grid.transform[2]) / 2.0;
+    view.grid.transform[3] = centerY - (view.grid.numColumns * view.grid.transform[4] + view.grid.numRows * view.grid.transform[5]) / 2.0;
+    detail::MakeGridExpressible(view.grid);
+    state->controller->PreviewNavigation(view);
 }
 Status MapWidget::ZoomAt(const double factor, const QPointF& logicalPosition)
 {

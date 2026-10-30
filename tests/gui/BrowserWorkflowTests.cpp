@@ -14,6 +14,7 @@
 #include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QStatusTipEvent>
 #include <QTemporaryDir>
 #include <QTimer>
 #include <QTreeView>
@@ -94,6 +95,196 @@ class BrowserWorkflowTests final : public QObject
 {
     Q_OBJECT
   private slots:
+    void EmptyCanvasCrsUpdatesOldAndNewBrowserDefaults()
+    {
+        GuiFixture fixture;
+        QTemporaryDir directory;
+        MainWindow window(fixture.runtime, fixture.session, directory.filePath(QStringLiteral("connections.json")));
+        window.show();
+        const auto route = QStringLiteral("/scene/plain/capabilities");
+        const auto first = CreateConnection(window, fixture.Url(route), QStringLiteral("先展开"));
+        const auto model = window.findChild<ServiceBrowserModel*>();
+        const auto controller = window.findChild<MapController*>();
+        QTRY_VERIFY_WITH_TIMEOUT(model->GetSource(first), 5000);
+        const auto layer = model->FindLayerIndex(first, 2);
+        QVERIFY(model->GetSelection(layer).IsSuccess());
+        QCOMPARE(model->GetSelection(layer).GetValue()->crsIdentifier, std::string("CRS:84"));
+        QVERIFY(!controller->GetTargetView());
+        const auto preferred = fixture.Resolve("EPSG:4326");
+        QVERIFY(preferred);
+        QVERIFY(controller->RequestCanvasCrs(preferred).IsSuccess());
+        QTRY_COMPARE_WITH_TIMEOUT(controller->GetCanvasCrs(), preferred, 5000);
+        QVERIFY(!controller->GetTargetView());
+        QCOMPARE(model->GetSelection(layer).GetValue()->crsIdentifier, std::string("EPSG:4326"));
+        const auto second = CreateConnection(window, fixture.Url(route), QStringLiteral("后展开"));
+        QTRY_VERIFY_WITH_TIMEOUT(model->GetSource(second), 5000);
+        const auto later = model->FindLayerIndex(second, 2);
+        QVERIFY(model->GetSelection(later).IsSuccess());
+        QCOMPARE(model->GetSelection(later).GetValue()->crsIdentifier, std::string("EPSG:4326"));
+        QVERIFY(controller->GetScene() == nullptr);
+        window.close();
+        QVERIFY(fixture.Close());
+    }
+    void EditNameConflictKeepsDraftSourceAndRequestCount()
+    {
+        GuiFixture fixture;
+        QTemporaryDir directory;
+        const auto path = directory.filePath(QStringLiteral("connections.json"));
+        const auto route = QStringLiteral("/gui/single/capabilities");
+        const auto original = SaveConnection(path, fixture.Url(route));
+        auto other = original;
+        other.id = QUuid::createUuid();
+        other.protocol = ConnectionProtocol::Xyz;
+        other.name = QStringLiteral("其它类别名称");
+        {
+            ConnectionStore store;
+            QVERIFY(store.Load(path).IsSuccess());
+            QVERIFY(store.AddConnection(other).IsSuccess());
+            QVERIFY(store.Save().persisted);
+        }
+        MainWindow window(fixture.runtime, fixture.session, path);
+        window.show();
+        const auto model = window.findChild<ServiceBrowserModel*>();
+        const auto controller = window.findChild<MapController*>();
+        const auto browser = window.findChild<QTreeView*>(QStringLiteral("serviceBrowser"));
+        QVERIFY(controller->DiscoverConnection(original.id).IsSuccess());
+        QTRY_VERIFY_WITH_TIMEOUT(model->GetSource(original.id), 5000);
+        const auto source = model->GetSource(original.id);
+        browser->setCurrentIndex(ViewIndex(*browser, ConnectionIndex(*model, original.id)));
+        bool popupSeen = false;
+        bool draftKept = false;
+        QTimer::singleShot(0, &window, [&]
+        {
+            const auto dialog = qobject_cast<ConnectionDialog*>(QApplication::activeModalWidget());
+            if (!dialog)
+            {
+                return;
+            }
+            const auto name = dialog->findChild<QLineEdit*>(QStringLiteral("connectionName"));
+            const auto url = dialog->findChild<QPlainTextEdit*>(QStringLiteral("connectionUrl"));
+            name->setText(other.name);
+            url->setPlainText(original.url + QStringLiteral("?draft=unaccepted"));
+            QTimer::singleShot(0, dialog, [&]
+            {
+                const auto message = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+                popupSeen = message && message->text().contains(QStringLiteral("名称"));
+                if (message)
+                {
+                    message->accept();
+                }
+            });
+            dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
+            draftKept = dialog->result() != QDialog::Accepted && name->text() == other.name && url->toPlainText().endsWith(QStringLiteral("?draft=unaccepted")) && dialog->focusWidget() == name;
+            dialog->reject();
+        });
+        window.findChild<QAction*>(QStringLiteral("editConnection"))->trigger();
+        QVERIFY(popupSeen && draftKept);
+        QCOMPARE(model->FindConnection(original.id)->url, original.url);
+        QCOMPARE(model->GetSource(original.id), source);
+        QCOMPARE(fixture.RequestCount(route), 1U);
+        EditConnection(window, original.name, original.url);
+        QCOMPARE(model->GetSource(original.id), source);
+        QCOMPARE(fixture.RequestCount(route), 1U);
+        window.close();
+        QVERIFY(fixture.Close());
+    }
+    void SaveFailureSurvivesDiscoveryAndMapUntilSuccessfulRetry()
+    {
+        GuiFixture fixture;
+        QTemporaryDir directory;
+        const auto blockerPath = directory.filePath(QStringLiteral("blocked-parent"));
+        QFile blocker(blockerPath);
+        QVERIFY(blocker.open(QIODevice::WriteOnly));
+        QCOMPARE(blocker.write("fixture"), qint64(7));
+        blocker.close();
+        const auto path = blockerPath + QStringLiteral("/connections.json");
+        MainWindow window(fixture.runtime, fixture.session, path);
+        window.show();
+        const auto id = CreateConnection(window, fixture.Url(QStringLiteral("/gui/single/capabilities")), QStringLiteral("仅会话连接"));
+        const auto model = window.findChild<ServiceBrowserModel*>();
+        QTRY_VERIFY_WITH_TIMEOUT(model->GetSource(id), 5000);
+        const auto indicator = window.findChild<QLabel*>(QStringLiteral("connectionStoreStatus"));
+        QVERIFY(indicator);
+        QVERIFY(indicator->isVisible());
+        QVERIFY(indicator->text().contains(QStringLiteral("未保存")));
+        QVERIFY(indicator->toolTip().contains(QStringLiteral("当前会话")));
+        QVERIFY(window.isWindowModified());
+        QVERIFY(!QFile::exists(path));
+        QStatusTipEvent tip(QStringLiteral("浏览其它节点"));
+        QApplication::sendEvent(&window, &tip);
+        const auto controller = window.findChild<MapController*>();
+        QVERIFY(controller->AddLayer(GuiFixture::Select(model->GetSource(id))).IsSuccess());
+        QTRY_VERIFY_WITH_TIMEOUT(controller->IsFrameCurrent(), 5000);
+        QVERIFY(indicator->isVisible());
+        QVERIFY(indicator->toolTip().contains(QStringLiteral("当前会话")));
+        window.findChild<QAction*>(QStringLiteral("saveConnections"))->trigger();
+        QVERIFY(indicator->isVisible());
+        QVERIFY(window.isWindowModified());
+        const auto generation = controller->GetGeneration();
+        QVERIFY(QFile::remove(blockerPath));
+        window.findChild<QAction*>(QStringLiteral("saveConnections"))->trigger();
+        QVERIFY(!indicator->isVisible());
+        QVERIFY(!window.isWindowModified());
+        QCOMPARE(controller->GetGeneration(), generation);
+        ConnectionStore reopened;
+        QCOMPARE(reopened.Load(path).code, StoreCode::Conflict);
+        QCOMPARE(reopened.GetConnections().size(), 1);
+        QCOMPARE(reopened.GetConnections().front().id, id);
+        window.close();
+        QVERIFY(fixture.Close());
+    }
+    void DuplicateNameKeepsFormAndStoredConnection()
+    {
+        GuiFixture fixture;
+        QTemporaryDir directory;
+        const auto path = directory.filePath(QStringLiteral("connections.json"));
+        const auto route = QStringLiteral("/gui/single/capabilities");
+        const auto record = SaveConnection(path, fixture.Url(route));
+        QVERIFY(!record.id.isNull());
+        MainWindow window(fixture.runtime, fixture.session, path);
+        window.show();
+        bool popupSeen = false;
+        bool draftKept = false;
+        QTimer::singleShot(0, &window, [&]
+        {
+            const auto dialog = qobject_cast<ConnectionDialog*>(QApplication::activeModalWidget());
+            if (!dialog)
+            {
+                return;
+            }
+            const auto name = dialog->findChild<QLineEdit*>(QStringLiteral("connectionName"));
+            const auto url = dialog->findChild<QPlainTextEdit*>(QStringLiteral("connectionUrl"));
+            const auto protocol = dialog->findChild<QComboBox*>(QStringLiteral("connectionProtocol"));
+            name->setText(QStringLiteral(" 预置连接 "));
+            url->setPlainText(QStringLiteral("https://tiles.example.invalid/{z}/{x}/{y}.png?value=%2F"));
+            protocol->setCurrentIndex(protocol->findData(static_cast<int>(ConnectionProtocol::Xyz)));
+            QTimer::singleShot(0, dialog, [&]
+            {
+                const auto message = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+                popupSeen = message && message->text().contains(QStringLiteral("名称"));
+                if (message)
+                {
+                    message->accept();
+                }
+            });
+            dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
+            draftKept = dialog->result() != QDialog::Accepted && name->text() == QStringLiteral(" 预置连接 ") && url->toPlainText().endsWith(QStringLiteral("?value=%2F")) && protocol->currentData().toInt() == static_cast<int>(ConnectionProtocol::Xyz) && dialog->focusWidget() == name;
+            dialog->reject();
+        });
+        window.findChild<QAction*>(QStringLiteral("newConnection"))->trigger();
+        QVERIFY(popupSeen);
+        QVERIFY(draftKept);
+        const auto model = window.findChild<ServiceBrowserModel*>();
+        QVERIFY(model->FindConnection(record.id));
+        QCOMPARE(model->FindConnection(record.id)->url, record.url);
+        QCOMPARE(model->rowCount(model->index(1, 0)), 0);
+        QCOMPARE(fixture.RequestCount(route), 0U);
+        ConnectionStore reopened;
+        QCOMPARE(reopened.Load(path).code, StoreCode::Conflict);
+        QCOMPARE(reopened.GetConnections().size(), 1);
+        window.close();
+        QVERIFY(fixture.Close());
+    }
     void CreateDiscoversOnceWithoutAddingLayer()
     {
         GuiFixture fixture;

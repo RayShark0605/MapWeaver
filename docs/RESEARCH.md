@@ -439,6 +439,16 @@ Automatic按局部最大奇异值区分缩小，目标面积权重交真实GDAL�
 
 Context7本轮返回配额不足，技术资料改由官方原文与当前固定头文件核对；没有为研究修改工具或账户配置。原始核对、参考文件身份与环境资料仅保留于忽略的本地证据目录。
 
+### 连接输入、点击导航与空地图响应
+
+[Qt 6.12文本换行模式](https://doc.qt.io/qt-6.12/qtextoption.html#WrapMode-enum)明确区分WrapAnywhere与优先词边界的WrapAtWordBoundaryOrAnywhere。地址输入采用前者，保持原始编码和真实段落校验；[QMessageBox](https://doc.qt.io/qt-6.12/qmessagebox.html)用于确认阶段的名称冲突提示，不能在表单关闭后仅显示瞬时状态。全类别名称唯一是所有者明确选择，不从QGIS的分类设置键反推相同约束；旧目录兼容与新建/改名准入分开。
+
+[QGIS 3.44二维视图导航](https://documentation.qgis.org/3.44/en/docs/user_manual/map_views/map_view.html#exploring-the-map-view)规定平移工具单击同尺度居中，点击放大/缩小同时居中并改变尺度；固定源码的[缩放工具](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/gui/maptools/qgsmaptoolzoom.cpp)和[画布缩放](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/gui/qgsmapcanvas.cpp)用于静态对照。滚轮的指针锚点不是工具单击的居中公式；保留中键临时拖动、实际地图矩形和物理像素语义。只参考行为，不复制QGIS实现或资源。
+
+[SuperMap GetMap参数说明](https://help.supermap.com/iServer/en/API/WMS/WMS111/GetMap/GetMap_Request.htm)要求使用能力声明的图层、SRS和图像格式；[服务URI说明](https://help.supermap.com/iServer/en/Service_introduce/URI_Config.htm)明确根服务入口，不能仅因示例使用地图子路径就推断根入口错误。实际服务首页、具体地图能力和其OpenLayers查看器另提供同地图子路径及MAP参数；保持同一图层后的单变量对照仍返回HTTP200、image/png、零字节正文。原入口与同地图路径的捕获只证明当前远端HTTP链路未提供图像，不能区分代理、WMS适配、渲染或数据源故障，不能泛化为全部图层或永久不可用。
+
+[PNG第三版规范](https://www.w3.org/TR/png-3/)与[libpng手册](https://www.libpng.org/pub/png/libpng-manual.txt)用于核对真实图像输入边界；零字节没有PNG数据，不是合法透明图，也不是调色板或交错编码缺口。正式响应边界应报告UnexpectedResponse和明确的恢复提示，保留旧图/失败身份，不改选图层、改格式或伪造成功。真实网络捕获、官方原文摘要和精确重放仅存本地忽略目录；[修正设计](superpowers/specs/2026-10-30-wms-connection-usability-design.md)约束适用实现，结果见[项目状态](STATUS.md)。
+
 ### 应用代理与网络路径核对
 
 [QGIS网络设置](https://docs.qgis.org/3.44/en/docs/user_manual/introduction/qgis_configuration.html#network-settings)与固定本地qgsnetworkaccessmanager的DefaultProxy/系统查询、HTTP/SOCKS及例外分支用于行为对照；不复制GPL实现或其含凭据的调试惯例。[Firefox连接设置](https://support.mozilla.org/en-US/kb/connection-settings-firefox)提供System/Manual/Direct的常用用户概念。MapWeaver保留三模式与原生风格，不要求普通用户选择WMS协议版本来解决网络路径。

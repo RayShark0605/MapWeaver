@@ -94,6 +94,7 @@ private:
     MapWidget* map = nullptr;
     QPlainTextEdit* selectionDetails = nullptr;
     QLabel* mapStatus = nullptr;
+    QLabel* connectionStoreStatus = nullptr;
     QLabel* mapCoordinates = nullptr;
     QToolButton* mapCrs = nullptr;
     QProgressBar* mapProgress = nullptr;

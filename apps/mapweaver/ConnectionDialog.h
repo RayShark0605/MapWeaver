@@ -28,12 +28,15 @@ public:
     explicit ConnectionDialog(const ConnectionRecord& connection, QWidget* parent = nullptr);
     ConnectionDialog(const ConnectionRecord& connection, ConnectionDialogMode mode, QWidget* parent = nullptr);
     const ConnectionRecord& GetConnection() const noexcept;
+    /** @brief 借用所属GUI线程的真实目录用于确认时检查名称；目录须存活到对话框关闭。 */
+    void SetConnectionStore(const ConnectionStore& store) noexcept;
 
 private:
     void ReadAndAccept();
     StoreResult ReadCandidate(ConnectionRecord& candidate) const;
     void UpdateValidation();
     ConnectionRecord connection;
+    const ConnectionStore* store = nullptr;
     QLineEdit* name = nullptr;
     QPlainTextEdit* url = nullptr;
     QComboBox* protocol = nullptr;

@@ -87,7 +87,9 @@ public:
     StoreResult Save();
     const QVector<ConnectionRecord>& GetConnections() const noexcept; ///< 引用在下次修改前有效。
     bool IsDirty() const noexcept; ///< 是否存在尚未成功保存的内存编辑；不是文件存在标志。
-    /** @brief 只修改内存，拒绝不合法/重复值；成功结果的persisted仍为false。 */
+    /** @brief 只读检查全类别名称冲突；按身份排除自身，保留旧目录中未改名的既有记录。 */
+    StoreResult ValidateConnectionName(const ConnectionRecord& connection) const;
+    /** @brief 只修改内存，拒绝不合法值、重复身份及全类别同名；成功结果的persisted仍为false。 */
     StoreResult AddConnection(const ConnectionRecord& connection);
     /** @brief 按随机身份替换内存值，不改核心已加载来源或隐式写盘。 */
     StoreResult UpdateConnection(const ConnectionRecord& connection);

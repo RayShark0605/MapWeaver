@@ -16,7 +16,7 @@ namespace app
  * @details 所有操作在所属GUI线程调用。每连接发现修订独立；重新发现只撤去该连接的旧选择/
  * 拖放，不使其他连接的完整选择失效，也不修改其他拥有者持有的核心来源。目录更新仍重置
  * 全部模型索引。树只展示真实图层/分组，不展开格式和坐标系的组合积。
- * 默认参数在节点形成时固定，详细候选仍由原能力快照提供；返回索引依附当前模型版本。
+ * 自动默认CRS随画布目标更新，详细候选由原能力快照提供；已复制选择和来源不变，索引依附当前模型版本。
  */
 class ServiceBrowserModel final : public QAbstractItemModel
 {
@@ -50,7 +50,7 @@ public:
     std::shared_ptr<const WmsSourceSnapshot> GetSource(const QUuid& connectionId) const;
     /** @return 发现中/尚未发现为NotReady；终态返回真实错误或成功，未知连接为InvalidArgument。 */
     Status GetDiscoveryStatus(const QUuid& connectionId) const;
-    /** @brief 新形成图层优先使用与当前地图同定义的请求CRS；不改既有选择或拖放内容。 */
+    /** @brief 更新已展开及新图层的后续自动默认CRS；不改已复制选择、来源、拖放快照或显式参数。 */
     void SetPreferredCrs(std::shared_ptr<const CrsSnapshot> crs);
     /** @return 仅完整且当前可用的结构化选择；最终来源/场景准入仍由核心验证。 */
     Result<WmsLayerSelection> GetSelection(const QModelIndex& index) const;
@@ -59,7 +59,7 @@ public:
     QModelIndex FindIndex(const BrowserItemContext& context) const;               ///< 过期或类型不符返回无效索引，绝不回退到当前行。
     bool MatchesFilter(const QModelIndex& index, const QString& text) const;      ///< 直接检查只读能力子树，包含尚未展开的图层。
     QModelIndex FindLayerIndex(const QUuid& connectionId, std::uint64_t layerId); ///< 仅恢复GUI位置；0表示连接，图层路径按需展开，不授予旧命令身份。
-    /** @return 只解析本模型仍持有的完整项身份，不信任外部序列化URL或任意参数。 */
+    /** @return 本模型来源/图层仍有效的拖放选择快照；不随默认CRS改变，不信任外部序列化参数。 */
     Result<WmsLayerSelection> DecodeMimeData(const QMimeData* mime) const;
 
 private:

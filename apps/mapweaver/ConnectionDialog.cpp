@@ -4,6 +4,7 @@
 #include <QFormLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QTextOption>
@@ -43,7 +44,7 @@ ConnectionDialog::ConnectionDialog(const ConnectionRecord& input, const Connecti
     url->setPlainText(connection.url);
     url->setPlaceholderText(QStringLiteral("输入一个完整的服务地址；长链接会自动折行显示"));
     url->setTabChangesFocus(true);
-    url->setWordWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+    url->setWordWrapMode(QTextOption::WrapAnywhere);
     url->setMinimumHeight(100);
     url->setMaximumHeight(180);
     form->addRow(QStringLiteral("名称"), name);
@@ -132,8 +133,23 @@ void ConnectionDialog::ReadAndAccept()
         (candidate.name.isEmpty() ? static_cast<QWidget*>(name) : static_cast<QWidget*>(url))->setFocus();
         return;
     }
+    if (store)
+    {
+        const auto nameValidation = store->ValidateConnectionName(candidate);
+        if (!nameValidation.IsSuccess())
+        {
+            QMessageBox::warning(this, QStringLiteral("连接名称重复"), nameValidation.diagnostic);
+            name->setFocus();
+            name->selectAll();
+            return;
+        }
+    }
     connection = std::move(candidate);
     accept();
+}
+void ConnectionDialog::SetConnectionStore(const ConnectionStore& connectionStore) noexcept
+{
+    store = &connectionStore;
 }
 const ConnectionRecord& ConnectionDialog::GetConnection() const noexcept
 {

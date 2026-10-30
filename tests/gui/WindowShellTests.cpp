@@ -127,6 +127,7 @@ private slots:
       ConnectionDialog dialog(record);
       const auto url = dialog.findChild<QPlainTextEdit*>(QStringLiteral("connectionUrl"));
       QVERIFY(url);
+      QCOMPARE(url->wordWrapMode(), QTextOption::WrapAnywhere);
       QCOMPARE(url->toPlainText(), record.url);
       QVERIFY(url->tabChangesFocus());
       dialog.show();

@@ -396,11 +396,33 @@ bool ConnectionStore::IsDirty() const noexcept
 {
     return dirty;
 }
+StoreResult ConnectionStore::ValidateConnectionName(const ConnectionRecord& connection) const
+{
+    const auto name = connection.name.trimmed();
+    const auto original = std::find_if(connections.begin(), connections.end(), [&](const ConnectionRecord& candidate)
+    {
+        return candidate.id == connection.id;
+    });
+    if (original != connections.end() && original->name.trimmed() == name)
+    {
+        return {};
+    }
+    const auto duplicate = std::find_if(connections.begin(), connections.end(), [&](const ConnectionRecord& candidate)
+    {
+        return candidate.id != connection.id && candidate.name.trimmed() == name;
+    });
+    return duplicate == connections.end() ? StoreResult() : Failure(StoreCode::InvalidInput, QStringLiteral("已有同名连接，请使用其它连接名称；不同服务类型也不能重名。"));
+}
 StoreResult ConnectionStore::AddConnection(const ConnectionRecord& connection)
 {
     if (connections.size() >= numConnections || !IsValidRecord(connection))
     {
         return Failure(StoreCode::InvalidInput, QStringLiteral("连接字段不合法或数量已达1024；本批次仅接受不含已知秘密的匿名地址。"));
+    }
+    const auto nameValidation = ValidateConnectionName(connection);
+    if (!nameValidation.IsSuccess())
+    {
+        return nameValidation;
     }
     auto candidate = connections;
     candidate.push_back(connection);
@@ -418,6 +440,11 @@ StoreResult ConnectionStore::AddConnection(const ConnectionRecord& connection)
 }
 StoreResult ConnectionStore::UpdateConnection(const ConnectionRecord& connection)
 {
+    const auto nameValidation = ValidateConnectionName(connection);
+    if (!nameValidation.IsSuccess())
+    {
+        return nameValidation;
+    }
     auto candidate = connections;
     const auto found = std::find_if(candidate.begin(), candidate.end(), [&](const ConnectionRecord& value)
     {

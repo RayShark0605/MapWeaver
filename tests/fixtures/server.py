@@ -94,6 +94,9 @@ class FixtureServers:
                     parameters = dict(parse_qsl(urlsplit(self.path).query, keep_blank_values=True))
                     width, height = int(parameters["WIDTH"]), int(parameters["HEIGHT"])
                     kind = route.split("/")[2]
+                    if kind == "empty-image" or (kind == "empty-on-refresh" and count > 1):
+                        self.respond(200, b"", {"Content-Type": "image/png"})
+                        return
                     if kind == "info-refresh" and count > 1:
                         kind = "bad"
                     if kind == "refresh":
