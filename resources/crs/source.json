@@ -1,0 +1,10 @@
+{
+  "source": "https://naciscdn.org/naturalearth/110m/physical/ne_110m_land.zip",
+  "layer": "ne_110m_land",
+  "version": "4.1.0",
+  "sourceSha256": "1926c621afd6ac67c3f36639bb1236134a48d82226dc675d3e3df53d02d2a3de",
+  "derivedSha256": "a88f8985bf8133717becb3873f400cad48a9767916e15330c84efebc3a466287",
+  "numRings": 128,
+  "numPoints": 5143,
+  "license": "public domain"
+}

@@ -46,6 +46,12 @@ public:
     Result<ViewSpec> MakeView(std::shared_ptr<const CrsSnapshot> crs, const std::array<double, 4>& extent) const;
     Status AddLayer(const WmsLayerSelection& selection);
     Status ApplyView(const ViewSpec& view);
+    /** @brief 独立于范围存在的画布CRS；空画布可预选，不虚构地理范围。 */
+    std::shared_ptr<const CrsSnapshot> GetCanvasCrs() const;
+    /** @brief 返回请求修订，不表示已应用；完成由之后的GUI事件轮次报告。 */
+    Result<std::uint64_t> RequestCanvasCrs(std::shared_ptr<const CrsSnapshot> crs);
+    /** @brief 仅撤销对应未应用请求，不撤回已成功接收的画布设置。 */
+    Status CancelCanvasCrsChange(std::uint64_t revision);
     Status Refresh();
     Status Cancel();
     Status SetLayerVisible(std::uint64_t instanceId, bool visible);
@@ -63,6 +69,9 @@ public:
     bool CanPreviewFrame() const noexcept; ///< 仅同CRS/轴映射且来源身份一致的合法整帧。
     void UpdateConnections(const QVector<ConnectionRecord>& connections);
     Status DiscoverConnection(const QUuid& connectionId);
+    bool IsDiscovering(const QUuid& connectionId) const; ///< 此连接是否仍持有GUI可发布的读取，不表示整个Runtime忙碌。
+    /** @brief 仅撤销此连接读取/发布；不影响地图，不把Cancel返回当作后台静止。 */
+    Status CancelDiscovery(const QUuid& connectionId);
     /** @brief 先撤GUI访问/新命令并取消所持任务；不等待，dispatcher仍由本对象持有。 */
     void PrepareClose();
 
@@ -84,13 +93,15 @@ signals:
     void SceneChanged();
     void StateChanged();
     void NavigationCanceled(); ///< 非导航命令/尺寸改变/拒绝时，控件结束旧手势，不由晚到帧触发。
+    void CanvasCrsChangeFinished(std::uint64_t revision, const Status& status); ///< 真实范围解释及场景准入结果，不是最终地图帧成功。
 
-private:
+  private:
     struct Private;
     std::unique_ptr<Private> state;
     Status Submit(SceneSpec scene, double viewDevicePixelRatio, bool navigation = false, bool acceptsViewport = false);
     void DiscardNavigation();
     void DiscardBounds();
+    void DiscardCanvasCrs();
     Status Reject(const Status& status);
     Status RequestBounds(const std::vector<std::shared_ptr<const LayerSource>>& sources);
     void PollOutcomes();

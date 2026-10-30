@@ -60,3 +60,7 @@ Qt构建工具及测试模块与正式运行时分开；工具的GPL与Qt例外�
 | QtTest 6.12.0 | 同一已校验QtBase源包与构建暂存；测试准备器核对真实Core库SHA-256后只发布Test头/库/CMake及其专用元数据 | 按同源Qt许可选择，仅在测试前缀使用；实际GUI测试为C++17，QtTest DLL与同版本/配置Core DLL一起验证，不进入Application运行时或CoreSdk |
 
 后续产品批次实际接入其他图像格式、Qt附加模块及其他库时，必须同步补全其实际配置、源码/资源来源和完整许可材料，不能用本表替代尚未进行的审查。
+
+## Natural Earth 离线范围预览
+
+画布坐标系窗口包含 Natural Earth 1:110m land 4.1.0 的去属性轮廓派生数据。原数据为 public domain，可用于商业集成；来源、摘要和离线重建方法见 [资源说明](resources/crs/README.md) 与 source.json。它仅为适用域示意，不参与变换或声明数据覆盖。

@@ -83,6 +83,22 @@ python tests/scripts/run_wms_probe.py --program "<gui-build>/tests/gui/mapweaver
 
 `headless.*` CTest只访问受控服务，验证成功、HTTP拒绝、异常XML、小写地理CRS、带mode参数的PNG、驱动器故障隔离和强制离屏；外部清单不会自动进入默认CTest。Windows安装测试另验证同版本原生样式插件可实际实例化，以及缺失时不能被开发机插件掩盖。离屏截图不代表原生主题、设备/DPI或Linux验收。
 
+## 连接与坐标系交互的离屏复核
+
+正式窗口的浏览器菜单、连接输入、自动发现／独立停止、筛选保持、画布CRS与自定义库均复用正式核心。新增测试分别归入`browser_interaction`、`browser_workflow`、`crs_catalog`、`view_bounds`、`canvas_crs`、`custom_crs_store`、`custom_crs_dialog`、`crs_selection`和`crs_area_preview`；可按这些CTest前缀定向执行，但交付前仍需完整回归。
+
+`product_loop.InstalledUsabilityEndToEnd`从空配置经过生产对话框、自动能力读取、浏览筛选与节点菜单、真实地图帧、自定义管理及画布坐标系选择、真实刷新和关闭重读，使用独立安装资源及受控服务记录实际请求。它是强制offscreen控件路径，不是独立安装进程的原生键鼠或设备验收。测试界面在Windows只读注册系统已有的可缩放字体以避免通用offscreen字体匹配伪影，不复制／分发字体或修改系统设置。
+
+范围预览的缩放、拖拽、双击复位以及全文滚动/选择由`crs_area_preview`和`crs_selection`验证；目录迟到既覆盖同名自定义条目的身份保持，也覆盖已有实际快照从临时行迁入标准目录时名称/类型/来源筛选不清空选择，以及下一次主动筛选恢复严格匹配。图层信息从真实成功请求到失败/移除有独立受控回归。连续选中像素检查覆盖当前可用样式（包括Windows11）和分数DPI；这些仍是offscreen样式代码测试，不是原生主题/键鼠验收。范围复制使用Qt标准只读文本控件，测试检查完整文档、选区及copyAvailable，不触碰主机剪贴板。
+
+Windows系统警告可能混入非UTF-8字节。测试运行器保留这些字节的转义表示，不屏蔽警告，也不让终端编码异常覆盖真实子进程退出码；`test_runner.QtLogPreservesNonUtf8WarningAndExitCode`覆盖严格本地编码输出下的成功和失败分支。
+
+CRS预览使用嵌入的Natural Earth离线轮廓；普通构建不运行派生脚本、不下载底图、不增加QtSvg或数据库驱动。来源／摘要与public domain许可说明安装在`share/licenses/MapWeaver/natural-earth`。非地球和无声明范围分别提示，不伪装成全球覆盖。CoreSdk不依赖这些GUI资源。
+
+独立验证GUI开启、测试关闭时，使用一个新的构建目录，显式设置`MAPWEAVER_BUILD_GUI=ON`、`MAPWEAVER_BUILD_TESTS=OFF`、`MAPWEAVER_BUILD_EXAMPLES=OFF`和产品依赖前缀；不提供测试前缀。配置trace中的`find_package`不得发现QtTest、Catch2或Python。正常`Application`组件仍不得包含测试程序、QtTest或offscreen插件；离屏测试插件只来自测试运行器显式选择的位置。
+
+自定义库与连接配置文件相邻、文件名追加`.crs.json`。它有8MiB文件／1024条目／名称和定义各64KiB UTF-8上限，未知格式、锁和外部改动保护原文件，保存失败保留编辑草稿；切换条目和新增会临时保留各草稿，关闭管理器才放弃未保存内容。重新加载定义不恢复上一进程的未知工程参考身份；同进程同条目／定义修订才复用实际解释快照。
+
 ## 安装清单与发布限制
 
 | 组件 | 包含 | 不包含 |

@@ -419,6 +419,26 @@ Automatic按局部最大奇异值区分缩小，目标面积权重交真实GDAL�
 
 本轮不为一般WMS导入重写投影库或研究全浮点域；优先利用当前正式依赖及既有底层能力。原始公开响应、临时消费者、日志和本机信息只保留在忽略的本地证据中，不进入源码、SDK或共享夹具。
 
+### 浏览器连接与画布坐标系选择交互
+
+研究输入为所有者提供的连接使用反馈、当前坐标系窗口与目标布局截图。实现核对基线为`e58d255`；QGIS仍使用前述固定提交的只读源码，不启动参考程序、不复制GPL代码或图标。以下为源码、官方资料和固定数据库的观察，不是新界面的运行或验收结果。
+
+| 主题 | 一手来源及实际核对 | 对当前产品的启示与边界 |
+| --- | --- | --- |
+| 按服务类别新建连接 | [QGIS浏览器说明](https://docs.qgis.org/3.44/en/docs/user_manual/introduction/browser.html#tiles-and-web-services)、固定源码的[WMS/XYZ连接动作](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/providers/wms/qgswmsdataitemguiproviders.cpp)及[ArcGIS REST菜单](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/providers/arcgisrest/qgsarcgisrestdataitemguiprovider.cpp)按根、连接、服务类型组织动作；新建位于类型根，编辑/删除位于连接；创建/编辑后刷新所属目录 | 当前共用QAction和所属连接查询不足以表示真实节点权限；目录重建与获取能力是不同操作。所有者明确根内新建锁定类别、全局新建可选类别，不把所有入口都锁定或把新建挂到后代节点。WMS/WMTS合根文案不代表本轮新增WMTS后端 |
+| 上下文、焦点与菜单存活 | [Qt上下文事件](https://doc.qt.io/qt-6/qcontextmenuevent.html)区分鼠标/键盘来源和事件位置；[快捷键作用域](https://doc.qt.io/qt-6/qt.html#ShortcutContext-enum)与[持久模型索引](https://doc.qt.io/qt-6/qpersistentmodelindex.html)要求结合焦点、有效性及模型变化处理。当前浏览器和图层列表均使用静态ActionsContextMenu，读取所属连接的接口对后代节点也返回同一连接 | 对命中对象的菜单不能靠旧当前项推断，空白不能误操作旧选择；当前索引/行号也不能作为异步更新后的永久身份。节点类型、入口和任务状态须共同决定动作，并在执行前核对稳定身份/修订；不只在界面禁用却留下快捷键旁路 |
+| 长服务地址 | [Qt 6.12 QPlainTextEdit](https://doc.qt.io/qt-6/qplaintextedit.html)区分按控件宽度显示折行与真实段落换行，提供`wordWrapMode`和`tabChangesFocus` | 多行查看应保留实际URL与编码，不把显示折行写入地址；不能靠限制段落数静默丢掉链接前缀。校验、键盘焦点与原合法长字段须一起验证 |
+| 画布与图层CRS分离 | [QGIS坐标系说明](https://docs.qgis.org/3.44/en/docs/user_manual/working_with_projections/working_with_projections.html)、[ArcGIS Pro坐标系说明](https://pro.arcgis.com/en/pro-app/3.4/help/mapping/properties/specify-a-coordinate-system.htm)区分地图显示CRS与图层原始CRS；固定[QGIS画布](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/gui/qgsmapcanvas.cpp)在改变目标时尝试转换当前视野 | 当前右下角入口实际应用目标`ViewSpec`，但编辑器将CRS选择和手填范围绑定。日常入口应面向画布CRS，不能改写已加载来源请求或将旧坐标数值直接当新CRS范围；QGIS的ballpark和忽略失败策略不直接照搬 |
+| 坐标系列表与详情 | 同一QGIS手册列出名称/代码搜索、当前选择、最近使用与适用范围预览；固定[选择器](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/gui/proj/qgsprojectionselectiontreewidget.cpp)显示完整WKT、单位、方法和范围。[PROJ CRS Explorer](https://crs-explorer.proj.org/)及其[开源项目](https://github.com/OSGeo/PROJ-CRS-Explorer)提供名称/权威/类型筛选与范围联动对照 | 列表不能退化为几个手写EPSG预设；搜索与详情显示应共享真实目录身份，快速更换选择不得采纳迟到详情。目录记录存在不等于当前二维画布可用，也不证明任意来源到该CRS均有可用变换 |
+| 成熟目录与范围后端 | 当前固定PROJ头文件和[官方C API](https://proj.org/en/stable/development/reference/functions.html#c.proj_get_crs_info_list_from_database)已有目录、名称、椭球及适用范围查询；[边界变换](https://proj.org/en/stable/development/reference/functions.html#c.proj_trans_bounds)提供加密边界和反经线语义。当前核心已有私有严格操作及范围转换，但公开范围入口面向来源图层，尚无完整目录或当前视野转换入口 | 优先复用固定资源与既有操作，不在GUI另建一套坐标解释/变换栈，不新增公共裸点API，不以四角变换或范围文字冒充可靠显示范围。必要接口增补须在具体设计中说明 |
+| 范围预览资源 | [Natural Earth使用条款](https://www.naturalearthdata.com/about/terms-of-use/)明确其地图矢量/栅格数据为public domain，可用作离线世界范围底图的候选 | 已采用固定官方ZIP内ne_110m_land 4.1.0；介绍页旧标注4.0.0不覆盖实际包内版本。ZIP和去属性派生JSON的SHA-256、离线转换脚本及许可见[资源说明](../resources/crs/README.md)。预览由Qt绘制，不复制截图底图，不访问外部服务，也不参与变换或覆盖推断 |
+
+固定产品数据库内容摘要与依赖锁定值一致；以SQLite只读查询获得14070条`crs_view`记录，包含二维、三维、复合、垂直、工程及其它天体条目。该计数不是“14070种坐标系均可用于当前画布”的支持承诺；解析器仍要求完整二维轴、不隐式补高度或历元，实际操作继续检查资源与几何范围。
+
+应用代码还显示：根节点与连接节点共用静态菜单，编辑/删除动作未随选中项禁用；回车只调用图层加入，而双击另有连接发现分支；连接目录更新重置全部模型索引，窗口仅恢复到连接节点；删除未经过自动保存；浏览器没有文本筛选入口。已加载图层列表使用另一组静态动作，连接删除与实例移除语义必须分开。以上作为待运行验证的易用性线索，不扩为导入导出、完整工程文件、矢量编辑或服务后端的新任务。所有者已选择自定义CRS保存管理，并补充根内/全局新建及节点菜单要求；[本轮设计](superpowers/specs/2026-10-30-browser-canvas-crs-usability-design.md)以入口、节点、状态和实际目标矩阵落实，修订已由所有者确认；实现和实际验证证据统一见[当前状态](STATUS.md)。
+
+Context7本轮返回配额不足，技术资料改由官方原文与当前固定头文件核对；没有为研究修改工具或账户配置。原始核对、参考文件身份与环境资料仅保留于忽略的本地证据目录。
+
 ### 应用代理与网络路径核对
 
 [QGIS网络设置](https://docs.qgis.org/3.44/en/docs/user_manual/introduction/qgis_configuration.html#network-settings)与固定本地qgsnetworkaccessmanager的DefaultProxy/系统查询、HTTP/SOCKS及例外分支用于行为对照；不复制GPL实现或其含凭据的调试惯例。[Firefox连接设置](https://support.mozilla.org/en-US/kb/connection-settings-firefox)提供System/Manual/Direct的常用用户概念。MapWeaver保留三模式与原生风格，不要求普通用户选择WMS协议版本来解决网络路径。
@@ -456,3 +476,11 @@ Automatic按局部最大奇异值区分缩小，目标面积权重交真实GDAL�
 - 私人身份、本机信息、凭据、私有地址、原始诊断和旧仓库配置不复制进研究文档或提交。
 - 研究引用说明所支持的具体结论，不堆积大段源码或整份第三方文档；引用关系与许可边界分开记录。
 - 遇到证据冲突时回到最早的不确定环节，区分版本、缓存、生成结果、静态代码与实际行为，不为得到统一结论而覆盖原始证据。
+
+自定义编辑的条目切换另只读核对了同一QGIS检出的`src/app/options/qgscustomprojectionoptions.cpp`：`leNameList_currentItemChanged`在切换前保留当前编辑到内存定义列表，而不是隐式写库或丢弃。MapWeaver以自有每条目临时草稿实现同类保护，显式保存/删除仍是独立落盘边界，不复制GPL代码；关闭管理器才丢弃所有未保存草稿。
+
+## 坐标系交互完善的Qt依据
+
+本次采用与产品匹配的Qt 6.12 API：以[QStyleOptionViewItem](https://doc.qt.io/qt-6/qstyleoptionviewitem.html)及[局部表格样式](https://doc.qt.io/qt-6/stylesheet-examples.html#customizing-qtableview)区分单元格绘制与整行选择，颜色用[palette角色](https://doc.qt.io/qt-6/stylesheet-reference.html)而非硬编码。只读核对同一发行包的`qtableview.cpp`、`qwindows11style.cpp`和`qstylesheetstyle.cpp`确认行背景先于委托逐格绘制、原生圆角及焦点outline是不同路径；分数DPI的像素观测决定局部背景重叠处理。研究不复制三方实现，也不更改全局主题。
+
+预览复用[QTransform](https://doc.qt.io/qt-6/qtransform.html)在逻辑像素与经纬度间统一缩放/平移，数据和适用域不变，不新增在线地图或高精度底图。长说明采用[QPlainTextEdit](https://doc.qt.io/qt-6/qplaintextedit.html)的只读、折行、滚动、选区及标准复制能力，不再在固定高度的绘图文字中截断。正常状态文案精简与后台校验分开，进度和真实错误继续保留。

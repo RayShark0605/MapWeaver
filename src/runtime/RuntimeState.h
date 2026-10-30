@@ -87,6 +87,9 @@ struct WorkResult
     std::shared_ptr<const CrsSnapshot> crs;
     std::shared_ptr<const FrameSnapshot> frame;
     std::shared_ptr<const BoundsSnapshot> bounds;
+    std::shared_ptr<const ViewBoundsSnapshot> viewBounds;
+    std::shared_ptr<const CrsCatalogSnapshot> crsCatalog;
+    std::shared_ptr<const CrsMetadataSnapshot> crsMetadata;
 };
 
 // 后续CRS/HTTP/场景实现提交同一受控工作入口；不是公开任意代码执行或测试成功开关。
@@ -194,7 +197,10 @@ public:
     Result<std::shared_ptr<MapSession>> CreateMapSession();
     Result<std::shared_ptr<TaskHandle>> Submit(std::uint64_t sessionId, WorkRequest request);
     Result<std::shared_ptr<TaskHandle>> ResolveCrs(std::uint64_t sessionId, const CrsDefinition& definition);
+    Result<std::shared_ptr<TaskHandle>> ListCrs(std::uint64_t sessionId, const CrsCatalogQuery& query);
+    Result<std::shared_ptr<TaskHandle>> InspectCrs(std::uint64_t sessionId, const CrsDefinition& definition);
     Result<std::shared_ptr<TaskHandle>> ResolveLayerBounds(std::uint64_t sessionId, const LayerBoundsSpec& spec);
+    Result<std::shared_ptr<TaskHandle>> ResolveViewBounds(std::uint64_t sessionId, const ViewBoundsSpec& spec);
     Result<std::shared_ptr<TaskHandle>> DiscoverWms(std::uint64_t sessionId, const WmsConnectionSpec& connection);
     Result<std::shared_ptr<TaskHandle>> ApplyScene(std::uint64_t sessionId, const SceneSpec& sceneSpec, bool refresh = false);
     Result<std::shared_ptr<const LayerSource>> CreateLayerSource(const WmsLayerSelection& selection);

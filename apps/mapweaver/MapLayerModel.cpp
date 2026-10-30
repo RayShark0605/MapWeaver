@@ -19,7 +19,7 @@ MapLayerModel::MapLayerModel(MapController* inputController, QObject* parent)
                 {
                     if (!layers.empty())
                     {
-                        emit dataChanged(index(0, 0), index(static_cast<int>(layers.size()) - 1, 0), {Qt::ToolTipRole});
+                        emit dataChanged(index(0, 0), index(static_cast<int>(layers.size()) - 1, 0), {Qt::ToolTipRole, Qt::UserRole});
                     }
                 });
         Synchronize();
@@ -57,7 +57,7 @@ QVariant MapLayerModel::data(const QModelIndex& index, const int role) const
     {
         return layer.isVisible ? Qt::Checked : Qt::Unchecked;
     }
-    if (role == Qt::ToolTipRole)
+    if (role == Qt::ToolTipRole || role == Qt::UserRole)
     {
         auto summary = QStringLiteral("请求Name：%1\nSTYLES=%2\nFormat：%3\n来源请求CRS：%4\n来源是独立不可变实例；编辑连接不修改本实例。").arg(QString::fromStdString(info.name), QString::fromStdString(selection.styleName), QString::fromStdString(selection.format), QString::fromStdString(selection.crsIdentifier));
         const auto frame = controller ? controller->GetFrame() : nullptr;
@@ -75,7 +75,11 @@ QVariant MapLayerModel::data(const QModelIndex& index, const int role) const
                 }
             }
         }
-        return QStringLiteral("<qt>") + summary.toHtmlEscaped().replace(QLatin1Char('\n'), QStringLiteral("<br>")) + QStringLiteral("</qt>");
+        if (controller)
+        {
+            summary += QStringLiteral("\n地图状态：") + controller->GetStatusText();
+        }
+        return role == Qt::UserRole ? summary : QStringLiteral("<qt>") + summary.toHtmlEscaped().replace(QLatin1Char('\n'), QStringLiteral("<br>")) + QStringLiteral("</qt>");
     }
     return {};
 }

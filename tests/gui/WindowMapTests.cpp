@@ -1,9 +1,12 @@
+#include "ModelIndexes.h"
 #include "HeadlessTestMain.h"
 #include "MainWindow.h"
 #include "MapController.h"
 #include "MapLayerModel.h"
 #include "MapWidget.h"
 #include "MapViewDialog.h"
+#include "CrsSelectionDialog.h"
+#include <QPlainTextEdit>
 #include "ServiceBrowserModel.h"
 #include "GuiFixture.h"
 #include <QAction>
@@ -52,21 +55,21 @@ bool WaitFrame(MapController& controller)
 QModelIndex ExpandToParent(QTreeView& view, ServiceBrowserModel& model)
 {
     const auto root = model.index(0, 0);
-    view.expand(root);
+    view.expand(mapweaver_test::MapIndexToView(view, root));
     const auto connection = model.index(0, 0, root);
     if (model.canFetchMore(connection))
     {
         model.fetchMore(connection);
     }
-    view.expand(connection);
+    view.expand(mapweaver_test::MapIndexToView(view, connection));
     const auto group = model.index(0, 0, connection);
     if (model.canFetchMore(group))
     {
         model.fetchMore(group);
     }
-    view.expand(group);
+    view.expand(mapweaver_test::MapIndexToView(view, group));
     const auto parent = model.index(0, 0, group);
-    view.scrollTo(parent);
+    view.scrollTo(mapweaver_test::MapIndexToView(view, parent));
     view.doItemsLayout();
     return parent;
 }
@@ -151,10 +154,10 @@ private slots:
         const auto model = window.findChild<ServiceBrowserModel*>(QStringLiteral("serviceBrowserModel"));
         const auto controller = window.findChild<MapController*>(QStringLiteral("mapController"));
         QVERIFY(browser && model && controller);
-        browser->setCurrentIndex(model->index(0, 0, model->index(0, 0)));
+        browser->setCurrentIndex(mapweaver_test::MapIndexToView(*browser, model->index(0, 0, model->index(0, 0))));
         window.findChild<QAction*>(QStringLiteral("discoverConnection"))->trigger();
         QTRY_VERIFY_WITH_TIMEOUT(model->GetSource(connection.id) != nullptr, 10000);
-        browser->setCurrentIndex(ExpandToParent(*browser, *model));
+        browser->setCurrentIndex(mapweaver_test::MapIndexToView(*browser, ExpandToParent(*browser, *model)));
         const auto options = window.findChild<QAction*>(QStringLiteral("layerOptions"));
         QVERIFY(options && options->isEnabled());
         bool accepted = false;
@@ -204,7 +207,7 @@ private slots:
         const auto model = window.findChild<ServiceBrowserModel*>(QStringLiteral("serviceBrowserModel"));
         const auto map = window.findChild<MapWidget*>(QStringLiteral("mapArea"));
         QVERIFY(browser && model && map);
-        browser->setCurrentIndex(model->index(0, 0, model->index(0, 0)));
+        browser->setCurrentIndex(mapweaver_test::MapIndexToView(*browser, model->index(0, 0, model->index(0, 0))));
         const auto discover = window.findChild<QAction*>(QStringLiteral("discoverConnection"));
         QVERIFY(discover && discover->isEnabled());
         discover->trigger();
@@ -215,19 +218,19 @@ private slots:
                                 5000));
         const auto parent = ExpandToParent(*browser, *model);
         QVERIFY(model->GetSelection(parent).IsSuccess());
-        browser->setCurrentIndex(parent);
-        const auto row = browser->visualRect(parent);
+        browser->setCurrentIndex(mapweaver_test::MapIndexToView(*browser, parent));
+        const auto row = browser->visualRect(mapweaver_test::MapIndexToView(*browser, parent));
         QVERIFY(row.isValid());
         QTest::mouseClick(browser->viewport(), Qt::LeftButton, Qt::NoModifier, QPoint(row.left() - browser->indentation() / 2, row.center().y()));
-        QVERIFY(browser->isExpanded(parent));
+        QVERIFY(browser->isExpanded(mapweaver_test::MapIndexToView(*browser, parent)));
         QCOMPARE(fixture.RequestCount(QStringLiteral("/gui/single/map")), 0u);
         const auto add = window.findChild<QAction*>(QStringLiteral("addLayer"));
         QVERIFY(add && add->isEnabled());
         add->trigger();
         QVERIFY(WaitFrame(*controller));
         QCOMPARE(controller->GetScene()->layers.size(), std::size_t(1));
-        const auto doubleClickPoint = browser->visualRect(parent).center();
-        QVERIFY(browser->indexAt(doubleClickPoint) == parent);
+        const auto doubleClickPoint = browser->visualRect(mapweaver_test::MapIndexToView(*browser, parent)).center();
+        QVERIFY(browser->indexAt(doubleClickPoint) == mapweaver_test::MapIndexToView(*browser, parent));
         QSignalSpy doubleClicks(browser, &QTreeView::doubleClicked);
         QTest::mouseClick(browser->viewport(), Qt::LeftButton, Qt::NoModifier, doubleClickPoint);
         QCOMPARE(controller->GetScene()->layers.size(), std::size_t(1)); // 普通选择不加入。
@@ -290,7 +293,7 @@ private slots:
         QVERIFY(layerView && layerModel);
         window.activateWindow();
         QVERIFY(QTest::qWaitForWindowActive(&window));
-        layerView->setCurrentIndex(layerModel->index(0, 0));
+        layerView->setCurrentIndex(mapweaver_test::MapIndexToView(*layerView, layerModel->index(0, 0)));
         layerView->setFocus();
         QVERIFY(QTest::qWaitFor([&]
                                 {
@@ -333,7 +336,7 @@ private slots:
         const auto browser = window.findChild<QTreeView*>(QStringLiteral("serviceBrowser"));
         const auto model = window.findChild<ServiceBrowserModel*>(QStringLiteral("serviceBrowserModel"));
         QVERIFY(controller && browser && model);
-        browser->setCurrentIndex(model->index(0, 0, model->index(0, 0)));
+        browser->setCurrentIndex(mapweaver_test::MapIndexToView(*browser, model->index(0, 0, model->index(0, 0))));
         window.findChild<QAction*>(QStringLiteral("discoverConnection"))->trigger();
         QVERIFY(QTest::qWaitFor([&]
                                 {
@@ -341,7 +344,7 @@ private slots:
                                 },
                                 5000));
         const auto parent = ExpandToParent(*browser, *model);
-        browser->setCurrentIndex(parent);
+        browser->setCurrentIndex(mapweaver_test::MapIndexToView(*browser, parent));
         window.findChild<QAction*>(QStringLiteral("addLayer"))->trigger();
         QVERIFY(QTest::qWaitFor([&]
                                 {
@@ -381,7 +384,7 @@ private slots:
         const auto browser = window.findChild<QTreeView*>(QStringLiteral("serviceBrowser"));
         const auto model = window.findChild<ServiceBrowserModel*>(QStringLiteral("serviceBrowserModel"));
         QVERIFY(controller && browser && model);
-        browser->setCurrentIndex(model->index(0, 0, model->index(0, 0)));
+        browser->setCurrentIndex(mapweaver_test::MapIndexToView(*browser, model->index(0, 0, model->index(0, 0))));
         window.findChild<QAction*>(QStringLiteral("discoverConnection"))->trigger();
         QVERIFY(QTest::qWaitFor([&]
                                 {
@@ -389,7 +392,7 @@ private slots:
                                 },
                                 5000));
         const auto parent = ExpandToParent(*browser, *model);
-        browser->setCurrentIndex(parent);
+        browser->setCurrentIndex(mapweaver_test::MapIndexToView(*browser, parent));
         window.findChild<QAction*>(QStringLiteral("addLayer"))->trigger();
         QVERIFY(WaitFrame(*controller));
         const auto originalCrs = controller->GetScene()->view.crs;
@@ -398,17 +401,20 @@ private slots:
         bool confirmed = false;
         QTimer::singleShot(0, &window, [&]
                            {
-                               const auto dialog = qobject_cast<MapViewDialog*>(QApplication::activeModalWidget());
+                               const auto dialog = qobject_cast<CrsSelectionDialog*>(QApplication::activeModalWidget());
                                if (!dialog)
                                {
                                    return;
                                }
-                               dialog->findChild<QPushButton*>(QStringLiteral("resolveTargetCrs"))->click();
+                               connect(dialog, &QDialog::finished, dialog, [&](const int result)
+                                       {
+                                           confirmed = result == QDialog::Accepted;
+                                       });
                                const auto poll = new QTimer(dialog);
                                poll->setInterval(10);
                                connect(poll, &QTimer::timeout, dialog, [&, dialog, poll]
                                        {
-                                           const auto apply = dialog->findChild<QDialogButtonBox*>(QStringLiteral("viewButtons"))->button(QDialogButtonBox::Ok);
+                                           const auto apply = dialog->findChild<QDialogButtonBox*>(QStringLiteral("crsButtons"))->button(QDialogButtonBox::Ok);
                                            if (apply->isEnabled())
                                            {
                                                poll->stop();
@@ -432,6 +438,73 @@ private slots:
                                 5000));
         QVERIFY(fixture.Close());
     }
+    void PreselectedCanvasCrsKeepsMissingExtentPrompt()
+    {
+        GuiFixture fixture;
+        QTemporaryDir directory;
+        const auto path = directory.filePath(QStringLiteral("connections.json"));
+        const auto connection = SaveConnection(fixture, path, QStringLiteral("/gui/noextent/capabilities"));
+        QVERIFY(!connection.id.isNull());
+        MainWindow window(fixture.runtime, fixture.session, path);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        const auto controller = window.findChild<MapController*>();
+        const auto browser = window.findChild<QTreeView*>(QStringLiteral("serviceBrowser"));
+        const auto model = window.findChild<ServiceBrowserModel*>();
+        const auto mercator = fixture.Resolve("EPSG:3857");
+        QVERIFY(mercator);
+        QVERIFY(controller->RequestCanvasCrs(mercator).IsSuccess());
+        QTRY_COMPARE_WITH_TIMEOUT(controller->GetCanvasCrs(), mercator, 5000);
+        bool advancedKeptTarget = false;
+        QTimer::singleShot(0, &window, [&]
+                           {
+                               const auto dialog = qobject_cast<MapViewDialog*>(QApplication::activeModalWidget());
+                               if (dialog)
+                               {
+                                   advancedKeptTarget = dialog->findChild<QPlainTextEdit*>(QStringLiteral("targetCrsDefinition"))->toPlainText() == QStringLiteral("EPSG:3857");
+                                   dialog->reject();
+                               }
+                           });
+        window.findChild<QAction*>(QStringLiteral("advancedMapView"))->trigger();
+        browser->setCurrentIndex(mapweaver_test::MapIndexToView(*browser, model->index(0, 0, model->index(0, 0))));
+        window.findChild<QAction*>(QStringLiteral("discoverConnection"))->trigger();
+        QTRY_VERIFY_WITH_TIMEOUT(model->GetSource(connection.id), 5000);
+        browser->setCurrentIndex(mapweaver_test::MapIndexToView(*browser, ExpandToParent(*browser, *model)));
+        bool asked = false;
+        bool accepted = false;
+        QTimer::singleShot(0, &window, [&]
+                           {
+                               const auto dialog = qobject_cast<MapViewDialog*>(QApplication::activeModalWidget());
+                               if (!dialog)
+                               {
+                                   return;
+                               }
+                               asked = true;
+                               dialog->findChild<QLineEdit*>(QStringLiteral("viewMinX"))->setText(QStringLiteral("1113194.9079327357"));
+                               dialog->findChild<QLineEdit*>(QStringLiteral("viewMinY"))->setText(QStringLiteral("2000000"));
+                               dialog->findChild<QLineEdit*>(QStringLiteral("viewMaxX"))->setText(QStringLiteral("1300000"));
+                               dialog->findChild<QLineEdit*>(QStringLiteral("viewMaxY"))->setText(QStringLiteral("2200000"));
+                               dialog->findChild<QDialogButtonBox*>(QStringLiteral("viewButtons"))->button(QDialogButtonBox::Ok)->click();
+                               accepted = dialog->result() == QDialog::Accepted;
+                               if (!accepted)
+                               {
+                                   dialog->reject();
+                               }
+                           });
+        window.findChild<QAction*>(QStringLiteral("addLayer"))->trigger();
+        QVERIFY(asked);
+        QVERIFY(accepted);
+        QVERIFY(advancedKeptTarget);
+        QVERIFY(WaitFrame(*controller));
+        QCOMPARE(controller->GetCanvasCrs(), mercator);
+        QCOMPARE(controller->GetWorkState(), MapWorkState::Ready);
+        QCOMPARE(controller->GetScene()->layers.size(), std::size_t(1));
+        QCOMPARE(controller->GetScene()->layers[0].source->GetSelection().crsIdentifier, std::string("CRS:84"));
+        QCOMPARE(fixture.RequestCount(QStringLiteral("/gui/noextent/map")), 1u);
+        window.close();
+        QTRY_VERIFY_WITH_TIMEOUT(!window.isVisible(), 5000);
+        QVERIFY(fixture.Close());
+    }
     void MissingExtentUsesExplicitDialogWithoutGuessing()
     {
         GuiFixture fixture;
@@ -448,14 +521,14 @@ private slots:
         const auto browser = window.findChild<QTreeView*>(QStringLiteral("serviceBrowser"));
         const auto model = window.findChild<ServiceBrowserModel*>(QStringLiteral("serviceBrowserModel"));
         QVERIFY(controller && browser && model);
-        browser->setCurrentIndex(model->index(0, 0, model->index(0, 0)));
+        browser->setCurrentIndex(mapweaver_test::MapIndexToView(*browser, model->index(0, 0, model->index(0, 0))));
         window.findChild<QAction*>(QStringLiteral("discoverConnection"))->trigger();
         QVERIFY(QTest::qWaitFor([&]
                                 {
                                     return model->GetSource(connection.id) != nullptr;
                                 },
                                 5000));
-        browser->setCurrentIndex(ExpandToParent(*browser, *model));
+        browser->setCurrentIndex(mapweaver_test::MapIndexToView(*browser, ExpandToParent(*browser, *model)));
         bool asked = false;
         QTimer::singleShot(0, &window, [&]
                            {

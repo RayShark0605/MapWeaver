@@ -1,3 +1,4 @@
+#include "ModelIndexes.h"
 #include "HeadlessTestMain.h"
 #include "MainWindow.h"
 #include "ConnectionDialog.h"
@@ -6,6 +7,9 @@
 #include <QDialogButtonBox>
 #include <QFile>
 #include <QLineEdit>
+#include <QPlainTextEdit>
+#include <QTextBlock>
+#include <QTextLayout>
 #include <QPushButton>
 #include <QTemporaryDir>
 #include <QTableWidget>
@@ -17,6 +21,7 @@
 #include <QStatusBar>
 #include <QStatusTipEvent>
 #include <QTimer>
+#include <QTreeView>
 #include <QtTest>
 
 using namespace mapweaver;
@@ -26,6 +31,117 @@ class WindowShellTests final : public QObject
 {
     Q_OBJECT
 private slots:
+  void RootCreationLocksAllThreeGroups()
+  {
+      const std::array<ConnectionProtocol, 3> protocols{{ConnectionProtocol::Wms, ConnectionProtocol::Xyz, ConnectionProtocol::ArcGisRest}};
+      const QStringList labels{QStringLiteral("WMS/WMTS"), QStringLiteral("XYZ"), QStringLiteral("ArcGIS REST")};
+      for (std::size_t index = 0; index < protocols.size(); index++)
+      {
+          ConnectionRecord record;
+          record.protocol = protocols[index];
+          record.name = QStringLiteral("根内连接");
+          record.url = QStringLiteral("https://maps.example.invalid/service");
+          ConnectionDialog dialog(record, ConnectionDialogMode::RootCreate);
+          QVERIFY(dialog.findChild<QComboBox*>(QStringLiteral("connectionProtocol")) == nullptr);
+          const auto protocol = dialog.findChild<QLabel*>(QStringLiteral("connectionProtocol"));
+          QVERIFY(protocol);
+          QCOMPARE(protocol->text(), labels[static_cast<qsizetype>(index)]);
+          dialog.findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
+          QCOMPARE(dialog.result(), static_cast<int>(QDialog::Accepted));
+          QCOMPARE(dialog.GetConnection().protocol, protocols[index]);
+      }
+  }
+  void GlobalCreationRemainsSelectableAfterBrowserSelection()
+  {
+      QTemporaryDir directory;
+      RuntimeOptions options;
+      options.resourceLocations.resourceDirectory = MAPWEAVER_TEST_RESOURCES;
+      const auto created = Runtime::Create(options);
+      QVERIFY(created.IsSuccess());
+      const auto runtime = *created.GetValue();
+      const auto opened = runtime->CreateMapSession();
+      QVERIFY(opened.IsSuccess());
+      const auto path = directory.filePath(QStringLiteral("connections.json"));
+      MainWindow window(runtime, *opened.GetValue(), path);
+      const auto browser = window.findChild<QTreeView*>(QStringLiteral("serviceBrowser"));
+      browser->setCurrentIndex(mapweaver_test::MapIndexToView(*browser, browser->model()->index(2, 0)));
+      bool checked = false;
+      QTimer::singleShot(0, &window, [&]
+                         {
+                             const auto dialog = qobject_cast<ConnectionDialog*>(QApplication::activeModalWidget());
+                             QVERIFY(dialog);
+                             const auto protocol = dialog->findChild<QComboBox*>(QStringLiteral("connectionProtocol"));
+                             QVERIFY(protocol && protocol->isEnabled());
+                             QCOMPARE(protocol->count(), 3);
+                             protocol->setCurrentIndex(protocol->findData(static_cast<int>(ConnectionProtocol::Xyz)));
+                             QCOMPARE(protocol->currentData().toInt(), static_cast<int>(ConnectionProtocol::Xyz));
+                             checked = true;
+                             dialog->reject();
+                         });
+      window.findChild<QAction*>(QStringLiteral("newConnection"))->trigger();
+      QVERIFY(checked);
+      QVERIFY(!QFile::exists(path));
+      window.close();
+      QTRY_VERIFY_WITH_TIMEOUT(runtime->Close()->GetState().IsQuiescent(), 5000);
+  }
+  void TypeSwitchPreservesDraftAndEditKeepsProtocol()
+  {
+      ConnectionRecord record;
+      record.name = QStringLiteral("保持输入");
+      record.url = QStringLiteral("https://maps.example.invalid/{z}/{x}/{y}.png?value=%2F");
+      ConnectionDialog dialog(record, ConnectionDialogMode::GlobalCreate);
+      const auto protocol = dialog.findChild<QComboBox*>(QStringLiteral("connectionProtocol"));
+      QVERIFY(protocol);
+      protocol->setCurrentIndex(protocol->findData(static_cast<int>(ConnectionProtocol::Xyz)));
+      QCOMPARE(dialog.findChild<QLineEdit*>(QStringLiteral("connectionName"))->text(), record.name);
+      QCOMPARE(dialog.findChild<QPlainTextEdit*>(QStringLiteral("connectionUrl"))->toPlainText(), record.url);
+      dialog.findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
+      QCOMPARE(dialog.result(), static_cast<int>(QDialog::Accepted));
+      QCOMPARE(dialog.GetConnection().protocol, ConnectionProtocol::Xyz);
+      record.id = QUuid::createUuid();
+      record.protocol = ConnectionProtocol::Wmts;
+      ConnectionDialog edit(record, ConnectionDialogMode::Edit);
+      QVERIFY(edit.findChild<QComboBox*>(QStringLiteral("connectionProtocol")) == nullptr);
+      QCOMPARE(edit.findChild<QLabel*>(QStringLiteral("connectionProtocol"))->text(), QStringLiteral("WMS/WMTS"));
+      edit.findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
+      QCOMPARE(edit.GetConnection().protocol, ConnectionProtocol::Wmts);
+  }
+  void ExistingConnectionTypeCannotBeChanged()
+  {
+      ConnectionRecord record;
+      record.id = QUuid::createUuid();
+      record.protocol = ConnectionProtocol::Xyz;
+      record.name = QStringLiteral("瓦片");
+      record.url = QStringLiteral("https://maps.example.invalid/{z}/{x}/{y}.png");
+      ConnectionDialog dialog(record);
+      QVERIFY(dialog.findChild<QComboBox*>(QStringLiteral("connectionProtocol")) == nullptr);
+      dialog.findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
+      QCOMPARE(dialog.result(), static_cast<int>(QDialog::Accepted));
+      QCOMPARE(dialog.GetConnection().protocol, ConnectionProtocol::Xyz);
+  }
+  void MultilineUrlWrapPreservesEncodedUtf8AndRejectsHardBreaks()
+  {
+      ConnectionRecord record;
+      record.name = QStringLiteral("长地址");
+      record.url = QStringLiteral("https://maps.example.invalid/wms?value=%2F%26%3D&name=地图&long=") + QString(2000, QLatin1Char('a'));
+      ConnectionDialog dialog(record);
+      const auto url = dialog.findChild<QPlainTextEdit*>(QStringLiteral("connectionUrl"));
+      QVERIFY(url);
+      QCOMPARE(url->toPlainText(), record.url);
+      QVERIFY(url->tabChangesFocus());
+      dialog.show();
+      QTest::qWait(20);
+      QVERIFY(url->document()->begin().layout()->lineCount() > 1);
+      dialog.findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
+      QCOMPARE(dialog.result(), static_cast<int>(QDialog::Accepted));
+      QCOMPARE(dialog.GetConnection().url, record.url);
+      ConnectionDialog invalid(record);
+      invalid.findChild<QPlainTextEdit*>(QStringLiteral("connectionUrl"))->setPlainText(QStringLiteral("https://maps.example.invalid/\nwms"));
+      invalid.findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
+      QCOMPARE(invalid.result(), 0);
+      QVERIFY(!invalid.findChild<QLabel*>(QStringLiteral("connectionValidationStatus"))->text().isEmpty());
+      QVERIFY(QApplication::activeModalWidget() == nullptr);
+  }
     void TestEntryIsOffscreenWithoutNativeDialogs()
     {
         QCOMPARE(QGuiApplication::platformName(), QStringLiteral("offscreen"));
@@ -65,11 +181,11 @@ private slots:
         record.crsAliases.push_back({"LOCAL:" + std::string(40000, 'a'), {CrsDialect::Wkt, "fixture"}});
         ConnectionDialog dialog(record);
         const auto name = dialog.findChild<QLineEdit*>(QStringLiteral("connectionName"));
-        const auto url = dialog.findChild<QLineEdit*>(QStringLiteral("connectionUrl"));
+        const auto url = dialog.findChild<QPlainTextEdit*>(QStringLiteral("connectionUrl"));
         QCOMPARE(name->text().size(), record.name.size());
-        QCOMPARE(url->text().size(), record.url.size());
+        QCOMPARE(url->toPlainText().size(), record.url.size());
         QVERIFY(name->text() == record.name);
-        QVERIFY(url->text() == record.url);
+        QVERIFY(url->toPlainText() == record.url);
         const auto editedName = record.name + QLatin1Char('x');
         name->setText(editedName);
         QCOMPARE(name->text().size(), editedName.size());
@@ -144,7 +260,9 @@ private slots:
                 return;
             }
             dialog->findChild<QLineEdit*>(QStringLiteral("connectionName"))->setText(QStringLiteral("fixture"));
-            dialog->findChild<QLineEdit*>(QStringLiteral("connectionUrl"))->setText(QStringLiteral("https://maps.example.invalid/wms"));
+            const auto protocol = dialog->findChild<QComboBox*>(QStringLiteral("connectionProtocol"));
+            protocol->setCurrentIndex(protocol->findData(static_cast<int>(ConnectionProtocol::Xyz))); // 此用例只验证目录保存，不发外网能力请求。
+            dialog->findChild<QPlainTextEdit*>(QStringLiteral("connectionUrl"))->setPlainText(QStringLiteral("https://maps.example.invalid/wms"));
             dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
             accepted = dialog->result() == QDialog::Accepted;
         });

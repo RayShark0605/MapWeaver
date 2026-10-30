@@ -2,6 +2,7 @@
 
 #include <QApplication>
 #include <QDir>
+#include <QFontDatabase>
 #include <QtTest>
 #include <vector>
 #ifdef Q_OS_WIN
@@ -58,6 +59,21 @@ int RunHeadlessTest(const int numArguments, char* arguments[])
 {
     HeadlessArguments headless(numArguments, arguments);
     QApplication application(headless.count, headless.pointers.data());
+#ifdef Q_OS_WIN
+    // 通用offscreen字体匹配可能选到Windows位图/符号字体；只在测试进程显式注册
+    // 系统已有的可缩放字体，不安装/复制字体，不改变正式应用或系统的字体设置。
+    const auto fonts = QDir(QDir(qEnvironmentVariable("SystemRoot")).filePath(QStringLiteral("Fonts")));
+    const int interfaceFont = QFontDatabase::addApplicationFont(fonts.filePath(QStringLiteral("segoeui.ttf")));
+    if (interfaceFont >= 0)
+    {
+        application.setFont(QFont(QFontDatabase::applicationFontFamilies(interfaceFont).first(), 9));
+    }
+    const int fixedFont = QFontDatabase::addApplicationFont(fonts.filePath(QStringLiteral("consola.ttf")));
+    if (fixedFont >= 0)
+    {
+        QFont::insertSubstitution(QFontDatabase::systemFont(QFontDatabase::FixedFont).family(), QFontDatabase::applicationFontFamilies(fixedFont).first());
+    }
+#endif
     if (QGuiApplication::platformName() != QStringLiteral("offscreen"))
     {
         return 2;

@@ -20,10 +20,10 @@ namespace app
 MapViewDialog::MapViewDialog(MapController* inputController, std::shared_ptr<MapSession> inputSession, std::shared_ptr<const CrsSnapshot> initialCrs, const std::array<double, 4>* initialExtent, QWidget* parent)
     : QDialog(parent), controller(inputController), session(std::move(inputSession)), crs(std::move(initialCrs))
 {
-    setWindowTitle(QStringLiteral("地图目标CRS与明确范围"));
+    setWindowTitle(QStringLiteral("高级显示范围"));
     resize(620, 540);
     const auto layout = new QVBoxLayout(this);
-    const auto explanation = new QLabel(QStringLiteral("这里设置地图目标，不改任何来源路径中的请求CRS。\n缺少可靠声明范围时请明确输入；不同坐标参考不能用旧范围数值或四角变换代替。"), this);
+    const auto explanation = new QLabel(QStringLiteral("这里只用于明确输入高级显示范围。日常切换请使用“画布坐标系”，自动保留当前区域。\n不改任何来源路径中的请求CRS。\n缺少可靠声明范围时请明确输入；不同坐标参考不能用旧范围数值或四角变换代替。"), this);
     explanation->setTextFormat(Qt::PlainText);
     explanation->setWordWrap(true);
     layout->addWidget(explanation);

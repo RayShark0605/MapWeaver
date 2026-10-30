@@ -62,6 +62,7 @@ struct ServiceBrowserModel::Private
         Root,
         Connection,
         Failure,
+        Loading,
         Layer,
         Diagnostics,
         Diagnostic
@@ -133,16 +134,17 @@ struct ServiceBrowserModel::Private
     void MakeFailureNode(Node& parent)
     {
         const auto& status = parent.connection->status;
-        const auto description = status.GetCode() == StatusCode::HttpError ? QStringLiteral("服务器拒绝了请求")
-            : status.GetCode() == StatusCode::ProxyResolutionFailed ? QStringLiteral("无法读取或解析系统代理，请检查代理设置")
-            : status.GetCode() == StatusCode::ProxyAuthenticationFailed ? QStringLiteral("代理认证失败，请检查用户名和密码")
-            : status.GetCode() == StatusCode::ProxyConnectionFailed ? QStringLiteral("无法连接代理，请检查代理是否运行及地址端口")
-            : status.GetCode() == StatusCode::DeadlineExceeded ? QStringLiteral("连接或发现超时")
-            : status.GetCode() == StatusCode::TlsValidationFailed ? QStringLiteral("无法验证服务器证书")
-            : status.GetCode() == StatusCode::TransportError ? QStringLiteral("无法连接服务器")
-            : status.GetCode() == StatusCode::InvalidCapabilities ? QStringLiteral("无法解析服务能力文档")
-            : status.GetCode() == StatusCode::UnexpectedResponse ? QStringLiteral("服务器未返回WMS能力文档")
-            : QStringLiteral("未能发现服务能力");
+        const auto description = status.GetCode() == StatusCode::Canceled                    ? QStringLiteral("已停止读取，可重新连接")
+                                 : status.GetCode() == StatusCode::HttpError                 ? QStringLiteral("服务器拒绝了请求")
+                                 : status.GetCode() == StatusCode::ProxyResolutionFailed     ? QStringLiteral("无法读取或解析系统代理，请检查代理设置")
+                                 : status.GetCode() == StatusCode::ProxyAuthenticationFailed ? QStringLiteral("代理认证失败，请检查用户名和密码")
+                                 : status.GetCode() == StatusCode::ProxyConnectionFailed     ? QStringLiteral("无法连接代理，请检查代理是否运行及地址端口")
+                                 : status.GetCode() == StatusCode::DeadlineExceeded          ? QStringLiteral("连接或发现超时")
+                                 : status.GetCode() == StatusCode::TlsValidationFailed       ? QStringLiteral("无法验证服务器证书")
+                                 : status.GetCode() == StatusCode::TransportError            ? QStringLiteral("无法连接服务器")
+                                 : status.GetCode() == StatusCode::InvalidCapabilities       ? QStringLiteral("无法解析服务能力文档")
+                                 : status.GetCode() == StatusCode::UnexpectedResponse        ? QStringLiteral("服务器未返回WMS能力文档")
+                                                                                             : QStringLiteral("未能发现服务能力");
         MakeNode(parent.children, &parent, Kind::Failure, parent.connection, description + QStringLiteral("：") + QString::fromStdString(status.GetDiagnostic()))->fetched = true;
     }
     void InitializeSelection(Node& node)
@@ -280,7 +282,7 @@ struct ServiceBrowserModel::Private
         {
             return node->label + QStringLiteral("\n这是核心对当前能力快照的处理结果，不表示全部候选或地图请求成功。");
         }
-        if (node->kind == Kind::Connection)
+        if (node->kind == Kind::Connection || node->kind == Kind::Loading)
         {
             if (connection.record.protocol != ConnectionProtocol::Wms)
             {
@@ -376,7 +378,7 @@ QVariant ServiceBrowserModel::data(const QModelIndex& index, const int role) con
             }
             if (!node->connection->status.IsSuccess() && node->connection->status.GetCode() != StatusCode::NotReady)
             {
-                return node->label + QStringLiteral("（连接失败）");
+                return node->label + (node->connection->status.GetCode() == StatusCode::Canceled ? QStringLiteral("（已停止）") : QStringLiteral("（连接失败）"));
             }
         }
         return node->label;
@@ -430,6 +432,14 @@ Qt::ItemFlags ServiceBrowserModel::flags(const QModelIndex& index) const
 }
 bool ServiceBrowserModel::hasChildren(const QModelIndex& parent) const
 {
+    if (parent.isValid() && parent.model() == this)
+    {
+        const auto node = static_cast<Private::Node*>(parent.internalPointer());
+        if (node->kind == Private::Kind::Connection && node->connection->record.protocol == ConnectionProtocol::Wms && !node->connection->source && node->connection->status.GetCode() == StatusCode::NotReady)
+        {
+            return true;
+        }
+    }
     return rowCount(parent) > 0 || canFetchMore(parent);
 }
 bool ServiceBrowserModel::canFetchMore(const QModelIndex& parent) const
@@ -498,6 +508,10 @@ void ServiceBrowserModel::Rebuild()
         }
         const auto root = state->roots[static_cast<std::size_t>(rootIndex)].get();
         const auto node = state->MakeNode(root->children, root, Private::Kind::Connection, connection.get(), connection->record.name);
+        if (connection->loading)
+        {
+            state->MakeNode(node->children, node, Private::Kind::Loading, connection.get(), QStringLiteral("正在读取服务图层…"))->fetched = true;
+        }
         if (connection->record.protocol == ConnectionProtocol::Wms && !connection->loading && !connection->status.IsSuccess() && connection->status.GetCode() != StatusCode::NotReady)
         {
             state->MakeFailureNode(*node);
@@ -586,6 +600,10 @@ Result<std::uint64_t> ServiceBrowserModel::BeginDiscovery(const QUuid& connectio
     connection->childLayers.clear();
     connection->crsCandidates.clear();
     const auto revision = connection->revision;
+    beginInsertRows(index, 0, 0);
+    const auto node = static_cast<Private::Node*>(index.internalPointer());
+    state->MakeNode(node->children, node, Private::Kind::Loading, connection, QStringLiteral("正在读取服务图层…"))->fetched = true;
+    endInsertRows();
     emit dataChanged(index, index, {Qt::DisplayRole, Qt::ToolTipRole, Qt::StatusTipRole});
     return Result<std::uint64_t>::Success(revision);
 }
@@ -596,6 +614,7 @@ bool ServiceBrowserModel::SetSource(const QUuid& connectionId, const std::uint64
     {
         return false;
     }
+    ClearBranch(ConnectionIndex(connectionId));
     connection->source = std::move(source);
     connection->loading = false;
     connection->status = Status::Ok();
@@ -630,6 +649,7 @@ bool ServiceBrowserModel::SetFailure(const QUuid& connectionId, const std::uint6
     connection->loading = false;
     connection->status = status;
     const auto index = ConnectionIndex(connectionId);
+    ClearBranch(index);
     if (index.isValid())
     {
         const auto node = static_cast<Private::Node*>(index.internalPointer());
@@ -679,6 +699,193 @@ QString ServiceBrowserModel::GetSummary(const QModelIndex& index) const
 QStringList ServiceBrowserModel::mimeTypes() const
 {
     return {QStringLiteral("application/x-mapweaver-source-selection")};
+}
+BrowserItemContext ServiceBrowserModel::DescribeItem(const QModelIndex& index) const
+{
+    BrowserItemContext context;
+    if (!index.isValid() || index.model() != this)
+    {
+        return context;
+    }
+    const auto node = static_cast<Private::Node*>(index.internalPointer());
+    context.modelIdentity = state->modelIdentity;
+    context.token = node->token;
+    context.hasChildren = hasChildren(index);
+    auto root = node;
+    while (root->parent)
+    {
+        root = root->parent;
+    }
+    context.rootProtocol = root->row == 1 ? ConnectionProtocol::Xyz : root->row == 2 ? ConnectionProtocol::ArcGisRest
+                                                                                     : ConnectionProtocol::Wms;
+    if (node->connection)
+    {
+        context.connectionId = node->connection->record.id;
+        context.revision = node->connection->revision;
+        context.isLoading = node->connection->loading;
+        context.hasSource = node->connection->source != nullptr;
+        context.backendSupported = node->connection->record.protocol == ConnectionProtocol::Wms;
+        context.status = node->connection->status;
+    }
+    context.kind = node->kind == Private::Kind::Root ? BrowserNodeKind::Root : node->kind == Private::Kind::Connection ? BrowserNodeKind::Connection
+                                                                           : node->kind == Private::Kind::Failure      ? BrowserNodeKind::Failure
+                                                                           : node->kind == Private::Kind::Loading      ? BrowserNodeKind::Loading
+                                                                           : node->kind == Private::Kind::Diagnostics  ? BrowserNodeKind::Diagnostics
+                                                                           : node->kind == Private::Kind::Diagnostic   ? BrowserNodeKind::Diagnostic
+                                                                                                                       : BrowserNodeKind::Group;
+    if (node->kind == Private::Kind::Layer)
+    {
+        const auto& layer = state->Layer(*node);
+        context.layerId = layer.layerId;
+        context.kind = layer.name.empty() ? BrowserNodeKind::Group : GetSelection(index).IsSuccess() ? BrowserNodeKind::Layer
+                                                                                                     : BrowserNodeKind::UnavailableLayer;
+    }
+    return context;
+}
+QModelIndex ServiceBrowserModel::FindIndex(const BrowserItemContext& context) const
+{
+    if (context.kind == BrowserNodeKind::Root)
+    {
+        return index(GetConnectionRoot(context.rootProtocol), 0);
+    }
+    if (context.modelIdentity != state->modelIdentity)
+    {
+        return {};
+    }
+    const auto found = state->nodes.find(context.token);
+    if (found == state->nodes.end())
+    {
+        return {};
+    }
+    const auto node = found->second;
+    const auto result = createIndex(node->row, 0, node);
+    const auto current = DescribeItem(result);
+    return current.kind == context.kind && current.connectionId == context.connectionId && current.revision == context.revision && current.layerId == context.layerId ? result : QModelIndex();
+}
+bool ServiceBrowserModel::MatchesFilter(const QModelIndex& index, const QString& text) const
+{
+    if (text.isEmpty())
+    {
+        return true;
+    }
+    if (!index.isValid() || index.model() != this)
+    {
+        return false;
+    }
+    const auto node = static_cast<Private::Node*>(index.internalPointer());
+    const auto matches = [&](const QString& value)
+    {
+        return value.contains(text, Qt::CaseInsensitive);
+    };
+    for (auto ancestor = node; ancestor; ancestor = ancestor->parent)
+    {
+        if (matches(ancestor->label) || (ancestor->kind == Private::Kind::Layer && matches(QString::fromStdString(state->Layer(*ancestor).name))))
+        {
+            return true;
+        }
+    }
+    const auto matchesConnection = [&](const Private::Connection& connection)
+    {
+        if (matches(connection.record.name))
+        {
+            return true;
+        }
+        if (connection.source)
+        {
+            for (const auto& layer : connection.source->GetLayers())
+            {
+                if (matches(QString::fromStdString(layer.title)) || matches(QString::fromStdString(layer.name)))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
+    if (node->kind == Private::Kind::Root)
+    {
+        for (const auto& connection : state->connections)
+        {
+            if (GetConnectionRoot(connection->record.protocol) == node->row && matchesConnection(*connection))
+            {
+                return true;
+            }
+        }
+    }
+    else if (node->kind == Private::Kind::Connection)
+    {
+        return matchesConnection(*node->connection);
+    }
+    else if (node->kind == Private::Kind::Layer)
+    {
+        std::vector<std::uint64_t> pending{state->Layer(*node).layerId};
+        while (!pending.empty())
+        {
+            const auto parentId = pending.back();
+            pending.pop_back();
+            const auto found = node->connection->childLayers.find(parentId);
+            if (found == node->connection->childLayers.end())
+            {
+                continue;
+            }
+            for (const auto layerIndex : found->second)
+            {
+                const auto& layer = node->connection->source->GetLayers()[layerIndex];
+                if (matches(QString::fromStdString(layer.name)) || matches(QString::fromStdString(layer.title)))
+                {
+                    return true;
+                }
+                pending.push_back(layer.layerId);
+            }
+        }
+    }
+    return false;
+}
+QModelIndex ServiceBrowserModel::FindLayerIndex(const QUuid& connectionId, const std::uint64_t layerId)
+{
+    auto result = ConnectionIndex(connectionId);
+    const auto connection = state->Find(connectionId);
+    if (!layerId || !connection || !connection->source)
+    {
+        return layerId ? QModelIndex() : result;
+    }
+    std::vector<std::uint64_t> path;
+    const auto& layers = connection->source->GetLayers();
+    auto currentId = layerId;
+    while (currentId && path.size() < layers.size())
+    {
+        const auto found = std::find_if(layers.begin(), layers.end(), [currentId](const WmsLayerInfo& layer)
+                                        {
+                                            return layer.layerId == currentId;
+                                        });
+        if (found == layers.end())
+        {
+            return {};
+        }
+        path.push_back(currentId);
+        currentId = found->parentLayerId;
+    }
+    for (auto iterator = path.rbegin(); iterator != path.rend(); iterator++)
+    {
+        fetchMore(result);
+        QModelIndex child;
+        for (int row = 0; row < rowCount(result); row++)
+        {
+            const auto candidate = index(row, 0, result);
+            const auto node = static_cast<Private::Node*>(candidate.internalPointer());
+            if (node->kind == Private::Kind::Layer && state->Layer(*node).layerId == *iterator)
+            {
+                child = candidate;
+                break;
+            }
+        }
+        if (!child.isValid())
+        {
+            return {};
+        }
+        result = child;
+    }
+    return result;
 }
 QMimeData* ServiceBrowserModel::mimeData(const QModelIndexList& indexes) const
 {

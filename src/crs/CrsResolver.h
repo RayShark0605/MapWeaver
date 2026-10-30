@@ -1,6 +1,7 @@
 #pragma once
 
 #include <mapweaver/CrsSnapshot.h>
+#include <mapweaver/CrsMetadataSnapshot.h>
 #include "../runtime/RuntimeState.h"
 #include "../resources/ResourceBundle.h"
 
@@ -41,6 +42,8 @@ public:
     // 每32次后端解释重新创建上下文，限制第三方缓存的驻留范围；不重置原任务期限。
     static Result<std::shared_ptr<struct CrsBatch>> CreateBatch(const std::shared_ptr<const ResourceBundle>& bundle, BudgetLedger ledger, std::shared_ptr<const void> ownerIdentity, const WorkContext& context, const BudgetLimits& limits);
     static Result<std::shared_ptr<const CrsSnapshot>> ResolveInBatch(const CrsDefinition& definition, struct CrsBatch& batch);
+    static Result<std::shared_ptr<const CrsCatalogSnapshot>> List(const CrsCatalogQuery& query, const ResourceLocations& locations, BudgetLedger ledger, std::shared_ptr<const void> ownerIdentity, const WorkContext& context, const BudgetLimits& limits);
+    static Result<std::shared_ptr<const CrsMetadataSnapshot>> Inspect(const CrsDefinition& definition, const ResourceLocations& locations, BudgetLedger ledger, std::shared_ptr<const void> ownerIdentity, const WorkContext& context, const BudgetLimits& limits);
 };
 } // namespace detail
 } // namespace mapweaver

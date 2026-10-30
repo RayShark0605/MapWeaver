@@ -1,9 +1,12 @@
 #pragma once
 
 #include "ConnectionStore.h"
+#include "BrowserInteraction.h"
 #include "ProxySettingsStore.h"
 #include <mapweaver/Runtime.h>
 #include <QMainWindow>
+#include <optional>
+#include <vector>
 
 class QCloseEvent;
 class QTreeView;
@@ -12,6 +15,7 @@ class QLabel;
 class QAction;
 class QToolButton;
 class QProgressBar;
+class QLineEdit;
 
 namespace mapweaver
 {
@@ -21,6 +25,8 @@ class MapController;
 class MapLayerModel;
 class MapWidget;
 class ServiceBrowserModel;
+class ServiceBrowserFilterModel;
+class CustomCrsLibrary;
 /** @brief 正式桌面窗口；拥有核心运行时/会话，事件循环存活到实际异步关闭屏障完成。 */
 class MainWindow final : public QMainWindow
 {
@@ -35,8 +41,21 @@ protected:
 
 private:
     void RebuildConnections(const QUuid& preferredConnection = QUuid());
-    void EditConnection(bool create);
+    void EditConnection(const QUuid& connectionId);
+    void CreateConnection(std::optional<ConnectionProtocol> fixedProtocol = std::nullopt);
     void RemoveConnection();
+    void RemoveConnection(const QUuid& connectionId);
+    void ExecuteBrowserCommand(BrowserCommand command, const BrowserItemContext& context);
+    void ShowBrowserMenu(const QModelIndex& index, const QPoint& position);
+    void ShowLayerMenu(const QModelIndex& index, const QPoint& position);
+    void ShowLayerInformation(std::uint64_t instanceId);
+    void RefreshLayerInformation(); ///< 按被查看实例更新，实例消失时清理说明，不绑定到其他行。
+    void ActivateBrowserItem(const QModelIndex& index);
+    QModelIndex BrowserSourceIndex(const QModelIndex& index) const;
+    QModelIndex BrowserViewIndex(const QModelIndex& index) const;
+    void CaptureBrowserState();
+    void RestoreBrowserState();
+    void EnsureConnectionDiscovered(const QModelIndex& index);
     bool SaveConnections();
     void UpdateStoreStatus(const StoreResult& result);
     void ShowNotice(const QString& message);
@@ -48,7 +67,9 @@ private:
     void AddWithOptions();
     Status AddSelection(const WmsLayerSelection& selection);
     void EditMapView();
+    void EditAdvancedView();
     void EditProxySettings();
+    void EditCustomCrs();
     void MoveSelectedLayer(int bottomToTopOffset);
     void RemoveSelectedLayer();
     std::shared_ptr<Runtime> runtime;
@@ -56,9 +77,18 @@ private:
     std::shared_ptr<CloseHandle> closeHandle;
     ConnectionStore store;
     ProxySettingsStore proxyStore;
+    std::unique_ptr<CustomCrsLibrary> customLibrary;
     QTreeView* browser = nullptr;
     QTreeView* layerView = nullptr;
     ServiceBrowserModel* browserModel = nullptr;
+    ServiceBrowserFilterModel* browserProxy = nullptr;
+    QLineEdit* browserFilter = nullptr;
+    bool restoringBrowser = false;
+    bool browserInitialized = false;
+    int browserScroll = 0;
+    BrowserItemContext browserSelected;
+    std::shared_ptr<const WmsSourceSnapshot> browserSelectedSource;
+    std::vector<std::pair<BrowserItemContext, std::shared_ptr<const WmsSourceSnapshot>>> browserExpanded;
     MapLayerModel* layerModel = nullptr;
     MapController* controller = nullptr;
     MapWidget* map = nullptr;
@@ -80,6 +110,11 @@ private:
     QAction* moveDownAction = nullptr;
     QAction* removeLayerAction = nullptr;
     QAction* proxySettingsAction = nullptr;
+    QAction* customCrsAction = nullptr;
+    QAction* editConnectionAction = nullptr;
+    QAction* removeConnectionAction = nullptr;
+    bool showingLayerInformation = false;
+    std::uint64_t informationLayerId = 0;
     std::uint64_t selectedLayerId = 0;
     bool closing = false;
     bool closeReady = false;

@@ -725,7 +725,7 @@ void RuntimeState::FinishLocked(const std::shared_ptr<TaskRecord>& task, WorkRes
     {
         result = WorkResult::Failure(task->request.kind, Failure(StatusCode::InternalError, OperationStage::Processing));
     }
-    const bool hasValue = (result.kind == TaskOutcomeKind::WmsSource && result.wmsSource) || (result.kind == TaskOutcomeKind::Crs && result.crs) || (result.kind == TaskOutcomeKind::Frame && result.frame) || (result.kind == TaskOutcomeKind::Bounds && result.bounds);
+    const bool hasValue = (result.kind == TaskOutcomeKind::WmsSource && result.wmsSource) || (result.kind == TaskOutcomeKind::Crs && result.crs) || (result.kind == TaskOutcomeKind::Frame && result.frame) || (result.kind == TaskOutcomeKind::Bounds && result.bounds) || (result.kind == TaskOutcomeKind::ViewBounds && result.viewBounds) || (result.kind == TaskOutcomeKind::CrsCatalog && result.crsCatalog) || (result.kind == TaskOutcomeKind::CrsMetadata && result.crsMetadata);
     const bool partial = result.kind == TaskOutcomeKind::Frame && result.completionStatus.GetCode() == StatusCode::PartialResult && result.frame;
     if ((result.completionStatus.IsSuccess() && !hasValue) || (result.completionStatus.GetCode() == StatusCode::PartialResult && !partial))
     {
@@ -739,6 +739,9 @@ void RuntimeState::FinishLocked(const std::shared_ptr<TaskRecord>& task, WorkRes
         task->outcome.crs = std::move(result.crs);
         task->outcome.frame = std::move(result.frame);
         task->outcome.bounds = std::move(result.bounds);
+        task->outcome.viewBounds = std::move(result.viewBounds);
+        task->outcome.crsCatalog = std::move(result.crsCatalog);
+        task->outcome.crsMetadata = std::move(result.crsMetadata);
     }
     const auto code = task->outcome.completionStatus.GetCode();
     task->state = code == StatusCode::Ok ? TaskState::Succeeded : partial ? TaskState::Partial : code == StatusCode::Canceled       ? TaskState::Canceled

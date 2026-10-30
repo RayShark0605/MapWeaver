@@ -69,7 +69,8 @@ private slots:
         QCOMPARE(model.index(0, 0, connectionIndex).data().toString(), errorText);
         const auto retry = model.BeginDiscovery(connection.id);
         QVERIFY(retry.IsSuccess());
-        QCOMPARE(model.rowCount(connectionIndex), 0);
+        QCOMPARE(model.rowCount(connectionIndex), 1); // 新读取保留明确加载占位，不沿用旧错误。
+        QVERIFY(model.index(0, 0, connectionIndex).data().toString().contains(QStringLiteral("读取")));
         QVERIFY(!model.SetFailure(connection.id, *first.GetValue(), failure));
         QVERIFY(model.SetSource(connection.id, *retry.GetValue(), source));
         QVERIFY(!connectionIndex.data().toString().contains(QStringLiteral("（连接失败）")));

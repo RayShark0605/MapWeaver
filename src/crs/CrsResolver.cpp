@@ -1,4 +1,5 @@
 #include "CrsResolver.h"
+#include "CrsCatalogResolver.h"
 #include "../resources/DatabaseVfs.h"
 
 #include <proj.h>
@@ -436,6 +437,63 @@ Result<std::shared_ptr<CrsBatch>> CrsResolver::CreateBatch(const std::shared_ptr
     return Output::Success(std::make_shared<CrsBatch>(*nativeReservation.GetValue(), bundle, std::move(ledger), std::move(ownerIdentity), work, limits));
 }
 
+namespace
+{
+Status PrepareBatchContext(CrsBatch& batch)
+{
+    if (batch.work.IsStopRequested())
+    {
+        return batch.work.GetStopStatus();
+    }
+    const auto& bundle = batch.bundle;
+    if (!batch.context || batch.numResolved == 32)
+    {
+        batch.context.reset();
+        batch.databaseVfs.reset(new DatabaseVfs(bundle));
+        batch.context.reset(proj_context_create());
+        batch.numResolved = 0;
+        if (!batch.context || !batch.databaseVfs->IsRegistered())
+        {
+            batch.context.reset();
+            return CrsFailure(StatusCode::ResourceExhausted, "CRS backend context could not be created");
+        }
+        proj_log_level(batch.context.get(), PJ_LOG_NONE);
+        proj_context_set_enable_network(batch.context.get(), 0);
+        proj_context_set_file_finder(batch.context.get(), DenyResource, nullptr);
+        const PROJ_FILE_API fileApi{1, DenyOpen, DenyRead, DenyWrite, DenySeek, DenyTell, DenyClose, DenyExists, DenyMkdir, DenyUnlink, DenyRename};
+        if (!proj_context_set_fileapi(batch.context.get(), &fileApi, nullptr))
+        {
+            batch.context.reset();
+            return CrsFailure(StatusCode::InternalError, "Restricted CRS file API setup failed");
+        }
+        proj_context_set_sqlite3_vfs_name(batch.context.get(), batch.databaseVfs->GetName());
+        if (!proj_context_set_database_path(batch.context.get(), "mapweaver-proj.db", nullptr, nullptr))
+        {
+            batch.context.reset();
+            return CrsFailure(StatusCode::MissingResource, "Verified CRS database could not be opened");
+        }
+    }
+    return Status::Ok();
+}
+std::string MetadataText(const char* value)
+{
+    return value ? value : "";
+}
+CrsCatalogKind CatalogKind(const PJ_TYPE type)
+{
+    return type == PJ_TYPE_GEOGRAPHIC_2D_CRS ? CrsCatalogKind::Geographic2D : type == PJ_TYPE_PROJECTED_CRS || type == PJ_TYPE_DERIVED_PROJECTED_CRS ? CrsCatalogKind::Projected
+                                                                          : type == PJ_TYPE_ENGINEERING_CRS                                          ? CrsCatalogKind::Engineering
+                                                                                                                                                     : CrsCatalogKind::Other;
+}
+std::string CatalogTypeName(const PJ_TYPE type)
+{
+    return type == PJ_TYPE_GEOGRAPHIC_2D_CRS ? "Geographic 2D" : type == PJ_TYPE_GEOGRAPHIC_3D_CRS                                    ? "Geographic 3D"
+                                                             : type == PJ_TYPE_PROJECTED_CRS || type == PJ_TYPE_DERIVED_PROJECTED_CRS ? "Projected"
+                                                             : type == PJ_TYPE_ENGINEERING_CRS                                        ? "Engineering"
+                                                                                                                                      : "Other";
+}
+}
+
 Result<std::shared_ptr<const CrsSnapshot>> CrsResolver::ResolveInBatch(const CrsDefinition& definition, CrsBatch& batch)
 {
     const auto& work = batch.work;
@@ -456,32 +514,10 @@ Result<std::shared_ptr<const CrsSnapshot>> CrsResolver::ResolveInBatch(const Crs
     {
         return Result<std::shared_ptr<const CrsSnapshot>>::Failure(inputReservation.GetStatus());
     }
-    if (!batch.context || batch.numResolved == 32)
+    const auto prepared = PrepareBatchContext(batch);
+    if (!prepared.IsSuccess())
     {
-        batch.context.reset();
-        batch.databaseVfs.reset(new DatabaseVfs(bundle));
-        batch.context.reset(proj_context_create());
-        batch.numResolved = 0;
-        if (!batch.context || !batch.databaseVfs->IsRegistered())
-        {
-            batch.context.reset();
-            return Result<std::shared_ptr<const CrsSnapshot>>::Failure(CrsFailure(StatusCode::ResourceExhausted, "CRS backend context could not be created"));
-        }
-        proj_log_level(batch.context.get(), PJ_LOG_NONE);
-        proj_context_set_enable_network(batch.context.get(), 0);
-        proj_context_set_file_finder(batch.context.get(), DenyResource, nullptr);
-        const PROJ_FILE_API fileApi{1, DenyOpen, DenyRead, DenyWrite, DenySeek, DenyTell, DenyClose, DenyExists, DenyMkdir, DenyUnlink, DenyRename};
-        if (!proj_context_set_fileapi(batch.context.get(), &fileApi, nullptr))
-        {
-            batch.context.reset();
-            return Result<std::shared_ptr<const CrsSnapshot>>::Failure(CrsFailure(StatusCode::InternalError, "Restricted CRS file API setup failed"));
-        }
-        proj_context_set_sqlite3_vfs_name(batch.context.get(), batch.databaseVfs->GetName());
-        if (!proj_context_set_database_path(batch.context.get(), "mapweaver-proj.db", nullptr, nullptr))
-        {
-            batch.context.reset();
-            return Result<std::shared_ptr<const CrsSnapshot>>::Failure(CrsFailure(StatusCode::MissingResource, "Verified CRS database could not be opened"));
-        }
+        return Result<std::shared_ptr<const CrsSnapshot>>::Failure(prepared);
     }
     batch.numResolved++;
     const auto& context = batch.context;
@@ -641,6 +677,238 @@ Result<std::shared_ptr<const CrsSnapshot>> CrsResolver::ResolveInBatch(const Crs
     record->hasDefaultMapping = numHorizontal == 1 && numVertical == 1;
     record->hasRegisteredReference = hasRegisteredReference;
     return Result<std::shared_ptr<const CrsSnapshot>>::Success(std::shared_ptr<const CrsSnapshot>(new CrsSnapshot(std::move(record))));
+}
+Result<std::shared_ptr<const CrsCatalogSnapshot>> CrsResolver::List(const CrsCatalogQuery& query, const ResourceLocations& locations, BudgetLedger ledger, std::shared_ptr<const void> ownerIdentity, const WorkContext& work, const BudgetLimits& limits)
+{
+    using Output = Result<std::shared_ptr<const CrsCatalogSnapshot>>;
+    const auto resources = ResourceBundle::Open(locations, ledger, &work);
+    if (!resources.IsSuccess())
+    {
+        return Output::Failure(resources.GetStatus());
+    }
+    const auto created = CreateBatch(*resources.GetValue(), ledger, std::move(ownerIdentity), work, limits);
+    if (!created.IsSuccess())
+    {
+        return Output::Failure(created.GetStatus());
+    }
+    auto& batch = **created.GetValue();
+    const auto prepared = PrepareBatchContext(batch);
+    if (!prepared.IsSuccess())
+    {
+        return Output::Failure(prepared);
+    }
+    const std::unique_ptr<PROJ_CRS_LIST_PARAMETERS, decltype(&proj_get_crs_list_parameters_destroy)> parameters(proj_get_crs_list_parameters_create(), proj_get_crs_list_parameters_destroy);
+    if (!parameters)
+    {
+        return Output::Failure(CrsFailure(StatusCode::ResourceExhausted, "CRS catalog parameters unavailable"));
+    }
+    const PJ_TYPE types[]{PJ_TYPE_GEOGRAPHIC_2D_CRS, PJ_TYPE_PROJECTED_CRS, PJ_TYPE_DERIVED_PROJECTED_CRS, PJ_TYPE_ENGINEERING_CRS};
+    parameters->types = types;
+    parameters->typesCount = 4;
+    parameters->allow_deprecated = query.includeDeprecated ? 1 : 0;
+    int numEntries = 0;
+    const std::unique_ptr<PROJ_CRS_INFO*, decltype(&proj_crs_info_list_destroy)> entries(proj_get_crs_info_list_from_database(batch.context.get(), query.authority.empty() ? nullptr : query.authority.c_str(), parameters.get(), &numEntries), proj_crs_info_list_destroy);
+    if ((!entries && proj_context_errno(batch.context.get())) || numEntries < 0)
+    {
+        return Output::Failure(CrsFailure(StatusCode::MissingResource, "CRS catalog could not be read"));
+    }
+    if (static_cast<std::uint64_t>(numEntries) > limits.numTraversalNodes)
+    {
+        return Output::Failure(CrsFailure(StatusCode::ResourceExhausted, "CRS catalog exceeds traversal budget"));
+    }
+    std::uint64_t numBytes = sizeof(CrsCatalogRecord) + sizeof(CrsCatalogSnapshot) + 4096;
+    for (int index = 0; index < numEntries; index++)
+    {
+        const auto entry = entries.get()[index];
+        if (!entry)
+        {
+            return Output::Failure(CrsFailure(StatusCode::InternalError, "Invalid CRS catalog entry"));
+        }
+        numBytes += sizeof(CrsCatalogEntry) + 128;
+        for (const auto field : {entry->auth_name, entry->code, entry->name, entry->area_name, entry->celestial_body_name})
+        {
+            numBytes += field ? std::strlen(field) * 2 : 0;
+        }
+    }
+    if (numBytes > limits.numMetadataBytes)
+    {
+        return Output::Failure(CrsFailure(StatusCode::ResourceExhausted, "CRS catalog exceeds metadata budget"));
+    }
+    const auto reserved = ledger.TryReserve(numBytes);
+    if (!reserved.IsSuccess())
+    {
+        return Output::Failure(reserved.GetStatus());
+    }
+    auto record = std::make_shared<CrsCatalogRecord>();
+    record->lease = *reserved.GetValue();
+    record->databaseHash = batch.bundle->GetDatabaseHash();
+    record->entries.reserve(static_cast<std::size_t>(numEntries));
+    for (int index = 0; index < numEntries; index++)
+    {
+        if (work.IsStopRequested())
+        {
+            return Output::Failure(work.GetStopStatus());
+        }
+        const auto input = entries.get()[index];
+        CrsCatalogEntry entry;
+        entry.authority = MetadataText(input->auth_name);
+        entry.code = MetadataText(input->code);
+        entry.identifier = entry.authority + ":" + entry.code;
+        entry.name = MetadataText(input->name);
+        entry.kind = CatalogKind(input->type);
+        entry.typeName = CatalogTypeName(input->type);
+        entry.celestialBodyName = MetadataText(input->celestial_body_name);
+        entry.deprecated = input->deprecated != 0;
+        entry.areaOfUse.hasBounds = input->bbox_valid != 0;
+        entry.areaOfUse.name = MetadataText(input->area_name);
+        entry.areaOfUse.westLongitudeDegrees = input->west_lon_degree;
+        entry.areaOfUse.southLatitudeDegrees = input->south_lat_degree;
+        entry.areaOfUse.eastLongitudeDegrees = input->east_lon_degree;
+        entry.areaOfUse.northLatitudeDegrees = input->north_lat_degree;
+        record->entries.push_back(std::move(entry));
+    }
+    if (work.IsStopRequested())
+    {
+        return Output::Failure(work.GetStopStatus());
+    }
+    return Output::Success(std::shared_ptr<const CrsCatalogSnapshot>(new CrsCatalogSnapshot(std::move(record))));
+}
+
+Result<std::shared_ptr<const CrsMetadataSnapshot>> CrsResolver::Inspect(const CrsDefinition& definition, const ResourceLocations& locations, BudgetLedger ledger, std::shared_ptr<const void> ownerIdentity, const WorkContext& work, const BudgetLimits& limits)
+{
+    using Output = Result<std::shared_ptr<const CrsMetadataSnapshot>>;
+    const auto valid = ValidateInput(definition, limits);
+    if (!valid.IsSuccess())
+    {
+        return Output::Failure(valid);
+    }
+    const auto resources = ResourceBundle::Open(locations, ledger, &work);
+    if (!resources.IsSuccess())
+    {
+        return Output::Failure(resources.GetStatus());
+    }
+    const auto created = CreateBatch(*resources.GetValue(), ledger, std::move(ownerIdentity), work, limits);
+    if (!created.IsSuccess())
+    {
+        return Output::Failure(created.GetStatus());
+    }
+    auto& batch = **created.GetValue();
+    const auto resolved = ResolveInBatch(definition, batch);
+    if (!resolved.IsSuccess())
+    {
+        const auto code = resolved.GetStatus().GetCode();
+        if (!batch.context || (code != StatusCode::InvalidCrs && code != StatusCode::MissingCoordinateComponent && code != StatusCode::UnsupportedInput && code != StatusCode::UnprovenGeometry))
+        {
+            return Output::Failure(resolved.GetStatus());
+        }
+    }
+    const auto context = batch.context.get();
+    ProjObject object(nullptr, proj_destroy);
+    if (definition.dialect == CrsDialect::Authority)
+    {
+        object = ParseAuthority(context, definition.text);
+    }
+    else if (definition.dialect == CrsDialect::Wkt)
+    {
+        const char* options[]{"STRICT=YES", nullptr};
+        object.reset(proj_create_from_wkt(context, definition.text.c_str(), options, nullptr, nullptr));
+    }
+    else
+    {
+        object.reset(proj_create(context, definition.text.c_str()));
+    }
+    if (!object || !proj_is_crs(object.get()))
+    {
+        return Output::Failure(resolved.IsSuccess() ? CrsFailure(StatusCode::InvalidCrs, "CRS metadata unavailable") : resolved.GetStatus());
+    }
+    const char* wkt = proj_as_wkt(context, object.get(), PJ_WKT2_2019, nullptr);
+    if (!wkt || std::strlen(wkt) > 1024 * 1024)
+    {
+        return Output::Failure(CrsFailure(StatusCode::ResourceExhausted, "CRS metadata WKT unavailable or too large"));
+    }
+    auto record = std::make_shared<CrsMetadataRecord>();
+    record->definition = definition;
+    record->resolved = resolved;
+    record->canonicalWkt = resolved.IsSuccess() ? (*resolved.GetValue())->GetCanonicalWkt() : std::string(wkt);
+    record->name = MetadataText(proj_get_name(object.get()));
+    record->typeName = CatalogTypeName(proj_get_type(object.get()));
+    record->celestialBodyName = MetadataText(proj_get_celestial_body_name(context, object.get()));
+    record->databaseHash = batch.bundle->GetDatabaseHash();
+    const auto authority = proj_get_id_auth_name(object.get(), 0);
+    const auto code = proj_get_id_code(object.get(), 0);
+    if (authority && code)
+    {
+        record->authorityIdentifier = std::string(authority) + ":" + code;
+    }
+    const ProjObject ellipsoid(proj_get_ellipsoid(context, object.get()), proj_destroy);
+    if (ellipsoid)
+    {
+        record->ellipsoidName = MetadataText(proj_get_name(ellipsoid.get()));
+    }
+    ProjObject datum(proj_crs_get_datum_forced(context, object.get()), proj_destroy);
+    if (!datum)
+    {
+        datum.reset(proj_crs_get_datum_ensemble(context, object.get()));
+    }
+    if (datum)
+    {
+        record->datumName = MetadataText(proj_get_name(datum.get()));
+    }
+    const ProjObject operation(proj_crs_get_coordoperation(context, object.get()), proj_destroy);
+    if (operation)
+    {
+        const char* methodName = nullptr;
+        if (proj_coordoperation_get_method_info(context, operation.get(), &methodName, nullptr, nullptr))
+        {
+            record->projectionMethodName = MetadataText(methodName);
+        }
+    }
+    const char* areaName = nullptr;
+    auto& area = record->areaOfUse;
+    area.hasBounds = proj_get_area_of_use(context, object.get(), &area.westLongitudeDegrees, &area.southLatitudeDegrees, &area.eastLongitudeDegrees, &area.northLatitudeDegrees, &areaName) != 0;
+    area.name = MetadataText(areaName);
+    const ProjObject coordinateSystem(proj_crs_get_coordinate_system(context, object.get()), proj_destroy);
+    const int numAxes = coordinateSystem ? proj_cs_get_axis_count(context, coordinateSystem.get()) : 0;
+    if (numAxes < 0 || static_cast<std::uint64_t>(numAxes) > limits.numTraversalNodes)
+    {
+        return Output::Failure(CrsFailure(StatusCode::ResourceExhausted, "CRS metadata axis budget exceeded"));
+    }
+    for (int index = 0; index < numAxes; index++)
+    {
+        const char* axisName = nullptr;
+        const char* direction = nullptr;
+        const char* unitName = nullptr;
+        double factor = 0.0;
+        if (!proj_cs_get_axis_info(context, coordinateSystem.get(), index, &axisName, nullptr, &direction, &factor, &unitName, nullptr, nullptr) || !std::isfinite(factor) || factor <= 0.0)
+        {
+            return Output::Failure(CrsFailure(StatusCode::UnsupportedInput, "CRS metadata axis unit cannot be interpreted"));
+        }
+        record->axes.push_back({MetadataText(axisName), MetadataText(direction), MetadataText(unitName), factor});
+    }
+    std::uint64_t numBytes = sizeof(CrsMetadataRecord) + sizeof(CrsMetadataSnapshot) + 4096;
+    for (const auto value : {&record->definition.text, &record->canonicalWkt, &record->name, &record->authorityIdentifier, &record->typeName, &record->celestialBodyName, &record->datumName, &record->ellipsoidName, &record->projectionMethodName, &area.name})
+    {
+        numBytes += value->size() * 2;
+    }
+    for (const auto& axis : record->axes)
+    {
+        numBytes += sizeof(CrsAxis) + (axis.name.size() + axis.direction.size() + axis.unitName.size()) * 2;
+    }
+    if (numBytes > limits.numMetadataBytes)
+    {
+        return Output::Failure(CrsFailure(StatusCode::ResourceExhausted, "CRS metadata result exceeds byte budget"));
+    }
+    const auto reserved = ledger.TryReserve(numBytes);
+    if (!reserved.IsSuccess())
+    {
+        return Output::Failure(reserved.GetStatus());
+    }
+    if (work.IsStopRequested())
+    {
+        return Output::Failure(work.GetStopStatus());
+    }
+    record->lease = *reserved.GetValue();
+    return Output::Success(std::shared_ptr<const CrsMetadataSnapshot>(new CrsMetadataSnapshot(std::move(record))));
 }
 } // namespace detail
 

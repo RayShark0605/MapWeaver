@@ -1,3 +1,4 @@
+#include "ModelIndexes.h"
 #include "HeadlessTestMain.h"
 #include "GuiFixture.h"
 #include "MainWindow.h"

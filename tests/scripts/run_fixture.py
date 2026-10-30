@@ -62,7 +62,9 @@ def main():
         if arguments.qt_test:
             if not qt_log.is_file():
                 raise RuntimeError("QtTest did not produce its required result log")
-            print(qt_log.read_text(encoding="utf-8", errors="replace"), flush=True)
+            # Windows主题警告可能含本地编码字节；保留转义原文，不让日志打印改写用例结果。
+            sys.stdout.reconfigure(errors="backslashreplace")
+            print(qt_log.read_text(encoding="utf-8", errors="backslashreplace"), flush=True)
         (directory / "program-result.json").write_text(json.dumps({"exitCode": result.returncode, "case": arguments.case}), encoding="utf-8")
         if result.returncode:
             print(f"Native fixture program exit: {result.returncode}", flush=True)

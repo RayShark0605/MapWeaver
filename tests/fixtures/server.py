@@ -94,6 +94,8 @@ class FixtureServers:
                     parameters = dict(parse_qsl(urlsplit(self.path).query, keep_blank_values=True))
                     width, height = int(parameters["WIDTH"]), int(parameters["HEIGHT"])
                     kind = route.split("/")[2]
+                    if kind == "info-refresh" and count > 1:
+                        kind = "bad"
                     if kind == "refresh":
                         if count == 1:
                             if not owner.refresh_second.wait(8):

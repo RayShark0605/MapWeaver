@@ -11,6 +11,9 @@ class WmsSourceSnapshot;
 class CrsSnapshot;
 class FrameSnapshot;
 class BoundsSnapshot;
+class CrsCatalogSnapshot;
+class CrsMetadataSnapshot;
+class ViewBoundsSnapshot;
 namespace detail
 {
 class RuntimeState;
@@ -34,13 +37,16 @@ enum class TaskOutcomeKind
     WmsSource,
     Crs,
     Frame,
-    Bounds
+    Bounds,
+    CrsCatalog,
+    CrsMetadata,
+    ViewBounds
 };
 
 /**
  * @brief 可独立复制的终态记录，包含类别和真实工作完成状态，不借用后台缓冲。
  * @details GetOutcome成功表示取得该记录，不代表GetCompletionStatus成功。
- * 四类快照按类型持有；类型不符返回WrongResultKind，正确类型失败返回实际原因。
+ * 各类快照按类型持有；类型不符返回WrongResultKind，正确类型失败返回实际原因。
  * 只读快照可在会话关闭后保留，不因此取得新的发布资格。普通同步分配仍可能抛出。
  */
 class TaskOutcome
@@ -53,8 +59,11 @@ public:
     Result<std::shared_ptr<const CrsSnapshot>> GetCrs() const;
     Result<std::shared_ptr<const FrameSnapshot>> GetFrame() const;
     Result<std::shared_ptr<const BoundsSnapshot>> GetBounds() const;
+    Result<std::shared_ptr<const ViewBoundsSnapshot>> GetViewBounds() const;
+    Result<std::shared_ptr<const CrsCatalogSnapshot>> GetCrsCatalog() const;
+    Result<std::shared_ptr<const CrsMetadataSnapshot>> GetCrsMetadata() const;
 
-private:
+  private:
     friend class detail::RuntimeState;
     TaskOutcomeKind kind = TaskOutcomeKind::None;
     Status completionStatus;
@@ -62,5 +71,8 @@ private:
     std::shared_ptr<const CrsSnapshot> crs;
     std::shared_ptr<const FrameSnapshot> frame;
     std::shared_ptr<const BoundsSnapshot> bounds;
+    std::shared_ptr<const ViewBoundsSnapshot> viewBounds;
+    std::shared_ptr<const CrsCatalogSnapshot> crsCatalog;
+    std::shared_ptr<const CrsMetadataSnapshot> crsMetadata;
 };
 } // namespace mapweaver

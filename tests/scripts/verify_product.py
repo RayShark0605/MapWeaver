@@ -138,7 +138,7 @@ def verify_controls(arguments, work):
     evidence = work / "controls.json"
     environment["MAPWEAVER_PRODUCT_RECEIPT"] = str(evidence)
     run([sys.executable, SOURCE / "tests/scripts/run_fixture.py", "--openssl", arguments.openssl,
-         "--program", arguments.control_program, "--work-root", work / "fixture", "--case", "InstalledProductEndToEnd",
+         "--program", arguments.control_program, "--work-root", work / "fixture", "--case", arguments.control_case,
          "--crs-resources", application / "share/mapweaver", "--qt-test"], work / "controls.log", environment)
     result = json.loads(evidence.read_text(encoding="utf-8"))
     result.update(status="PASS", nativeInput="NOT_RUN", standaloneApplication="NOT_RUN",
@@ -233,6 +233,7 @@ def main():
     parser.add_argument("--openssl", type=Path, required=True)
     parser.add_argument("--configuration", choices=("Release", "Debug"), required=True)
     parser.add_argument("--mode", choices=("sdk", "controls", "runtime", "styles", "native"), required=True)
+    parser.add_argument("--control-case", default="InstalledProductEndToEnd")
     parser.add_argument("--control-program", type=Path)
     parser.add_argument("--qt-test-prefix", type=Path)
     parser.add_argument("--qt-platform-prefix", type=Path)

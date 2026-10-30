@@ -1,0 +1,2 @@
+# 固定派生资源统一使用LF，保证正常检出后的字节摘要不受平台换行影响。
+/resources/crs/land.json text eol=lf

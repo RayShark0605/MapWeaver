@@ -49,6 +49,18 @@ Result<std::shared_ptr<const BoundsSnapshot>> TaskOutcome::GetBounds() const
 {
     return ReadOutcome(kind, TaskOutcomeKind::Bounds, completionStatus, bounds);
 }
+Result<std::shared_ptr<const ViewBoundsSnapshot>> TaskOutcome::GetViewBounds() const
+{
+    return ReadOutcome(kind, TaskOutcomeKind::ViewBounds, completionStatus, viewBounds);
+}
+Result<std::shared_ptr<const CrsCatalogSnapshot>> TaskOutcome::GetCrsCatalog() const
+{
+    return ReadOutcome(kind, TaskOutcomeKind::CrsCatalog, completionStatus, crsCatalog);
+}
+Result<std::shared_ptr<const CrsMetadataSnapshot>> TaskOutcome::GetCrsMetadata() const
+{
+    return ReadOutcome(kind, TaskOutcomeKind::CrsMetadata, completionStatus, crsMetadata);
+}
 Result<std::shared_ptr<const BoundsSnapshot>> TaskHandle::GetBounds() const
 {
     const auto outcome = GetOutcome();

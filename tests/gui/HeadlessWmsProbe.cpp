@@ -1,6 +1,8 @@
+#include "ModelIndexes.h"
 #include "HeadlessTestMain.h"
 #include "MainWindow.h"
 #include "ConnectionDialog.h"
+#include <QPlainTextEdit>
 #include "MapController.h"
 #include "ServiceBrowserModel.h"
 #include "wms/WmsSourceBounds.h"
@@ -195,7 +197,7 @@ bool ProbeWms(const QString& url, const QString& resources, const QString& proxy
                              {
                                  dialogInput.stop();
                                  dialog->findChild<QLineEdit*>(QStringLiteral("connectionName"))->setText(QStringLiteral("WMS 自动化验证"));
-                                 dialog->findChild<QLineEdit*>(QStringLiteral("connectionUrl"))->setText(url);
+                                 dialog->findChild<QPlainTextEdit*>(QStringLiteral("connectionUrl"))->setPlainText(url);
                                  screenshotsValid = Capture(*dialog, output, QStringLiteral("connection")) && screenshotsValid;
                                  dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
                                  dialogAccepted = dialog->result() == QDialog::Accepted;
@@ -234,19 +236,22 @@ bool ProbeWms(const QString& url, const QString& resources, const QString& proxy
         if (connection)
         {
             const auto connectionId = connection->id;
-            browser->expand(model->index(0, 0));
-            browser->setCurrentIndex(connectionIndex);
+            browser->expand(mapweaver_test::MapIndexToView(*browser, model->index(0, 0)));
+            browser->setCurrentIndex(mapweaver_test::MapIndexToView(*browser, connectionIndex));
             report.insert(QStringLiteral("stage"), QStringLiteral("discovery"));
             WriteReport(reportPath, report);
             QElapsedTimer elapsed;
             elapsed.start();
-            discover->trigger();
+            if (!controller->IsDiscovering(connectionId) && !model->GetSource(connectionId) && model->GetDiscoveryStatus(connectionId).GetCode() == StatusCode::NotReady)
+            {
+                discover->trigger();
+            }
             const bool settled = QTest::qWaitFor([&] { return model->GetDiscoveryStatus(connectionId).GetCode() != StatusCode::NotReady; }, 35000);
             report.insert(QStringLiteral("discoveryMs"), static_cast<double>(elapsed.elapsed()));
             report.insert(QStringLiteral("discoveryStatus"), DescribeStatus(model->GetDiscoveryStatus(connectionId)));
             report.insert(QStringLiteral("browserSummary"), model->GetSummary(connectionIndex));
             report.insert(QStringLiteral("numBrowserChildren"), model->rowCount(connectionIndex));
-            browser->expand(connectionIndex);
+            browser->expand(mapweaver_test::MapIndexToView(*browser, connectionIndex));
             const auto source = model->GetSource(connectionId);
             if (!settled || !source)
             {
@@ -287,10 +292,10 @@ bool ProbeWms(const QString& url, const QString& resources, const QString& proxy
                     WriteReport(reportPath, report);
                     for (auto parent = selected.index.parent(); parent.isValid(); parent = parent.parent())
                     {
-                        browser->expand(parent);
+                        browser->expand(mapweaver_test::MapIndexToView(*browser, parent));
                     }
-                    browser->setCurrentIndex(selected.index);
-                    browser->scrollTo(selected.index);
+                    browser->setCurrentIndex(mapweaver_test::MapIndexToView(*browser, selected.index));
+                    browser->scrollTo(mapweaver_test::MapIndexToView(*browser, selected.index));
                     elapsed.restart();
                     add->trigger();
                     const bool frameSettled = QTest::qWaitFor([&] { return controller->GetWorkState() != MapWorkState::Loading; }, 65000);

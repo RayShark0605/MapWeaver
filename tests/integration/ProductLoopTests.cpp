@@ -1,10 +1,26 @@
+#include "../gui/ModelIndexes.h"
 #include "../gui/HeadlessTestMain.h"
 #include "MainWindow.h"
 #include "MapController.h"
 #include "MapWidget.h"
 #include "ServiceBrowserModel.h"
+#include "ConnectionDialog.h"
+#include "CrsSelectionDialog.h"
+#include "CustomCrsDialog.h"
+#include "CustomCrsStore.h"
 #include "../gui/GuiFixture.h"
 #include <QAction>
+#include <QComboBox>
+#include <QContextMenuEvent>
+#include <QDialogButtonBox>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMenu>
+#include <QPlainTextEdit>
+#include <QPushButton>
+#include <QTableView>
+#include <QTimer>
+#include <QToolButton>
 #include <QDir>
 #include <QSaveFile>
 #include <QTemporaryDir>
@@ -28,12 +44,12 @@ QModelIndex SelectParent(QTreeView& tree, ServiceBrowserModel& model, const int 
 {
     const auto connection = model.index(row, 0, model.index(0, 0));
     model.fetchMore(connection);
-    tree.expand(connection);
+    tree.expand(mapweaver_test::MapIndexToView(tree, connection));
     const auto group = model.index(0, 0, connection);
     model.fetchMore(group);
-    tree.expand(group);
+    tree.expand(mapweaver_test::MapIndexToView(tree, group));
     const auto parent = model.index(0, 0, group);
-    tree.setCurrentIndex(parent);
+    tree.setCurrentIndex(mapweaver_test::MapIndexToView(tree, parent));
     return parent;
 }
 } // namespace
@@ -42,6 +58,181 @@ class ProductLoopTests final : public QObject
 {
     Q_OBJECT
 private slots:
+  void InstalledUsabilityEndToEnd()
+  {
+      GuiFixture fixture;
+      QVERIFY(fixture.session);
+      QTemporaryDir configuration;
+      const auto path = configuration.filePath(QStringLiteral("connections.json"));
+      auto window = std::make_unique<MainWindow>(fixture.runtime, fixture.session, path);
+      window->resize(900, 650);
+      window->show();
+      QVERIFY(QTest::qWaitForWindowExposed(window.get()));
+      QUuid connectionId;
+      QTimer::singleShot(0, window.get(), [&]
+                         {
+                             const auto dialog = qobject_cast<ConnectionDialog*>(QApplication::activeModalWidget());
+                             if (!dialog)
+                             {
+                                 return;
+                             }
+                             dialog->findChild<QLineEdit*>(QStringLiteral("connectionName"))->setText(QStringLiteral("完整产品路径"));
+                             dialog->findChild<QPlainTextEdit*>(QStringLiteral("connectionUrl"))->setPlainText(fixture.Url(QStringLiteral("/scene/red/capabilities")));
+                             dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
+                             connectionId = dialog->GetConnection().id;
+                         });
+      window->findChild<QAction*>(QStringLiteral("newConnection"))->trigger();
+      QVERIFY(!connectionId.isNull());
+      const auto browser = window->findChild<ServiceBrowserModel*>();
+      const auto controller = window->findChild<MapController*>();
+      QTRY_VERIFY_WITH_TIMEOUT(browser->GetSource(connectionId), 5000);
+      QCOMPARE(fixture.RequestCount(QStringLiteral("/scene/red/capabilities")), 1u);
+      QCOMPARE(fixture.RequestCount(QStringLiteral("/scene/red/map")), 0u);
+      window->findChild<QLineEdit*>(QStringLiteral("browserFilter"))->setText(QStringLiteral("parent"));
+      const auto tree = window->findChild<QTreeView*>(QStringLiteral("serviceBrowser"));
+      const auto layerIndex = browser->FindLayerIndex(connectionId, 2);
+      QVERIFY(layerIndex.isValid());
+      tree->setCurrentIndex(mapweaver_test::MapIndexToView(*tree, layerIndex));
+      QTimer::singleShot(0, window.get(), [&]
+                         {
+                             const auto menu = qobject_cast<QMenu*>(QApplication::activePopupWidget());
+                             if (!menu)
+                             {
+                                 return;
+                             }
+                             for (const auto action : menu->actions())
+                             {
+                                 if (action->text() == QStringLiteral("添加到地图"))
+                                 {
+                                     action->trigger();
+                                     menu->close();
+                                     break;
+                                 }
+                             }
+                         });
+      QContextMenuEvent context(QContextMenuEvent::Keyboard, {}, tree->viewport()->mapToGlobal(QPoint(20, 20)));
+      QApplication::sendEvent(tree, &context);
+      QVERIFY(WaitCurrent(*controller));
+      const auto instance = controller->GetScene()->layers[0].source;
+      const auto originalGeneration = controller->GetGeneration();
+      bool accepted = false;
+      bool saved = false;
+      const auto customName = QStringLiteral("产品路径自定义墨卡托");
+      QTimer::singleShot(0, window.get(), [&]
+                         {
+                             const auto selector = qobject_cast<CrsSelectionDialog*>(QApplication::activeModalWidget());
+                             if (!selector)
+                             {
+                                 return;
+                             }
+                             connect(selector, &QDialog::finished, window.get(), [&](const int result)
+                                     {
+                                         accepted = result == QDialog::Accepted;
+                                     });
+                             const auto poll = new QTimer(selector);
+                             poll->setInterval(20);
+                             auto phase = std::make_shared<int>(0);
+                             connect(poll, &QTimer::timeout, selector, [&, selector, poll, phase]
+                                     {
+                                         const auto table = selector->findChild<QTableView*>(QStringLiteral("crsTable"));
+                                         const auto search = selector->findChild<QLineEdit*>(QStringLiteral("crsSearch"));
+                                         const auto buttons = selector->findChild<QDialogButtonBox*>(QStringLiteral("crsButtons"));
+                                         if (*phase == 0 && table->model()->rowCount() > 1000)
+                                         {
+                                             search->setText(QStringLiteral("EPSG:3857"));
+                                             table->setCurrentIndex(table->model()->index(0, 0));
+                                             *phase = 1;
+                                         }
+                                         else if (*phase == 1 && buttons->button(QDialogButtonBox::Apply)->isEnabled())
+                                         {
+                                             QCOMPARE(controller->GetGeneration(), originalGeneration);
+                                             *phase = 2;
+                                             QTimer::singleShot(0, selector, [&, selector]
+                                                                {
+                                                                    const auto manager = qobject_cast<CustomCrsDialog*>(QApplication::activeModalWidget());
+                                                                    if (!manager)
+                                                                    {
+                                                                        return;
+                                                                    }
+                                                                    manager->findChild<QLineEdit*>(QStringLiteral("customCrsName"))->setText(customName);
+                                                                    const auto dialect = manager->findChild<QComboBox*>(QStringLiteral("customCrsDialect"));
+                                                                    dialect->setCurrentIndex(dialect->findData(static_cast<int>(CrsDialect::Authority)));
+                                                                    manager->findChild<QPlainTextEdit*>(QStringLiteral("customCrsDefinition"))->setPlainText(QStringLiteral("EPSG:3857"));
+                                                                    manager->findChild<QPushButton*>(QStringLiteral("customCrsValidate"))->click();
+                                                                    const auto validation = new QTimer(manager);
+                                                                    validation->setInterval(20);
+                                                                    connect(validation, &QTimer::timeout, manager, [&, manager, validation]
+                                                                            {
+                                                                                const auto save = manager->findChild<QPushButton*>(QStringLiteral("customCrsSave"));
+                                                                                if (!save->isEnabled())
+                                                                                {
+                                                                                    return;
+                                                                                }
+                                                                                validation->stop();
+                                                                                save->click();
+                                                                                saved = manager->findChild<QLabel*>(QStringLiteral("customCrsStatus"))->text().contains(QStringLiteral("已保存"));
+                                                                                manager->reject();
+                                                                            });
+                                                                    validation->start();
+                                                                    QTimer::singleShot(5000, manager, &QDialog::reject);
+                                                                });
+                                             selector->findChild<QPushButton*>(QStringLiteral("manageCustomCrs"))->click();
+                                             search->setText(customName);
+                                             table->setCurrentIndex(table->model()->index(0, 0));
+                                             *phase = 3;
+                                         }
+                                         else if (*phase == 3 && buttons->button(QDialogButtonBox::Ok)->isEnabled())
+                                         {
+                                             poll->stop();
+                                             buttons->button(QDialogButtonBox::Ok)->click();
+                                         }
+                                     });
+                             poll->start();
+                             QTimer::singleShot(10000, selector, &QDialog::reject);
+                         });
+      window->findChild<QToolButton*>(QStringLiteral("currentMapCrs"))->click();
+      QVERIFY(accepted && saved);
+      QVERIFY(WaitCurrent(*controller));
+      const auto target = controller->GetCanvasCrs();
+      QCOMPARE(target->GetDefinition().text, std::string("EPSG:3857"));
+      QCOMPARE(controller->GetScene()->layers[0].source, instance);
+      QCOMPARE(window->findChild<QToolButton*>(QStringLiteral("currentMapCrs"))->text(), customName);
+      window->findChild<QAction*>(QStringLiteral("refreshMap"))->trigger();
+      QVERIFY(WaitCurrent(*controller));
+      const auto retained = controller->GetFrame();
+      QCOMPARE(retained->GetMetadata().view.crs, target);
+      QCOMPARE(fixture.RequestCount(QStringLiteral("/scene/red/map")), 3u);
+      for (const auto& request : fixture.Requests())
+      {
+          if (request.value(QStringLiteral("route")).toString() == QStringLiteral("/scene/red/map"))
+          {
+              QCOMPARE(GuiFixture::QueryValue(request, QStringLiteral("CRS")), QStringLiteral("CRS:84"));
+          }
+      }
+      window->close();
+      QTRY_VERIFY_WITH_TIMEOUT(!window->isVisible(), 5000);
+      QVERIFY(fixture.Close());
+      window.reset();
+      CustomCrsStore reopened;
+      QVERIFY(reopened.Load(path).persisted);
+      QCOMPARE(reopened.GetRecords().size(), 1);
+      QCOMPARE(reopened.GetRecords()[0].name, customName);
+      QVERIFY(retained->GetWhiteBackgroundPixels().IsSuccess());
+      GuiFixture restarted;
+      MainWindow restored(restarted.runtime, restarted.session, path);
+      QCOMPARE(restored.findChild<ServiceBrowserModel*>()->rowCount(restored.findChild<ServiceBrowserModel*>()->index(0, 0)), 1);
+      restored.close();
+      QVERIFY(restarted.Close());
+      const auto receiptPath = qEnvironmentVariable("MAPWEAVER_PRODUCT_RECEIPT");
+      if (!receiptPath.isEmpty())
+      {
+          QSaveFile receipt(receiptPath);
+          QVERIFY(receipt.open(QIODevice::WriteOnly));
+          const auto bytes = QJsonDocument(QJsonObject{{QStringLiteral("evidenceLevel"), QStringLiteral("installed resources; formal controls; forced offscreen")}, {QStringLiteral("capabilitiesRequests"), 1}, {QStringLiteral("mapRequests"), 3}, {QStringLiteral("sourceRequestCrs"), QStringLiteral("CRS:84")}, {QStringLiteral("finalCanvasCrs"), QStringLiteral("EPSG:3857")}, {QStringLiteral("savedCustomCrsCount"), 1}, {QStringLiteral("restoredConnectionCount"), 1}}).toJson();
+          QCOMPARE(receipt.write(bytes), bytes.size());
+          QVERIFY(receipt.commit());
+      }
+  }
     void InstalledProductEndToEnd()
     {
         GuiFixture fixture;
@@ -83,7 +274,7 @@ private slots:
             QCOMPARE(browser->rowCount(browser->index(0, 0)), 3);
             for (int index = 0; index < records.size(); index++)
             {
-                tree->setCurrentIndex(browser->index(index, 0, browser->index(0, 0)));
+                tree->setCurrentIndex(mapweaver_test::MapIndexToView(*tree, browser->index(index, 0, browser->index(0, 0))));
                 window.findChild<QAction*>(QStringLiteral("discoverConnection"))->trigger();
                 QVERIFY(QTest::qWaitFor([&]
                                         {

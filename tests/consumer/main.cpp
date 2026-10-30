@@ -3,6 +3,10 @@
 #include <mapweaver/NotificationTicket.h>
 #include <mapweaver/CrsSnapshot.h>
 #include <mapweaver/FrameSnapshot.h>
+#include <mapweaver/CrsCatalog.h>
+#include <mapweaver/CrsMetadataSnapshot.h>
+#include <mapweaver/ViewBoundsSnapshot.h>
+#include <algorithm>
 #include <cmath>
 
 #include <chrono>
@@ -18,6 +22,24 @@ static_assert(_MSVC_LANG == 201402L, "The consumer must actually compile as C++1
 static_assert(__cplusplus == 201402L, "The consumer must actually compile as C++14.");
 #endif
 
+mapweaver::TaskOutcome AwaitPublicTask(const mapweaver::Result<std::shared_ptr<mapweaver::TaskHandle>>& submitted)
+{
+    if (!submitted.IsSuccess())
+    {
+        return {};
+    }
+    const auto task = *submitted.GetValue();
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while (!task->GetOutcome().IsSuccess())
+    {
+        if (std::chrono::steady_clock::now() >= deadline)
+        {
+            return {};
+        }
+        std::this_thread::yield();
+    }
+    return *task->GetOutcome().GetValue();
+}
 int RunSceneConsumer(const std::string& resourceDirectory, const std::string& url)
 {
     mapweaver::RuntimeOptions options;
@@ -156,6 +178,27 @@ int RunConsumer(const std::string& resourceDirectory, const std::string& wmsUrl 
     {
         return 10;
     }
+    const auto mapSession = *session.GetValue();
+    const auto catalog = AwaitPublicTask(mapSession->ListCrs({})).GetCrsCatalog();
+    const auto metadata = AwaitPublicTask(mapSession->InspectCrs({mapweaver::CrsDialect::Authority, "EPSG:3857"})).GetCrsMetadata();
+    const auto geographic = AwaitPublicTask(mapSession->ResolveCrs({mapweaver::CrsDialect::Authority, "EPSG:4326"})).GetCrs();
+    if (!catalog.IsSuccess() || !metadata.IsSuccess() || !geographic.IsSuccess() || (*catalog.GetValue())->GetEntries().size() < 1000 || !(*metadata.GetValue())->GetResolvedCrs().IsSuccess())
+    {
+        return 60;
+    }
+    mapweaver::ViewBoundsSpec viewBounds;
+    viewBounds.sourceView.crs = *geographic.GetValue();
+    viewBounds.sourceView.displayMapping = *(*geographic.GetValue())->GetDefaultDisplayMapping().GetValue();
+    viewBounds.sourceView.grid.numColumns = 10;
+    viewBounds.sourceView.grid.numRows = 10;
+    viewBounds.sourceView.grid.transform = {{10, 0.1, 0, 50, 0, -0.1}};
+    viewBounds.targetCrs = *(*metadata.GetValue())->GetResolvedCrs().GetValue();
+    viewBounds.targetDisplayMapping = *viewBounds.targetCrs->GetDefaultDisplayMapping().GetValue();
+    const auto transformed = AwaitPublicTask(mapSession->ResolveViewBounds(viewBounds)).GetViewBounds();
+    if (!transformed.IsSuccess() || std::abs((*transformed.GetValue())->GetExtent()[0] - 1113194.9079327357) > 0.001 || mapSession->GetState().generation != 0)
+    {
+        return 61;
+    }
     std::shared_ptr<const mapweaver::LayerSource> retainedLayer;
     if (!wmsUrl.empty())
     {
@@ -231,6 +274,10 @@ int RunConsumer(const std::string& resourceDirectory, const std::string& wmsUrl 
     if (retainedLayer && (retainedLayer->GetSelection().source->GetDiagnostics().size() != 4 || retainedLayer->GetSelection().source->GetLayers()[1].GetCrsIdentifiers().size() != 4))
     {
         return 20;
+    }
+    if ((*catalog.GetValue())->GetDatabaseHash() != (*metadata.GetValue())->GetDatabaseHash() || (*metadata.GetValue())->GetCanonicalWkt().empty() || (*transformed.GetValue())->GetPieces().empty())
+    {
+        return 62;
     }
     return 0;
 }

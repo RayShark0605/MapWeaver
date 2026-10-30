@@ -137,6 +137,12 @@ MapPresentation MapWidget::GetPresentation() const
     {
         return presentation;
     }
+    const auto targetView = state->controller ? state->controller->GetTargetView() : nullptr;
+    if (targetView && state->frame->GetMetadata().view.crs != targetView->crs)
+    {
+        presentation.image = QImage(); // 不把另一坐标平面的旧图放在新坐标标尺下。
+        return presentation;
+    }
     const auto viewport = WidgetPhysicalSize(*this);
     const auto centered = CenteredOrigin(viewport, static_cast<std::uint32_t>(state->image.width()), static_cast<std::uint32_t>(state->image.height()));
     presentation.imageToPhysical = QTransform::fromTranslate(centered.x(), centered.y());

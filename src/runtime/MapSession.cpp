@@ -38,6 +38,18 @@ Result<std::shared_ptr<TaskHandle>> MapSession::ResolveCrs(const CrsDefinition& 
 {
     return runtime->ResolveCrs(record->value.sessionId, definition);
 }
+Result<std::shared_ptr<TaskHandle>> MapSession::ListCrs(const CrsCatalogQuery& query)
+{
+    return runtime->ListCrs(record->value.sessionId, query);
+}
+Result<std::shared_ptr<TaskHandle>> MapSession::InspectCrs(const CrsDefinition& definition)
+{
+    return runtime->InspectCrs(record->value.sessionId, definition);
+}
+Result<std::shared_ptr<TaskHandle>> MapSession::ResolveViewBounds(const ViewBoundsSpec& spec)
+{
+    return runtime->ResolveViewBounds(record->value.sessionId, spec);
+}
 Result<std::shared_ptr<TaskHandle>> MapSession::ResolveLayerBounds(const LayerBoundsSpec& spec)
 {
     return runtime->ResolveLayerBounds(record->value.sessionId, spec);

@@ -85,6 +85,41 @@ WMS最大尺寸或固定尺寸需要多请求时，实际分片按唯一源像�
 
 普通PROJ/SQLite及数值积分不是完整内部申请隔离、CRT状态隔离或严格全区域误差证明；高曲率/复杂路径达到工作或精度限额会准确失败。实际构建、受控影像、GUI和平台边界由[项目状态](STATUS.md)维护，不把有限用例外推为所有CRS、格网或全平台通过。
 
+## 坐标目录、详情和当前视野转换
+
+`MapSession::ListCrs(CrsCatalogQuery)`、`InspectCrs(CrsDefinition)`和`ResolveViewBounds(ViewBoundsSpec)`均为异步只读工作，沿用任务取消、期限、预算和关闭合同，不更换地图代，不发GetMap，不搜索其他GIS或用户资源。
+
+- `ListCrs`从同一已核验的固定PROJ数据库枚举轻量水平候选。可按authority筛选及包含已弃用项；不为每条记录预先生成WKT。目录含其他天体时保留其说明，目录记录数不是可用于当前场景的支持计数。
+- `TaskOutcome::GetCrsCatalog()`取得可保留的`CrsCatalogSnapshot`；每条包含真实名称、来源、代码、类别、天体和声明地理适用域。西经度大于东经度表示跨反经线；`hasBounds=false`不能被当作全球。
+- `GetCrsMetadata()`取得完整WKT、基准、椭球、投影方法和原轴／原单位。**详情可读不等于可应用**：必须单独检查`GetResolvedCrs()`和实际显示映射；必要高度、历元、未知参考或缺少格网仍准确失败，不补默认值或ballpark变换。
+- `GetViewBounds()`与既有`GetBounds()`是不同结果类别，错误getter返回`WrongResultKind`。前者转换调用者明确提供的完整`sourceView`，后者联合来源图层声明范围；不能互相重解释。
+- 视野边界使用原有PROJ加密边界路径，显式转换显示映射／原轴及原单位。`GetPieces()`保留反经线连续片，`GetExtent()`是规范保守包络，可能比最短跨缝窗口大；旋转视野先取显示平面包络。不宣称全区域数学证明，也不修改来源请求。
+- 所有结果引用借用相应快照，快照可跨线程只读、关闭后保留，持续计量至最后释放。不同Runtime的实际CRS不能混用；相同WKT不会自动合并未知工程参考的身份。
+
+```cpp
+#include <mapweaver/CrsCatalog.h>
+#include <mapweaver/CrsMetadataSnapshot.h>
+#include <mapweaver/ViewBoundsSnapshot.h>
+
+mapweaver::CrsCatalogQuery query;
+query.authority = "EPSG";
+const auto directoryTask = session->ListCrs(query);
+const auto detailsTask = session->InspectCrs({mapweaver::CrsDialect::Authority, "EPSG:3857"});
+// 按同一通知/查询合同等待各任务终态，再分别读取类型化结果并检查实际完成状态。
+mapweaver::ViewBoundsSpec bounds;
+bounds.sourceView = currentView; // 已有真实视野，不把旧范围数值贴到另一CRS。
+bounds.targetCrs = targetCrs;     // 同Runtime的真实解释快照。
+const auto displayMapping = targetCrs->GetDefaultDisplayMapping();
+if (displayMapping.IsSuccess())
+{
+    bounds.targetDisplayMapping = *displayMapping.GetValue();
+    const auto boundsTask = session->ResolveViewBounds(bounds);
+    // 检查同步接纳，再查询GetViewBounds；拒绝/后台失败均不修改旧视野。
+}
+```
+
+GUI的命名自定义库属于应用配置，不进入CoreSdk，也不改写`proj.db`；SDK调用者自行管理命名、保存与原快照身份。安装后C++14消费者覆盖这三类公开工作及关闭后保留，证据平台范围仍以当前状态为准。
+
 ## 通知与关闭接入
 
 非GUI宿主可低频轮询任务终态，正常示例采用该方式；任务期限由Runtime控制，关闭仍等待真实屏障。GUI宿主实现`INotificationContext::TryPost()`，只把票据投递到自己明确拥有的队列，不能内联执行handler；队列进入时调用`NotificationTicket::Execute()`，核心重新检查访问资格。保持队列/dispatcher及清理责任直到相关关闭屏障满足，不用裸指针空检查代替跨线程寿命保证。

@@ -8,6 +8,8 @@
 #include <mapweaver/WmsConnectionSpec.h>
 #include <mapweaver/SceneSpec.h>
 #include <mapweaver/LayerBoundsSpec.h>
+#include <mapweaver/ViewBoundsSpec.h>
+#include <mapweaver/CrsCatalog.h>
 
 namespace mapweaver
 {
@@ -57,8 +59,14 @@ public:
      * @details 使用Runtime配置的固定资源；必要高度/历元不自动补值，取消/关闭沿统一任务契约。
      */
     Result<std::shared_ptr<TaskHandle>> ResolveCrs(const CrsDefinition& definition);
+    /** @brief 后台查询固定数据库的轻量水平目录；不联网、不改变地图代。 */
+    Result<std::shared_ptr<TaskHandle>> ListCrs(const CrsCatalogQuery& query);
+    /** @brief 后台读取完整CRS详情；实际二维准入由结果的GetResolvedCrs独立表达。 */
+    Result<std::shared_ptr<TaskHandle>> InspectCrs(const CrsDefinition& definition);
     /** @brief 异步解释全部来源的目标范围；不发GetMap、不换地图代，失败不偷偷漏项。 */
     Result<std::shared_ptr<TaskHandle>> ResolveLayerBounds(const LayerBoundsSpec& spec);
+    /** @brief 异步转换已有视野的完整边界；不发GetMap、不换地图代，停止/错误不发布部分范围。 */
+    Result<std::shared_ptr<TaskHandle>> ResolveViewBounds(const ViewBoundsSpec& spec);
     /**
      * @brief 异步获取并解释WMS能力及候选CRS；不改变地图代、不自动GetMap。
      * @param connectionSpec 匿名入口及显式策略，成功入场后核心复制持有。

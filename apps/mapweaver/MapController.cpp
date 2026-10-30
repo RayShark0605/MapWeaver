@@ -10,6 +10,7 @@
 #include <cmath>
 #include <limits>
 #include <mapweaver/BoundsSnapshot.h>
+#include <mapweaver/ViewBoundsSnapshot.h>
 
 namespace mapweaver
 {
@@ -185,6 +186,14 @@ struct MapController::Private
     std::shared_ptr<TaskHandle> mapTask;
     std::shared_ptr<const FrameSnapshot> frame;
     SceneSpec scene;
+    std::shared_ptr<const CrsSnapshot> canvasCrs;
+    std::shared_ptr<const CrsSnapshot> requestedCrs;
+    std::shared_ptr<TaskHandle> canvasCrsTask;
+    std::uint64_t nextCrsRevision = 0;
+    std::uint64_t pendingCrsRevision = 0;
+    std::uint64_t canvasTargetRevision = 0;
+    std::shared_ptr<TaskHandle> initialBoundsTask;
+    SceneSpec initialScene;
     ViewSpec target;
     std::shared_ptr<TaskHandle> boundsTask;
     std::uint64_t boundsRevision = 0;
@@ -269,6 +278,13 @@ Status MapController::Reject(const Status& status)
 }
 void MapController::DiscardBounds()
 {
+    if (state->initialBoundsTask)
+    {
+        state->initialBoundsTask->Cancel();
+        state->initialBoundsTask.reset();
+        state->initialScene = SceneSpec();
+        state->workState = MapWorkState::NoView;
+    }
     if (state->boundsTask)
     {
         state->boundsTask->Cancel();
@@ -279,8 +295,28 @@ void MapController::DiscardBounds()
         }
     }
 }
+void MapController::DiscardCanvasCrs()
+{
+    const auto revision = state->pendingCrsRevision;
+    if (!revision)
+    {
+        return;
+    }
+    if (state->canvasCrsTask)
+    {
+        state->canvasCrsTask->Cancel();
+        state->canvasCrsTask.reset();
+    }
+    state->pendingCrsRevision = 0;
+    state->requestedCrs.reset();
+    QTimer::singleShot(0, this, [this, revision]
+                       {
+                           emit CanvasCrsChangeFinished(revision, MapError(StatusCode::Canceled, "画布CRS请求已被取消或新的操作取代"));
+                       });
+}
 void MapController::DiscardNavigation()
 {
+    DiscardCanvasCrs();
     DiscardBounds();
     state->wheelTimer->stop();
     state->pendingNavigation = false;
@@ -398,6 +434,7 @@ Status MapController::Submit(SceneSpec scene, const double viewDevicePixelRatio,
     state->scene = std::move(scene);
     state->target = state->scene.view;
     state->hasView = true;
+    state->canvasCrs = state->scene.view.crs;
     state->acceptedDevicePixelRatio = viewDevicePixelRatio;
     state->targetRevision++;
     state->workState = MapWorkState::Loading;
@@ -426,7 +463,37 @@ Status MapController::AddLayer(const WmsLayerSelection& selection)
     {
         return Reject(source.GetStatus());
     }
+    if (state->initialBoundsTask)
+    {
+        return Reject(MapError(StatusCode::NotReady, "首个图层的目标范围仍在解释，请稍后再加入图层"));
+    }
     const bool initializesView = !state->hasView;
+    if (!state->hasView && state->canvasCrs && state->canvasCrs != (*source.GetValue())->GetCrs())
+    {
+        // 缺少声明范围是可明确补录的输入状态，仍须同步交给窗口的高级范围入口。
+        // 只有存在真实来源范围时才提交后续目标转换，不把异步错误泛化为手工补录。
+        const auto extent = SourceExtent(**source.GetValue());
+        if (!extent.IsSuccess())
+        {
+            return Reject(extent.GetStatus());
+        }
+        DiscardNavigation();
+        LayerBoundsSpec spec;
+        spec.sources.push_back(*source.GetValue());
+        spec.targetCrs = state->canvasCrs;
+        spec.displayMapping = *state->canvasCrs->GetDefaultDisplayMapping().GetValue();
+        const auto bounds = state->session->ResolveLayerBounds(spec);
+        if (!bounds.IsSuccess())
+        {
+            return Reject(bounds.GetStatus());
+        }
+        state->initialBoundsTask = *bounds.GetValue();
+        state->initialScene.layers.push_back({*source.GetValue(), true});
+        state->workState = MapWorkState::Loading;
+        state->pollTimer->start();
+        emit StateChanged();
+        return Status::Ok();
+    }
     auto candidate = state->scene;
     if (!state->hasView)
     {
@@ -444,6 +511,72 @@ Status MapController::AddLayer(const WmsLayerSelection& selection)
     }
     candidate.layers.push_back({*source.GetValue(), true});
     return Submit(std::move(candidate), state->hasView ? state->acceptedDevicePixelRatio : state->devicePixelRatio, false, initializesView);
+}
+std::shared_ptr<const CrsSnapshot> MapController::GetCanvasCrs() const
+{
+    return state->canvasCrs;
+}
+Result<std::uint64_t> MapController::RequestCanvasCrs(std::shared_ptr<const CrsSnapshot> crs)
+{
+    using Output = Result<std::uint64_t>;
+    if (state->closing || !crs)
+    {
+        return Output::Failure(MapError(state->closing ? StatusCode::Closed : StatusCode::InvalidCrs, "不能设置此画布CRS"));
+    }
+    const auto mapping = crs->GetDefaultDisplayMapping();
+    if (!mapping.IsSuccess())
+    {
+        return Output::Failure(mapping.GetStatus());
+    }
+    if (state->nextCrsRevision == std::numeric_limits<std::uint64_t>::max())
+    {
+        return Output::Failure(MapError(StatusCode::IdentityExhausted, "画布CRS请求修订已耗尽"));
+    }
+    const auto currentView = state->target;
+    DiscardNavigation();
+    state->nextCrsRevision++;
+    const auto revision = state->nextCrsRevision;
+    state->pendingCrsRevision = revision;
+    state->requestedCrs = crs;
+    state->canvasTargetRevision = state->targetRevision;
+    if (!state->hasView || crs == state->canvasCrs)
+    {
+        QTimer::singleShot(0, this, [this, revision, crs]
+                           {
+                               if (state->closing || state->pendingCrsRevision != revision)
+                               {
+                                   return;
+                               }
+                               state->pendingCrsRevision = 0;
+                               state->requestedCrs.reset();
+                               state->canvasCrs = crs;
+                               emit StateChanged();
+                               emit CanvasCrsChangeFinished(revision, Status::Ok());
+                           });
+        return Output::Success(revision);
+    }
+    ViewBoundsSpec spec;
+    spec.sourceView = currentView;
+    spec.targetCrs = crs;
+    spec.targetDisplayMapping = *mapping.GetValue();
+    const auto started = state->session->ResolveViewBounds(spec);
+    if (!started.IsSuccess())
+    {
+        state->pendingCrsRevision = 0;
+        state->requestedCrs.reset();
+        return Output::Failure(started.GetStatus());
+    }
+    state->canvasCrsTask = *started.GetValue();
+    state->pollTimer->start();
+    return Output::Success(revision);
+}
+Status MapController::CancelCanvasCrsChange(const std::uint64_t revision)
+{
+    if (revision && state->pendingCrsRevision == revision)
+    {
+        DiscardCanvasCrs();
+    }
+    return Status::Ok();
 }
 Status MapController::ApplyView(const ViewSpec& view)
 {
@@ -642,6 +775,7 @@ Status MapController::PreviewNavigation(const ViewSpec& view)
     {
         return Reject(MapError(StatusCode::IdentityExhausted, "地图目标修订已耗尽"));
     }
+    DiscardCanvasCrs();
     // 新导航意图先撤销辅助范围；不让旧范围保存的呈现状态覆盖新地图任务。
     DiscardBounds();
     state->target = view;
@@ -760,6 +894,30 @@ Status MapController::DiscoverConnection(const QUuid& connectionId)
     emit StateChanged();
     return Status::Ok();
 }
+bool MapController::IsDiscovering(const QUuid& connectionId) const
+{
+    return std::any_of(state->discoveries.begin(), state->discoveries.end(), [&](const auto& discovery)
+                       {
+                           return discovery.connectionId == connectionId;
+                       });
+}
+Status MapController::CancelDiscovery(const QUuid& connectionId)
+{
+    const auto found = std::find_if(state->discoveries.begin(), state->discoveries.end(), [&](const auto& discovery)
+                                    {
+                                        return discovery.connectionId == connectionId;
+                                    });
+    if (state->closing || found == state->discoveries.end())
+    {
+        return MapError(state->closing ? StatusCode::Closed : StatusCode::NotReady, "此连接当前没有可停止的读取");
+    }
+    found->task->Cancel();
+    const auto revision = found->revision;
+    state->discoveries.erase(found);
+    state->browser->SetFailure(connectionId, revision, MapError(StatusCode::Canceled, "已停止读取连接；可重新连接"));
+    emit StateChanged();
+    return Status::Ok();
+}
 void MapController::PollOutcomes()
 {
     if (state->closing)
@@ -860,7 +1018,52 @@ void MapController::PollOutcomes()
             changed = true;
         }
     }
-    if (!state->mapTask && !state->boundsTask && state->discoveries.empty())
+    if (state->initialBoundsTask)
+    {
+        const auto outcome = state->initialBoundsTask->GetOutcome();
+        if (outcome.IsSuccess())
+        {
+            auto candidate = state->initialScene;
+            state->initialScene = SceneSpec();
+            state->initialBoundsTask.reset();
+            const auto bounds = outcome.GetValue()->GetBounds();
+            const auto view = bounds.IsSuccess() ? MakeView(state->canvasCrs, (*bounds.GetValue())->GetExtent()) : Result<ViewSpec>::Failure(bounds.GetStatus());
+            if (view.IsSuccess())
+            {
+                candidate.view = *view.GetValue();
+                Submit(std::move(candidate), state->devicePixelRatio, false, true);
+            }
+            else
+            {
+                state->workState = MapWorkState::Failed;
+                Reject(view.GetStatus());
+            }
+            changed = true;
+        }
+    }
+    if (state->canvasCrsTask)
+    {
+        const auto outcome = state->canvasCrsTask->GetOutcome();
+        if (outcome.IsSuccess())
+        {
+            const auto revision = state->pendingCrsRevision;
+            const auto requested = state->requestedCrs;
+            const auto targetRevision = state->canvasTargetRevision;
+            state->canvasCrsTask.reset();
+            state->pendingCrsRevision = 0;
+            state->requestedCrs.reset();
+            Status completion = MapError(StatusCode::Canceled, "新的地图意图已取代此CRS请求");
+            if (revision && targetRevision == state->targetRevision)
+            {
+                const auto bounds = outcome.GetValue()->GetViewBounds();
+                const auto view = bounds.IsSuccess() ? MakeView(requested, (*bounds.GetValue())->GetExtent()) : Result<ViewSpec>::Failure(bounds.GetStatus());
+                completion = view.IsSuccess() ? ApplyView(*view.GetValue()) : Reject(view.GetStatus());
+            }
+            emit CanvasCrsChangeFinished(revision, completion);
+            changed = true;
+        }
+    }
+    if (!state->mapTask && !state->boundsTask && !state->initialBoundsTask && !state->canvasCrsTask && state->discoveries.empty())
     {
         state->pollTimer->stop();
     }
@@ -875,6 +1078,8 @@ void MapController::PrepareClose()
     {
         return;
     }
+    DiscardCanvasCrs();
+    DiscardBounds();
     state->closing = true;
     state->workState = MapWorkState::Closing;
     state->receiver->controller = nullptr;
@@ -998,7 +1203,7 @@ QSize MapController::GetPhysicalSize() const noexcept
 }
 bool MapController::CanNavigate() const noexcept
 {
-    return state->hasView && !state->closing && !state->viewportPending && !state->physicalSize.isEmpty();
+    return state->hasView && !state->closing && !state->viewportPending && !state->physicalSize.isEmpty() && (!state->frame || state->frame->GetMetadata().view.crs == state->target.crs);
 }
 bool MapController::HasPendingNavigation() const noexcept
 {
