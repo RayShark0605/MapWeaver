@@ -6,6 +6,8 @@
 **/CMakeUserPresets.json
 **/CMakeCache.txt
 **/CMakeFiles/
+__pycache__/
+*.pyc
 *.suo
 *.user
 *.userosscache

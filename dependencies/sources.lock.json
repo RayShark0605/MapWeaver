@@ -2,6 +2,8 @@
   "schemaVersion": 1,
   "groups": {
     "foundation": [],
+    "wuffs": ["wuffs-v0.3.6.c"],
+    "lcms": ["lcms2-2.20.tar.gz"],
     "crs": [
       "proj-9.9.0.tar.gz",
       "sqlite-amalgamation-3540100.zip"
@@ -11,6 +13,10 @@
     ],
     "pixels": [
       "libpng-1.6.59.tar.xz",
+      "libjpeg-turbo-3.2.1.tar.gz",
+      "libwebp-1.6.0.tar.gz",
+      "wuffs-v0.3.6.c",
+      "lcms2-2.20.tar.gz",
       "zlib-1.3.2.tar.xz"
     ],
     "gui": [
@@ -36,6 +42,41 @@
     }
   },
   "artifacts": [
+    {
+      "name": "wuffs-v0.3.6.c",
+      "url": "https://raw.githubusercontent.com/google/wuffs/b69ebf4606d8dbf2a67accf6ca2ce88434c5062a/release/c/wuffs-v0.3.c",
+      "bytes": 1825606,
+      "sha256": "8295f8cc851c6bc8bf6bd1720623372c6983a8c6dbd2875c5aace259d4b3c5d3",
+      "version": "0.3.6",
+      "verificationSource": "https://api.github.com/repos/google/wuffs/git/blobs/cecadae0ebde6715f06608c68e671247ab17b9b5",
+      "upstreamTag": "https://github.com/google/wuffs/tree/v0.3.6"
+    },
+    {
+      "name": "lcms2-2.20.tar.gz",
+      "url": "https://github.com/mm2/Little-CMS/releases/download/lcms2.20/lcms2-2.20.tar.gz",
+      "bytes": 5477898,
+      "sha256": "18ff5504fa9cc8a2b1f3591180d90ead16c8a2ea78e530523b46eab70e1ca6b9",
+      "version": "2.20",
+      "verificationSource": "https://github.com/mm2/Little-CMS/releases/tag/lcms2.20"
+    },
+    {
+      "name": "libwebp-1.6.0.tar.gz",
+      "url": "https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.6.0.tar.gz",
+      "bytes": 4296070,
+      "sha256": "e4ab7009bf0629fd11982d4c2aa83964cf244cffba7347ecd39019a9e38c4564",
+      "version": "1.6.0",
+      "verificationSource": "https://raw.githubusercontent.com/buildroot/buildroot/2026.02/package/webp/webp.hash",
+      "upstreamTag": "https://chromium.googlesource.com/webm/libwebp/+/refs/tags/v1.6.0",
+      "upstreamCommit": "4fa21912338357f89e4fd51cf2368325b59e9bd9"
+    },
+    {
+      "name": "libjpeg-turbo-3.2.1.tar.gz",
+      "url": "https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.2.1/libjpeg-turbo-3.2.1.tar.gz",
+      "bytes": 2549854,
+      "sha256": "c27ad72a68da151177929aa969ae773a2da5ac2af9ce946079314fdac8cece7f",
+      "version": "3.2.1",
+      "verificationSource": "https://api.github.com/repos/libjpeg-turbo/libjpeg-turbo/releases/tags/3.2.1"
+    },
     {
       "name": "gdal-3.13.3.tar.xz",
       "url": "https://github.com/OSGeo/gdal/releases/download/v3.13.3/gdal-3.13.3.tar.xz",
@@ -108,10 +149,10 @@
     },
     {
       "name": "zlib-1.3.2.tar.xz",
-      "url": "https://zlib.net/zlib-1.3.2.tar.xz",
+      "url": "https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.xz",
       "bytes": 1320064,
       "sha256": "d7a0654783a4da529d1bb793b7ad9c3318020af77667bcae35f95d0e42a792f3",
-      "verificationSource": "https://zlib.net/"
+      "verificationSource": "https://github.com/madler/zlib/releases/tag/v1.3.2"
     }
   ]
 }

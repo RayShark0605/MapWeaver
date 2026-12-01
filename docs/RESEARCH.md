@@ -6,6 +6,12 @@
 
 每项研究记录问题、来源、版本或提交、证据类型、可借鉴点、限制及需要所有者决定的事项。先证明一条具体行为或数据路径，再扩展相邻问题；仅有源码或 README 时明确标为静态线索，不宣称已经运行验证。
 
+### WebP：候选依赖与首展示画布
+
+核对官方 [libwebp v1.6.0](https://chromium.googlesource.com/webm/libwebp/+/refs/tags/v1.6.0)，标签指向 `4fa21912338357f89e4fd51cf2368325b59e9bd9`；[上游源归档](https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.6.0.tar.gz)实读 4,296,070 字节，SHA-256 为 `e4ab7009bf0629fd11982d4c2aa83964cf244cffba7347ecd39019a9e38c4564`。授权资料包括 [COPYING](https://chromium.googlesource.com/webm/libwebp/+/refs/tags/v1.6.0/COPYING) 与独立 [PATENTS](https://chromium.googlesource.com/webm/libwebp/+/refs/tags/v1.6.0/PATENTS)。上游构建有解码目标；解复用目标默认链接完整 webp，不能未验符号和安装闭包便声称是纯解码交付。
+
+[RFC 9649 的 ANIM 字段](https://www.rfc-editor.org/rfc/rfc9649.html#name-animation-anim-chunk)允许把背景色当提示，未要求所有查看器都采用。固定版本[首画布实现](https://chromium.googlesource.com/webm/libwebp/+/refs/tags/v1.6.0/src/demux/anim_decode.c)在首个关键帧清空画布。如果第一图块只覆盖部分地图，透明与采用文件背景是可见差异。所有者选择透明初始画布；产品以有色背景、偏移小图块和另一个可见底层地图验证。源码与规范不是安装回执，实际层次见[项目状态](STATUS.md#四协议任务webp-与完整首展示画布)。
+
 参考功能与设计经验，不自动意味着直接复用代码。复制、修改、链接和资源分发分别进行来源与许可审查，确保符合闭源集成目标；未完成审查的片段不得被 AI 顺手引入产品。
 
 本文件保留来源与事实，不追加文档修订日志。当前阶段、正在进行的任务和下一步统一见[项目状态](STATUS.md)。
@@ -45,6 +51,7 @@ QGIS 的文件位置以下均相对于**参考 QGIS 源码根**，不是本仓�
 | [RFC 3986](https://www.rfc-editor.org/rfc/rfc3986.html) | URI组件与相对引用解析可用于后续输入/目标校验设计 | URL可解析就可信，或相对/跨源/重定向与凭据策略已批准 |
 | [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html)、[Basic](https://www.rfc-editor.org/rfc/rfc7617.html)、[Digest](https://www.rfc-editor.org/rfc/rfc7616.html)、[Bearer](https://www.rfc-editor.org/rfc/rfc6750.html) | 认证机制、保护空间、代理、重定向与凭据保密是不同层次 | 同源等于整站共享秘密，头部等于加密，或显式明文兼容符合标准安全要求 |
 | [Native OAuth](https://www.rfc-editor.org/rfc/rfc8252.html)、[OAuth安全最佳实践](https://www.rfc-editor.org/rfc/rfc9700.html)、[PKCE](https://www.rfc-editor.org/rfc/rfc7636.html) | public client、外部user-agent、S256/state与公开测试向量可作设计依据 | 本机HTTP回调自动授权远端HTTP发行、PKCE代替传输保密，或公开向量可作为真实事务随机值 |
+| [OAuth 续期](https://www.rfc-editor.org/rfc/rfc6749#section-6)、[Esri Token](https://developers.arcgis.com/rest/users-groups-and-items/token/)、[Qt 桌面 URL 分派](https://doc.qt.io/qt-6/qdesktopservices.html#openUrl) | 续期只能使用实际授予的材料；发行方返回替代刷新令牌时须更换，未返回不能虚构新令牌。桌面委托浏览器与授权／换码成功是三个可独立观测的事件；指定 QGIS 的 OAuth 模块亦单独判定续期条件 | Qt 报告 URL 已分派不代表用户同意；临时发行方或测试 handler 不能替代真实注册租户或系统默认浏览器证据 |
 | [Esri HTTP授权头](https://developers.arcgis.com/documentation/security-and-authentication/reference/http-authorization-headers/)、[Server Info](https://developers.arcgis.com/rest/services-reference/enterprise/server-info/)、[Server Generate Token](https://developers.arcgis.com/rest/services-reference/enterprise/generate-token/)、[Portal Generate Token](https://developers.arcgis.com/rest/users-groups-and-items/generate-token/) | 头位置、发行入口、绑定/时间单位及联邦交换；Portal仅HTTPS及ssl/allSSL条件须区分 | 客户端HTTP兼容改变真实服务限制，所有Token互换或header对TLS终止代理不可见；未执行实际获取 |
 | [Esri用户认证](https://developers.arcgis.com/documentation/security-and-authentication/user-authentication/)、[Authentication](https://developers.arcgis.com/rest/users-groups-and-items/authentication/)、[API Key](https://developers.arcgis.com/documentation/security-and-authentication/api-key-authentication/)、[REST认证操作](https://developers.arcgis.com/documentation/security-and-authentication/reference/rest-authentication-operations/)、[Authorize](https://developers.arcgis.com/rest/users-groups-and-items/authorize/)、[Token](https://developers.arcgis.com/rest/users-groups-and-items/token/) | 机制/版本/权限、授权码、续期与错误可按具体操作研究 | API Key适用任何Enterprise服务、client_secret可嵌入桌面、所有版本及HTTP端点已验证 |
 | [curl重定向](https://curl.se/libcurl/c/CURLOPT_FOLLOWLOCATION.html)、[跨主机认证](https://curl.se/libcurl/c/CURLOPT_UNRESTRICTED_AUTH.html) | 方法重放及已知认证头/其他自定义头存在不同处理边界 | 依赖默认剥离Authorization就已保护X-Esri/密钥头/query/body，或本项目已选择curl |
@@ -458,6 +465,66 @@ Context7本轮返回配额不足，技术资料改由官方原文与当前固定
 [SuperMap GetMap参数说明](https://help.supermap.com/iServer/en/API/WMS/WMS111/GetMap/GetMap_Request.htm)要求使用能力声明的图层、SRS和图像格式；[服务URI说明](https://help.supermap.com/iServer/en/Service_introduce/URI_Config.htm)明确根服务入口，不能仅因示例使用地图子路径就推断根入口错误。实际服务首页、具体地图能力和其OpenLayers查看器另提供同地图子路径及MAP参数；保持同一图层后的单变量对照仍返回HTTP200、image/png、零字节正文。原入口与同地图路径的捕获只证明当前远端HTTP链路未提供图像，不能区分代理、WMS适配、渲染或数据源故障，不能泛化为全部图层或永久不可用。
 
 [PNG第三版规范](https://www.w3.org/TR/png-3/)与[libpng手册](https://www.libpng.org/pub/png/libpng-manual.txt)用于核对真实图像输入边界；零字节没有PNG数据，不是合法透明图，也不是调色板或交错编码缺口。正式响应边界应报告UnexpectedResponse和明确的恢复提示，保留旧图/失败身份，不改选图层、改格式或伪造成功。真实网络捕获、官方原文摘要和精确重放仅存本地忽略目录；[修正设计](superpowers/specs/2026-10-30-wms-connection-usability-design.md)约束适用实现，结果见[项目状态](STATUS.md)。
+
+### 桌面工作流与 QGIS 对照
+
+以 QGIS 4.3.0/Master 固定提交 `35968c35f7e4` 的本地源码为参照，配合 QGIS 3.44 用户手册核对操作意图。两者版本不同；下列只对照二者吻合的行为，不声称启动过 QGIS，也不把参考功能自动算入 MapWeaver 的交付范围。不复制其实现、图标或界面文件。
+
+| 使用者要做什么 | QGIS 参照 | MapWeaver 在 `f245293` 的情况 |
+| --- | --- | --- |
+| 找到服务并把图层加到地图 | [浏览器](https://docs.qgis.org/3.44/en/docs/user_manual/introduction/browser.html)负责找资源，[图层面板](https://docs.qgis.org/3.44/en/docs/user_manual/introduction/general_tools.html#layers-panel)管理已加载的实例。[主窗口源码](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/app/qgisapp.cpp)分别建立面板、画布和状态区。 | 已有左侧上下两个面板、双击或拖到画布加入。但新建连接、读取服务、添加图层同时占用顶部和浏览器工具栏；“刷新服务目录”和“刷新当前地图”是不同操作，不能在重写中合并语义。 |
+| 找回刚才的视野 | [二维地图导航](https://docs.qgis.org/3.44/en/docs/user_manual/map_views/map_view.html)把上一视野、下一视野列为导航动作；[画布源码](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/gui/qgsmapcanvas.cpp)将鼠标后退、前进键接入视野历史，也处理空格临时平移。 | 已有点击居中、中键拖动、框选缩放和指针锚点滚轮；主窗口和画布没有前后视野入口。导航工具栏的“全图范围”和“画布坐标系”调用同一地球图形，尽管一个改变范围、另一个打开选择器。 |
+| 给地图留空间，又不丢掉日常工具 | [面板、工具栏和状态栏](https://docs.qgis.org/3.44/en/docs/user_manual/introduction/qgis_gui.html)分别提供工作区组织和读数；固定源码使用窗口布局保存与恢复。 | 已可显隐面板、右侧信息面板默认关闭。当前窗口每次构造都采用固定面板分配，没有发现恢复上次面板布局的入口；连接、代理和自定义 CRS 的既有保存与窗口布局是不同职责。 |
+
+[QGIS 加入图层说明](https://docs.qgis.org/3.44/en/docs/user_manual/introduction/general_tools.html#layers-panel)另区分“拖到画布”和“拖到图层列表的指定位置”。当前图层列表使用 Qt 的 `InternalMove` 处理已有实例的重排，不能据此认定能从浏览器拖入并定位插入。[Qt 主窗口](https://doc.qt.io/qt-6/qmainwindow.html#saveState)用具名面板保存和恢复布局，[Qt 高 DPI](https://doc.qt.io/qt-6/highdpi.html)区分逻辑控件尺寸与设备像素；这有助于避免把面板布局写进地图工程、或让高 DPI 修改地图的地理位置。[KDE 桌面交互指南](https://develop.kde.org/hig/text_and_labels/)建议图标按钮仍提供可读名称，歧义命令不应只依赖图形猜测。这些是布局、图标和测试的设计依据，不引入 KDE 或 QGIS 依赖。
+
+### WMS 点选的请求与结果
+
+[OGC WMS 1.3.0 §7.4](https://docs.ogc.org/is/06-042/06-042.pdf#page=39)区分实际 GetMap 参数和片内左上原点像素；[GeoServer WMS 参考](https://docs.geoserver.org/stable/en/user/services/wms/reference/#getfeatureinfo)对照双版本坐标名称、JSON/GML/文本格式。服务声明、请求上下文和响应内容都要核对，不能把任意 JSON/HTML 判断为查到属性。[RFC 7946 §3.2–3.3](https://www.rfc-editor.org/rfc/rfc7946#section-3.2)用于区分 Feature、FeatureCollection、空属性与空记录集，而非要求实现几何绘制。
+
+[QGIS 3.40 识别工具](https://docs.qgis.org/3.40/en/docs/user_manual/introduction/general_tools.html#identifying-features)展示多种查询图层策略及结果面板；按所有者指定的 QGIS 4.3.0/Master 固定源码对照了三处实际调用关系：[模式缺省与按叠放顺序查询](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/gui/maptools/qgsmaptoolidentify.cpp)、[选中层、清除旧结果与空结果反馈](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/app/qgsmaptoolidentifyaction.cpp)、[结果停靠区与四种模式](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/app/qgsidentifyresultsdialog.cpp)。默认走当前/所选层；另有自顶向下首次命中、自顶向下全部、查询后在命中项中选择。QGIS 对空命中清除并给状态栏提示；MapWeaver 另须区分服务错误与正常空集合。本次是源码对照，没有运行参考 QGIS。
+
+[OpenLayers 点选示例](https://openlayers.org/en/latest/examples/getfeatureinfo-tile.html)作为另一种从点击构造查询的参照。不复制界面/源码，也不采用示例的 HTML 渲染。MapWeaver 以[设计](superpowers/specs/2026-11-30-wms-identify-design.md)约定的实际原图上下文及纯文本呈现为准；参考端的行为不是 MapWeaver 实测。
+
+### 四类地图来源怎样使用同一画布
+
+相同画布不等于相同请求。普通 WMS 请求一块给定范围和尺寸的地图；[OGC WMTS](https://www.ogc.org/standards/wmts/) 则以预定义矩阵提供瓦片。指定 [QGIS 的 WMTS 与 XYZ 请求构造](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/providers/wms/qgswmsprovider.cpp)分别使用真实矩阵标识和该级矩阵高度处理反向行号。[OpenLayers 网格接口](https://openlayers.org/en/latest/apidoc/module-ol_tilegrid_WMTS-WMTSTileGrid.html)把矩阵标识、尺度、原点、瓦片尺寸和矩阵尺寸分开；[GDAL WMTS 文档](https://gdal.org/en/stable/drivers/raster/wmts.html)区分 REST 与 KVP。对本项目的直接影响是：两种瓦片来源可共享按空间位置取片、放置和合成的过程，不能把 WMTS 的矩阵名或几何硬编码成常见 XYZ 的层级规则。
+
+[QGIS 的 ArcGIS 地图请求实现](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/providers/arcgisrest/qgsamsprovider.cpp)从缓存服务的 `tileInfo` 读取行列尺寸、原点及各级分辨率和 `level`，另有动态导出入口。按 Esri 的 [Export Map](https://developers.arcgis.com/rest/services-reference/enterprise/export-map/) 和 [Export Image](https://developers.arcgis.com/rest/services-reference/enterprise/export-image/)，导出影像的实际地理范围可能随宽高比调整。项目已选择先取 JSON，再取当次 `href`；验收应让返回范围与请求范围不同，通过最终画面和点选位置来判断是否使用了实际范围，而不是只检查图像字节能否解码。以上是官方资料与指定源码的静态核对，未运行 QGIS，不作为本产品新增协议的实测证据。
+
+### XYZ 区域网格、高清和署名
+
+[OpenLayers XYZ](https://openlayers.org/en/latest/apidoc/module-ol_source_XYZ-XYZ.html) 区分逻辑瓦片尺寸和服务图像倍率；[TileGrid](https://openlayers.org/en/latest/apidoc/module-ol_tilegrid_TileGrid-TileGrid.html) 将原点、逐级分辨率、矩阵大小和限界分开。它的模板对自定义网格有自己的约束，不是 MapWeaver 区域反行公式的依据。指定 QGIS 源码的 [瓦片请求](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/providers/wms/qgswmsprovider.cpp#L1746) 使用实际矩阵高度、[XYZ 配置控件](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/providers/wms/qgsxyzsourcewidget.cpp#L72-L76) 区分来源倍率。对照的是公开行为和数据模型，未运行 QGIS，未复制参考实现。
+
+本项目据此用独立服务区分 z=3 的两行区域网格和全球八行预设，用同一地面范围上的不同编码宽高核对高清。署名按项目所有者的桌面选择置于画布右下角，不从上述实现推断产品布局；独立 SDK 只提供来源元数据，不把文字混入栅格。
+
+### WMS 维度：请求值与服务标记分开
+
+[OGC WMS 1.3.0 的附录 C](https://docs.ogc.org/is/06-042/06-042.pdf)区分服务声明、默认行为、最近值和 HTTP Warning 所报告的实际值；[1.1.1 能力声明](https://schemas.opengis.net/wms/1.1.1/WMS_MS_Capabilities.dtd)把 Dimension 与 Extent 分开。指定 QGIS 的 `qgswmsprovider.cpp` 将 WMS TIME 与 WMTS 声明的原参数名分开处理。这里不借用参考代码或推导其全部服务行为。产品复用已解析的图层继承值绑定单实例，分别以服务端看到的 KVP、返回像元和最终点查作独立证据，不因一个日期刚好在本机“今天”就当成服务实际时刻。
+
+### 资源请求头与 Windows 存储
+
+按 [RFC 6750](https://www.rfc-editor.org/rfc/rfc6750.html) 的预供给 Bearer 语义和 [libcurl 自定义请求头](https://curl.se/libcurl/c/CURLOPT_HTTPHEADER.html) 的寿命/重定向说明，每跳按自身授权构造一个资源头；代理 CONNECT 不带该头。按 [DPAPI 的当前用户保护](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata)绑定应用、连接身份修订和明确范围。不同于系统登录保险箱或 [QGIS 可复用认证配置](https://docs.qgis.org/3.44/en/docs/user_manual/auth_system/auth_overview.html)，项目已选每条连接独立。没有从参考实现复制处理代码，也没有访问浏览器会话。
+
+### Esri 缓存与动态地图并非同一请求
+
+Esri 的[地图服务](https://developers.arcgis.com/rest/services-reference/enterprise/map-service/)以 `timeInfo` 声明时间支持；[Export Map](https://developers.arcgis.com/rest/services-reference/enterprise/export-map/) 与[地图 Identify](https://developers.arcgis.com/rest/services-reference/enterprise/identify-map-service/) 都接受 UTC 毫秒单值。实时图层省略时间时可采用服务自己的时间窗口，客户端不应伪造实际时刻。影像的[Export Image](https://developers.arcgis.com/rest/services-reference/enterprise/export-image/) 与[影像 Identify](https://developers.arcgis.com/rest/services-reference/enterprise/identify-image-service/) 同样是不同的动态操作；当次图像 href 和融合缓存地址不是这些操作的别名。
+
+对照 Esri 的 [MapServer Export Map](https://developers.arcgis.com/rest/services-reference/enterprise/export-map/)、[ImageServer Export Image](https://developers.arcgis.com/rest/services-reference/enterprise/export-image/) 与指定 QGIS 检出的 `qgsamsprovider.cpp`：已有瓦片按 level/row/column 寻址，动态请求和实际导出范围则是不同约定。MapWeaver 按实际 JSON 的范围、尺寸和当次图像引用作配准，不按请求范围强行拉伸。[地图 Identify](https://developers.arcgis.com/rest/services-reference/enterprise/identify-map-service/) 需要查询点、地图范围及物理显示参数；[影像 Identify](https://developers.arcgis.com/rest/services-reference/enterprise/identify-image-service/) 以像元大小和目录项解释结果。不能将两者按同一结果字段硬套。参考实现只读，实际受控与公开服务证据见[项目状态](STATUS.md)。
+
+### 栅格 JPEG 的确定性来源和解码边界
+
+[libjpeg-turbo 3.2.1 源包和官方发布清单](https://github.com/libjpeg-turbo/libjpeg-turbo/releases/tag/3.2.1)及[固定版本调用文档](https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/3.2.1/doc/libjpeg.txt)用于核对从内存读取、逐行输出、进度回调和错误收束。按[固定版本许可](https://github.com/libjpeg-turbo/libjpeg-turbo/blob/3.2.1/LICENSE.md)随包附许可与 IJG 原说明。项目采用独立静态 libjpeg 接口，未开启 GDAL 的 JPEG 驱动。发布清单摘要对应 2,549,854 字节源包；原包和添加私有分配接缝的派生源分开，不改开发机 Qt 所带解码器。
+
+[Esri Map Service](https://developers.arcgis.com/rest/services-reference/enterprise/map-service/)区分服务能力与缓存 `tileInfo`；[Map Tile](https://developers.arcgis.com/rest/services-reference/enterprise/map-tile/)的行列/层级对应服务实际瓦片。指定 QGIS 源码中 [MapServer 栅格提供者](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/providers/arcgisrest/qgsamsprovider.cpp)区分已融合缓存与选定子层，[数据项实现](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/providers/arcgisrest/qgsarcgisrestdataitems.cpp)另外持有整图加载选项。本项目不能用整图缓存冒充某个子层；数据项布局和默认策略是主机产品决定，不直接复制 QGIS 的实现。
+
+### 多模板、厂商格式和可复核的服务像元
+
+[WMTS 1.0](https://docs.ogc.org/is/07-057r7/07-057r7.pdf) 的 ResourceURL 将用途、格式和模板分别声明；[NASA GIBS 访问说明](https://nasa-gibs.github.io/gibs-api-docs/access-basics/)与实际公开目录可复核“一种格式可有多条瓦片模板”。[指定 QGIS 版本的能力解析](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/providers/wms/qgswmscapabilities.cpp#L2326-L2350)对同格式模板保留其优先规则；这是源码行为参照，不把它直接作为本项目的交互默认或复制 GPL 实现。本项目用同一快照中的请求用途、维度和显式选择保持语义，不把图像模板当作点查模板。[OGC 12-107 勘误请求](https://portal.ogc.org/files/?artifact_id=50398#page=1)说明 GoogleMapsCompatible 表中 EPSG 版本标点的历史错误；仅在该标识与相应比例尺集一致时兼容，不放宽公共 CRS 解析。[日本国土地理院](https://maps.gsi.go.jp/development/ichiran.html)的标准底图和低级别岸线/海底地形署名按来源要求展示；受控地图不替代这些公开服务实例。
+
+[GeoServer WMS 输出格式](https://docs.geoserver.org/main/en/user/services/wms/outputformats/)中的 PNG8 和混合 JPEG/PNG 是服务侧可选地图格式，不是新的通用像素编码。[Esri Export Map](https://developers.arcgis.com/rest/services-reference/enterprise/export-map/) 与 [Export Image](https://developers.arcgis.com/rest/services-reference/enterprise/export-image/)用本次返回的尺寸、范围与 href 描述实际图像；不能把请求 bbox 或旧地址代替返回值。签名查询是服务已有的 GET 授权，不是本项目的签发功能；部分服务器使用[服务 SAS](https://learn.microsoft.com/en-us/rest/api/storageservices/create-service-sas)或其他厂商字段，不要求所有 Esri 导出都用某一种签名。
+
+[PNG 第三版](https://www.w3.org/TR/png-3/#4Concepts.ColourSpaces)区分显式原色/传递、ICC 与未标记图像；优先级冲突、传递曲线、alpha 和呈现裁切不能一概当作 sRGB8。[GDAL GTiff 驱动](https://gdal.org/en/stable/drivers/raster/gtiff.html)提供内存解码与嵌入配准的依据，并非声明所有压缩、位深、科学多带或旁车均已支持。独立消费者按数值和服务实际像元核对这些边界。
 
 ### 应用代理与网络路径核对
 

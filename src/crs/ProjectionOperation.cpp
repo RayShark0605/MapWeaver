@@ -148,6 +148,7 @@ struct ProjectionOperation::State
     ProjObject operation;
     bool identity = false;
     std::string operationIdentity;
+    std::string pipeline;
     double accuracyMetres = -1;
     bool separableDisplayAxes = false;
     bool isBallpark = false;
@@ -332,6 +333,7 @@ Result<std::shared_ptr<ProjectionOperation>> ProjectionOperation::Create(const C
             }
             state->operationIdentity = digest.Finish();
             state->accuracyMetres = proj_coordoperation_get_accuracy(native, state->operation.get());
+            state->pipeline = std::move(pipeline);
         }
         if (identity)
         {
@@ -351,6 +353,51 @@ Result<std::shared_ptr<ProjectionOperation>> ProjectionOperation::Create(const C
     {
         return Output::Failure(Failure(StatusCode::ResourceExhausted, "Projection preparation memory could not be allocated"));
     }
+}
+
+const std::string& ProjectionOperation::GetPipeline() const noexcept
+{
+    return state->pipeline;
+}
+Result<std::shared_ptr<ProjectionOperation>> ProjectionOperation::Restore(const std::string& pipeline, const std::shared_ptr<const ResourceBundle>& resources, BudgetLedger ledger, const WorkContext& context)
+{
+    using Output = Result<std::shared_ptr<ProjectionOperation>>;
+    if (context.IsStopRequested())
+    {
+        return Output::Failure(context.GetStopStatus());
+    }
+    const auto reserved = ledger.TryReserve(pipeline.empty() ? 4096 : 64ULL * 1024 * 1024);
+    if (!reserved.IsSuccess())
+    {
+        return Output::Failure(reserved.GetStatus());
+    }
+    const auto restored = std::make_shared<State>(*reserved.GetValue(), resources, nullptr, nullptr);
+    restored->identity = pipeline.empty();
+    if (!restored->identity)
+    {
+        restored->context.reset(proj_context_create());
+        auto* const native = restored->context.get();
+        if (!native || !resources)
+        {
+            return Output::Failure(Failure(StatusCode::MissingResource, "点选坐标资源不可用"));
+        }
+        proj_log_level(native, PJ_LOG_NONE);
+        proj_context_set_enable_network(native, 0);
+        proj_context_set_file_finder(native, DenyResource, nullptr);
+        const PROJ_FILE_API files{1, DenyOpen, DenyRead, DenyWrite, DenySeek, DenyTell, DenyClose, DenyExists, DenyMkdir, DenyUnlink, DenyRename};
+        const char* const auxiliary[]{nullptr};
+        proj_context_set_autoclose_database(native, 1);
+        if (!proj_context_set_fileapi(native, &files, nullptr) || !proj_context_set_database_path(native, resources->GetDatabasePath().c_str(), auxiliary, nullptr))
+        {
+            return Output::Failure(Failure(StatusCode::MissingResource, "无法打开已核验的原图坐标资源"));
+        }
+        restored->operation.reset(proj_create(native, pipeline.c_str()));
+        if (!restored->operation)
+        {
+            return Output::Failure(Failure(StatusCode::NoCoordinateOperation, "无法恢复生成该图时的坐标操作"));
+        }
+    }
+    return Output::Success(std::shared_ptr<ProjectionOperation>(new ProjectionOperation(restored)));
 }
 
 Result<std::array<double, 2>> ProjectionOperation::Transform(const ProjectionDirection direction, const std::array<double, 2>& point, const WorkContext& context) const

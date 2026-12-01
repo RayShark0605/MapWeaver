@@ -298,31 +298,31 @@ Result<std::shared_ptr<LinearImage>> WarpRasterImage(const RgbaImage& source, co
         return Output::Failure(Failure(StatusCode::InvalidArgument, "Raster sampling plan is invalid"));
     }
     if (source.width != plan.request.requestGrid.numColumns || source.height != plan.request.requestGrid.numRows
-        || static_cast<std::uint64_t>(source.width) * source.height * 4 != source.pixels.size()
+        || !HasSourcePixelPlane(source)
         || (!source.validity.empty() && source.validity.size() != static_cast<std::size_t>(source.width) * source.height))
     {
         return Output::Failure(Failure(StatusCode::InvalidImage, "Raster source image does not match the actual request grid"));
     }
     try
     {
-        const auto converted = MakeLinearImage(source.width, source.height, ledger, limits);
-        if (!converted.IsSuccess())
+        std::shared_ptr<const LinearImage> sourcePlane = source.linear;
+        if (!sourcePlane)
         {
-            return converted;
-        }
-        auto& linear = **converted.GetValue();
-        for (std::size_t offset = 0; offset < source.pixels.size(); offset += 4)
-        {
-            if ((offset & 255) == 0 && context.IsStopRequested())
+            const auto converted = MakeLinearImage(source.width, source.height, ledger, limits);
+            if (!converted.IsSuccess())
             {
-                return Output::Failure(context.GetStopStatus());
+                return converted;
             }
-            const double alpha = source.pixels[offset + 3] / 255.0;
-            for (std::size_t channel = 0; channel < 3; channel++)
+            auto& linear = **converted.GetValue();
+            for (std::size_t offset = 0; offset < source.pixels.size(); offset += 4)
             {
-                linear.pixels[offset + channel] = static_cast<float>(DecodeSrgb(source.pixels[offset + channel]) * alpha);
+                if ((offset & 255) == 0 && context.IsStopRequested())
+                {
+                    return Output::Failure(context.GetStopStatus());
+                }
+                ReadSourceLinearPixel(source, offset, linear.pixels.data() + offset);
             }
-            linear.pixels[offset + 3] = static_cast<float>(alpha);
+            sourcePlane = *converted.GetValue();
         }
         const auto target = MakeLinearImage(plan.target.grid.numColumns, plan.target.grid.numRows, ledger, limits);
         if (!target.IsSuccess())
@@ -337,9 +337,9 @@ Result<std::shared_ptr<LinearImage>> WarpRasterImage(const RgbaImage& source, co
         request.sampling = sampling;
         request.sourceWidth = source.width;
         request.sourceHeight = source.height;
-        request.sourceRgba = linear.pixels.data();
+        request.sourceRgba = sourcePlane->pixels.data();
         request.sourceStrideBytes = static_cast<std::size_t>(source.width) * 4 * sizeof(float);
-        request.sourceCapacityBytes = linear.pixels.size() * sizeof(float);
+        request.sourceCapacityBytes = sourcePlane->pixels.size() * sizeof(float);
         request.targetWidth = output.width;
         request.targetHeight = output.height;
         request.targetRgba = output.pixels.data();

@@ -1,9 +1,11 @@
 #include "WmsSource.h"
-#include "../image/PngFormat.h"
+#include "../http/ConnectionAuth.h"
+#include "WmsRasterFormat.h"
 #include "WmsCrsPool.h"
 #include "../crs/CrsResolver.h"
 #include "../http/UrlPolicy.h"
 #include <algorithm>
+#include <map>
 #include <set>
 #include <sstream>
 #include <locale>
@@ -27,6 +29,14 @@ const WmsConnectionSpec& WmsSourceSnapshot::GetConnectionSpec() const noexcept
 {
     return record->connection;
 }
+bool WmsSourceSnapshot::HasFeatureInfoGet() const noexcept
+{
+    return !record->infoUrl.empty();
+}
+const std::vector<std::string>& WmsSourceSnapshot::GetFeatureInfoFormats() const noexcept
+{
+    return record->document->infoFormats;
+}
 const std::string& WmsSourceSnapshot::GetMapUrl() const noexcept
 {
     return record->mapUrl;
@@ -47,23 +57,6 @@ const std::vector<WmsDiagnostic>& WmsSourceSnapshot::GetDiagnostics() const noex
 {
     return record->diagnostics;
 }
-LayerSource::LayerSource(std::shared_ptr<const detail::LayerSourceRecord> record)
-    : record(std::move(record))
-{
-}
-std::uint64_t LayerSource::GetInstanceId() const noexcept
-{
-    return record->instanceId;
-}
-const WmsLayerSelection& LayerSource::GetSelection() const noexcept
-{
-    return record->selection;
-}
-const std::shared_ptr<const CrsSnapshot>& LayerSource::GetCrs() const noexcept
-{
-    return record->crs;
-}
-
 namespace detail
 {
 namespace
@@ -179,7 +172,14 @@ Result<std::string> MergeWmsQuery(const std::string& url, const bool allowHttp, 
                                                 });
             if (IsProtocolKey(key) || parameter != parameters.end())
             {
-                if (!seen.insert(key).second || parameter == parameters.end() || parameter->second != value)
+                const bool first = seen.insert(key).second;
+                const bool explicitGeoServer = key == "format_options" && parameter != parameters.end();
+                // 无显式 DPI 时原样保留服务固定参数；显式选择不能覆盖、拼接或猜测已有扩展子键。
+                if (explicitGeoServer && (!first || Lower(value) != parameter->second))
+                {
+                    return Result<std::string>::Failure(Status::Error(StatusCode::InvalidArgument, OperationStage::Validation, "所选 GeoServer DPI 与操作地址的固定 FORMAT_OPTIONS 重复或冲突"));
+                }
+                if (!first || parameter == parameters.end() || (!explicitGeoServer && parameter->second != value))
                 {
                     return Result<std::string>::Failure(WmsFailure());
                 }
@@ -220,6 +220,10 @@ Result<std::string> MergeWmsQuery(const std::string& url, const bool allowHttp, 
 }
 Result<std::string> BuildCapabilitiesUrl(const WmsConnectionSpec& connection)
 {
+    if (connection.defaultGeoServerDpi < 0)
+    {
+        return Result<std::string>::Failure(Status::Error(StatusCode::InvalidArgument, OperationStage::Validation, "GeoServer 默认制图 DPI 不能为负数"));
+    }
     if (connection.preferredVersion != WmsVersion::V111 && connection.preferredVersion != WmsVersion::V130)
     {
         return Result<std::string>::Failure(WmsFailure());
@@ -355,7 +359,32 @@ Result<std::shared_ptr<const WmsSourceSnapshot>> WmsSourceFactory::Build(const W
         {
             return Output::Failure(WmsFailure(StatusCode::InvalidCapabilities));
         }
+        if (ConnectionAuthAccess::HasInlineKey(connection.authentication, *checked.GetValue()))
+        {
+            return Output::Failure(WmsFailure(StatusCode::CredentialTargetRejected));
+        }
         record->mapUrl = *checked.GetValue();
+    }
+    for (const auto& address : record->document->infoAddresses)
+    {
+        const auto resolved = ResolveRedirect(*base.GetValue(), address);
+        if (!resolved.IsSuccess())
+        {
+            record->infoUrl.clear();
+            break;
+        }
+        const auto checked = MergeWmsQuery(resolved.GetValue()->value, true, {{"SERVICE", "WMS"}, {"REQUEST", "GetFeatureInfo"}, {"VERSION", record->document->version == WmsVersion::V130 ? "1.3.0" : "1.1.1"}}, true);
+        if (!checked.IsSuccess() || (!record->infoUrl.empty() && record->infoUrl != *checked.GetValue()))
+        {
+            record->infoUrl.clear();
+            break;
+        }
+        if (ConnectionAuthAccess::HasInlineKey(connection.authentication, *checked.GetValue()))
+        {
+            record->infoUrl.clear();
+            break;
+        }
+        record->infoUrl = *checked.GetValue();
     }
     if (record->mapUrl.empty())
     {
@@ -464,7 +493,7 @@ Result<std::shared_ptr<const WmsSourceSnapshot>> WmsSourceFactory::Build(const W
 Result<std::shared_ptr<const LayerSource>> WmsSourceFactory::CreateLayer(const WmsLayerSelection& selection, const std::shared_ptr<const void>& identity, const std::uint64_t instanceId, BudgetLedger ledger)
 {
     using Output = Result<std::shared_ptr<const LayerSource>>;
-    if (selection.styleName.size() > 65536 || selection.format.size() > 65536 || selection.crsIdentifier.size() > 65536)
+    if (selection.geoServerDpi < -1 || selection.styleName.size() > 65536 || selection.format.size() > 65536 || selection.crsIdentifier.size() > 65536)
     {
         return Output::Failure(WmsFailure());
     }
@@ -473,6 +502,10 @@ Result<std::shared_ptr<const LayerSource>> WmsSourceFactory::CreateLayer(const W
         return Output::Failure(WmsFailure());
     }
     const auto& layer = selection.source->GetLayers()[static_cast<std::size_t>(selection.layerId - 1)];
+    if (selection.source->GetConnectionSpec().authentication && selection.source->GetConnectionSpec().authentication->IsRevoked())
+    {
+        return Output::Failure(WmsFailure(StatusCode::CredentialRevoked));
+    }
     if (!layer.metadataStatus.IsSuccess())
     {
         return Output::Failure(layer.metadataStatus);
@@ -501,7 +534,7 @@ Result<std::shared_ptr<const LayerSource>> WmsSourceFactory::CreateLayer(const W
     {
         return Output::Failure(WmsFailure());
     }
-    if (!IsPngMediaType(selection.format))
+    if (!IsSupportedWmsRasterFormat(selection.format))
     {
         return Output::Failure(WmsFailure(StatusCode::UnsupportedInput));
     }
@@ -512,12 +545,51 @@ Result<std::shared_ptr<const LayerSource>> WmsSourceFactory::CreateLayer(const W
     {
         return Output::Failure(WmsFailure(StatusCode::UnsupportedInput));
     }
+    if (selection.dimensions.size() > layer.dimensions.size())
+    {
+        return Output::Failure(WmsFailure());
+    }
+    std::uint64_t explicitBytes = 0;
+    for (const auto& choice : selection.dimensions)
+    {
+        if (choice.first.empty() || choice.first.size() > 65536 || choice.second.size() > 65536 || (explicitBytes += choice.first.size() + choice.second.size() + 8) > 65536)
+        {
+            return Output::Failure(WmsFailure());
+        }
+    }
+    const auto temporary = ledger.TryReserve(256 + 3 * explicitBytes + 256 * selection.dimensions.size());
+    if (!temporary.IsSuccess())
+    {
+        return Output::Failure(temporary.GetStatus());
+    }
+    std::map<std::string, const std::string*> choices;
+    for (const auto& choice : selection.dimensions)
+    {
+        if (!choices.emplace(Lower(choice.first), &choice.second).second)
+        {
+            return Output::Failure(Status::Error(StatusCode::InvalidArgument, OperationStage::Validation, "WMS dimension was supplied more than once"));
+        }
+    }
+    std::uint64_t parameterBytes = 0;
+    std::size_t numExplicit = 0;
     for (const auto& dimension : layer.dimensions)
     {
-        if (!HasUsableDimensionDefault(dimension))
+        const auto entry = choices.find(Lower(dimension.name));
+        const bool supplied = entry != choices.end();
+        const auto& value = supplied ? *entry->second : dimension.defaultValue;
+        if ((!supplied && !dimension.hasDefault) || !dimension.AcceptsSingleValue(value, supplied))
         {
-            return Output::Failure(WmsFailure(StatusCode::UnsupportedInput));
+            return Output::Failure(Status::Error(supplied ? StatusCode::InvalidArgument : StatusCode::UnsupportedInput, OperationStage::Validation, supplied ? "WMS dimension value is not a supported member of its advertised domain" : "WMS dimension requires an explicit single value"));
         }
+        if ((parameterBytes += dimension.name.size() + value.size() + 8) > 65536)
+        {
+            return Output::Failure(WmsFailure(StatusCode::ResourceExhausted));
+        }
+        numExplicit += supplied ? 1 : 0;
+    }
+    if (numExplicit != selection.dimensions.size())
+    {
+        return Output::Failure(Status::Error(StatusCode::InvalidArgument, OperationStage::Validation, "WMS dimension was not advertised by the selected layer"));
     }
     const auto& candidates = selection.source->GetCrsCandidates();
     const auto found = std::find_if(candidates.begin(), candidates.end(), [&](const WmsCrsCandidate& candidate)
@@ -532,7 +604,7 @@ Result<std::shared_ptr<const LayerSource>> WmsSourceFactory::CreateLayer(const W
     {
         return Output::Failure(found->status);
     }
-    const auto reserved = ledger.TryReserve(4096 + 4 * (selection.styleName.size() + selection.format.size() + selection.crsIdentifier.size()));
+    const auto reserved = ledger.TryReserve(4096 + 4 * (selection.styleName.size() + selection.format.size() + selection.crsIdentifier.size() + explicitBytes + parameterBytes) + 128 * (selection.dimensions.size() + layer.dimensions.size()));
     if (!reserved.IsSuccess())
     {
         return Output::Failure(reserved.GetStatus());
@@ -540,9 +612,78 @@ Result<std::shared_ptr<const LayerSource>> WmsSourceFactory::CreateLayer(const W
     const auto record = std::make_shared<LayerSourceRecord>();
     record->lease = *reserved.GetValue();
     record->selection = selection;
+    record->selection.geoServerDpi = selection.geoServerDpi < 0 ? selection.source->GetConnectionSpec().defaultGeoServerDpi : selection.geoServerDpi;
+    record->authentication = selection.source->GetConnectionSpec().authentication;
+    record->wmsDimensionParameters.reserve(layer.dimensions.size());
+    for (const auto& dimension : layer.dimensions)
+    {
+        const auto entry = choices.find(Lower(dimension.name));
+        record->wmsDimensionParameters.emplace_back(GetDimensionParameterName(dimension.name), entry == choices.end() ? dimension.defaultValue : *entry->second);
+    }
+    record->ownerIdentity = identity;
+    record->sourceId = selection.source->GetSourceId();
     record->crs = found->crs;
     record->instanceId = instanceId;
     return Output::Success(std::shared_ptr<const LayerSource>(new LayerSource(std::move(record))));
+}
+Result<std::shared_ptr<const std::vector<WmsReportedDimension>>> ReadWmsReportedDimensions(const std::vector<WmsDimension>& dimensions, const std::vector<std::string>& warnings, BudgetLedger ledger)
+{
+    using Reports = std::vector<WmsReportedDimension>;
+    using Output = Result<std::shared_ptr<const Reports>>;
+    if (warnings.empty() || dimensions.empty())
+    {
+        return Output::Success({});
+    }
+    std::uint64_t bytes = 0;
+    for (const auto& warning : warnings)
+    {
+        bytes += warning.size();
+    }
+    const auto reserved = ledger.TryReserve(1024 + 6 * bytes + 512 * warnings.size());
+    if (!reserved.IsSuccess())
+    {
+        return Output::Failure(reserved.GetStatus());
+    }
+    const auto owner = std::make_shared<std::pair<AllocationLease, Reports>>(*reserved.GetValue(), Reports{});
+    for (const auto& dimension : dimensions)
+    {
+        const auto key = Lower(GetDimensionParameterName(dimension.name));
+        bool found = false, ambiguous = false;
+        WmsReportedDimension report;
+        for (const auto& warning : warnings)
+        {
+            const bool nearest = warning.compare(0, 22, "99 Nearest value used:") == 0;
+            if (!nearest && warning.compare(0, 22, "99 Default value used:") != 0)
+            {
+                continue;
+            }
+            const auto start = warning.find_first_not_of(" \t", 22);
+            const auto equals = start == std::string::npos ? std::string::npos : warning.find('=', start);
+            if (equals == std::string::npos || equals - start != key.size() || Lower(warning.substr(start, key.size())) != key)
+            {
+                continue;
+            }
+            if (warning.size() <= equals + 2 + dimension.units.size() || warning.compare(warning.size() - dimension.units.size(), dimension.units.size(), dimension.units) != 0)
+            {
+                ambiguous = true;
+                break;
+            }
+            const auto end = warning.size() - dimension.units.size() - 1;
+            const auto value = warning.substr(equals + 1, end - equals - 1);
+            if (warning[end] != ' ' || value.empty() || value.front() == ' ' || value.back() == ' ' || value.find_first_of(",/") != std::string::npos || std::any_of(value.begin(), value.end(), [](const unsigned char character) { return character < 32 || character == 127; }) || (found && (nearest != report.usedNearest || value != report.value)))
+            {
+                ambiguous = true;
+                break;
+            }
+            report = {dimension.name, value, dimension.units, nearest};
+            found = true;
+        }
+        if (found && !ambiguous)
+        {
+            owner->second.push_back(std::move(report));
+        }
+    }
+    return Output::Success(owner->second.empty() ? std::shared_ptr<const Reports>() : std::shared_ptr<const Reports>(owner, &owner->second));
 }
 const WmsSourceRecord& WmsSourceFactory::Read(const WmsSourceSnapshot& source)
 {

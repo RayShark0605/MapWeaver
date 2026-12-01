@@ -48,6 +48,10 @@ struct BrowserItemContext
     bool hasSource = false;
     bool hasChildren = false;
     bool backendSupported = false;
+    bool isWmts = false; ///< 当前是 WMTS 叶层；layerId 不与 WMS 图层身份互换。
+    bool isArcResource = false; ///< 目录/服务节点只负责按需读取，不授予根连接的编辑删除权限。
+    bool isArcLayer = false; ///< 整图或实际子层。
+    QString arcUrl; ///< 仅用于同一模型/修订内定位来源，不信任外部拖放提供的地址。
     Status status = Status::Error(StatusCode::NotReady, OperationStage::Validation, "尚未读取连接");
 };
 struct BrowserAction

@@ -1,11 +1,13 @@
 #include "MainWindow.h"
 #include "ConnectionDialog.h"
+#include "ConnectionAccessManager.h"
 #include "ContextTreeView.h"
 #include "MapController.h"
 #include "MapLayerModel.h"
 #include "MapViewDialog.h"
 #include "CrsSelectionDialog.h"
 #include "MapWidget.h"
+#include "IdentifyPanel.h"
 #include "ProxySettingsDialog.h"
 #include "CustomCrsDialog.h"
 #include "ServiceBrowserModel.h"
@@ -13,7 +15,12 @@
 #include <QLineEdit>
 #include <QScrollBar>
 #include "WmsLayerDialog.h"
+#include "WmtsLayerDialog.h"
+#include "ArcGisLayerDialog.h"
 #include "UiIcons.h"
+#include "WorkbenchChrome.h"
+#include <QHBoxLayout>
+#include <QKeyEvent>
 #include <QAction>
 #include <QActionGroup>
 #include <QCloseEvent>
@@ -30,9 +37,14 @@
 #include <QTreeView>
 #include <QVBoxLayout>
 #include <QDockWidget>
+#include <QDialogButtonBox>
+#include <QPushButton>
 #include <QToolButton>
 #include <QProgressBar>
 #include <QStatusTipEvent>
+#include <QGuiApplication>
+#include <QScreen>
+#include <QShowEvent>
 #include <algorithm>
 
 namespace mapweaver
@@ -40,37 +52,46 @@ namespace mapweaver
 namespace app
 {
 MainWindow::MainWindow(std::shared_ptr<Runtime> inputRuntime, std::shared_ptr<MapSession> inputSession, const QString& configPath, QWidget* parent)
-    : QMainWindow(parent), runtime(std::move(inputRuntime)), session(std::move(inputSession))
+    : QMainWindow(parent), runtime(std::move(inputRuntime)), session(std::move(inputSession)), workspaceConfigPath(configPath)
 {
     setWindowTitle(QStringLiteral("MapWeaver[*]"));
-    resize(1200, 800);
-    setWindowIcon(GetUiIcon(UiIcon::Crs));
+    resize(1280, 800);
+    setWindowIcon(GetUiIcon(UiIcon::Workbench));
     setDockNestingEnabled(true);
-    setIconSize(QSize(24, 24));
+    setIconSize(QSize(21, 21));
     setToolButtonStyle(Qt::ToolButtonIconOnly);
     browserModel = new ServiceBrowserModel(this);
     browserModel->setObjectName(QStringLiteral("serviceBrowserModel"));
     controller = new MapController(runtime, session, browserModel, this);
+    accessManager = std::make_unique<ConnectionAccessManager>(configPath, runtime, session);
+    controller->SetConnectionAccessManager(accessManager.get());
     customLibrary = std::make_unique<CustomCrsLibrary>(session);
     controller->setObjectName(QStringLiteral("mapController"));
     layerModel = new MapLayerModel(controller, this);
     layerModel->setObjectName(QStringLiteral("mapLayerModel"));
-    const auto toolbar = addToolBar(QStringLiteral("数据源"));
-    toolbar->setObjectName(QStringLiteral("connectionToolbar"));
-    toolbar->setToolButtonStyle(Qt::ToolButtonIconOnly);
-    const auto create = toolbar->addAction(QStringLiteral("新建连接"));
-    const auto edit = toolbar->addAction(QStringLiteral("编辑连接"));
+    layerModel->SetSourceDropHandler(browserModel, [this](const BrowserLayerInput& selection, const std::optional<std::uint64_t> insertBelow)
+    {
+        return AddSelection(selection, insertBelow);
+    });
+    const auto mapToolbar = addToolBar(QStringLiteral("地图工具"));
+    mapToolbar->setObjectName(QStringLiteral("navigationToolbar"));
+    mapToolbar->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    mapToolbar->setContentsMargins(5, 3, 5, 3);
+    const auto create = mapToolbar->addAction(QStringLiteral("新建连接…"));
+    const auto edit = new QAction(QStringLiteral("编辑连接…"), this);
     editConnectionAction = edit;
-    const auto remove = toolbar->addAction(QStringLiteral("删除连接"));
+    const auto remove = new QAction(QStringLiteral("删除连接…"), this);
     removeConnectionAction = remove;
     const auto save = new QAction(QStringLiteral("保存连接"), this);
-    toolbar->addSeparator();
-    discoverAction = toolbar->addAction(QStringLiteral("连接 / 刷新"));
-    addLayerAction = toolbar->addAction(QStringLiteral("添加所选图层"));
+    mapToolbar->addSeparator();
+    discoverAction = new QAction(QStringLiteral("读取服务目录"), this);
+    addLayerAction = new QAction(QStringLiteral("添加所选图层"), this);
     layerOptionsAction = new QAction(QStringLiteral("选择参数并添加…"), this);
     layerOptionsAction->setObjectName(QStringLiteral("layerOptions"));
     layerOptionsAction->setIcon(GetUiIcon(UiIcon::Options));
     create->setIcon(GetUiIcon(UiIcon::Connection));
+    const auto createButton = qobject_cast<QToolButton*>(mapToolbar->widgetForAction(create));
+    createButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     edit->setIcon(GetUiIcon(UiIcon::Edit));
     remove->setIcon(GetUiIcon(UiIcon::Remove));
     save->setIcon(GetUiIcon(UiIcon::Save));
@@ -108,17 +129,20 @@ MainWindow::MainWindow(std::shared_ptr<Runtime> inputRuntime, std::shared_ptr<Ma
     customCrsAction = settingsMenu->addAction(QStringLiteral("自定义坐标系…"));
     customCrsAction->setObjectName(QStringLiteral("customCrsSettings"));
     connect(customCrsAction, &QAction::triggered, this, &MainWindow::EditCustomCrs);
-    const auto mapToolbar = addToolBar(QStringLiteral("地图导航"));
-    mapToolbar->setObjectName(QStringLiteral("navigationToolbar"));
-    mapToolbar->setToolButtonStyle(Qt::ToolButtonIconOnly);
     const auto pan = mapToolbar->addAction(QStringLiteral("平移"));
     pan->setObjectName(QStringLiteral("panMap"));
     zoomInAction = mapToolbar->addAction(QStringLiteral("放大"));
     zoomOutAction = mapToolbar->addAction(QStringLiteral("缩小"));
     fullExtentAction = mapToolbar->addAction(QStringLiteral("全图范围"));
+    mapToolbar->addSeparator();
+    previousViewAction = mapToolbar->addAction(GetUiIcon(UiIcon::PreviousView), QStringLiteral("上一视野"));
+    previousViewAction->setObjectName(QStringLiteral("previousView"));
+    nextViewAction = mapToolbar->addAction(GetUiIcon(UiIcon::NextView), QStringLiteral("下一视野"));
+    nextViewAction->setObjectName(QStringLiteral("nextView"));
+    mapToolbar->addSeparator();
     refreshAction = mapToolbar->addAction(QStringLiteral("刷新地图"));
     cancelAction = mapToolbar->addAction(QStringLiteral("取消"));
-    const auto targetCrs = mapToolbar->addAction(QStringLiteral("画布坐标系"));
+    const auto targetCrs = new QAction(QStringLiteral("画布坐标系…"), this);
     zoomInAction->setObjectName(QStringLiteral("zoomIn"));
     zoomOutAction->setObjectName(QStringLiteral("zoomOut"));
     fullExtentAction->setObjectName(QStringLiteral("fullExtent"));
@@ -135,9 +159,12 @@ MainWindow::MainWindow(std::shared_ptr<Runtime> inputRuntime, std::shared_ptr<Ma
     refreshAction->setIcon(GetUiIcon(UiIcon::Refresh));
     cancelAction->setIcon(GetUiIcon(UiIcon::Cancel));
     targetCrs->setIcon(GetUiIcon(UiIcon::Crs));
+    const auto identifyAction = mapToolbar->addAction(GetUiIcon(UiIcon::Information), QStringLiteral("识别要素"));
+    identifyAction->setObjectName(QStringLiteral("identifyFeatures"));
+    identifyAction->setToolTip(QStringLiteral("识别要素：点击地图查询属性，Shift+点击从命中结果中选择"));
     const auto navigationTools = new QActionGroup(this);
     navigationTools->setExclusive(true);
-    for (const auto action : {pan, zoomInAction, zoomOutAction})
+    for (const auto action : {pan, zoomInAction, zoomOutAction, identifyAction})
     {
         action->setCheckable(true);
         navigationTools->addAction(action);
@@ -148,7 +175,7 @@ MainWindow::MainWindow(std::shared_ptr<Runtime> inputRuntime, std::shared_ptr<Ma
     cancelAction->setShortcut(QKeySequence(Qt::Key_Escape));
     zoomInAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+Alt++")));
     zoomOutAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+Alt+-")));
-    for (const auto action : {pan, zoomInAction, zoomOutAction, fullExtentAction, refreshAction, cancelAction, targetCrs})
+    for (const auto action : {pan, zoomInAction, zoomOutAction, fullExtentAction, previousViewAction, nextViewAction, refreshAction, cancelAction, identifyAction, targetCrs})
     {
         mapMenu->addAction(action);
     }
@@ -158,18 +185,23 @@ MainWindow::MainWindow(std::shared_ptr<Runtime> inputRuntime, std::shared_ptr<Ma
     const auto servicesLayout = new QVBoxLayout(servicesPanel);
     servicesLayout->setContentsMargins(0, 0, 0, 0);
     servicesLayout->setSpacing(0);
-    const auto browserToolbar = new QToolBar(servicesPanel);
-    browserToolbar->setObjectName(QStringLiteral("browserToolbar"));
-    browserToolbar->setMovable(false);
-    browserToolbar->setToolButtonStyle(Qt::ToolButtonIconOnly);
-    browserToolbar->setIconSize(QSize(18, 18));
-    browserToolbar->addActions({create, discoverAction, addLayerAction, layerOptionsAction});
-    servicesLayout->addWidget(browserToolbar);
+    const auto browserCommands = new QMenu(browserDock);
+    browserCommands->addActions({create, edit, remove, discoverAction});
+    browserCommands->addSeparator();
+    browserCommands->addActions({addLayerAction, layerOptionsAction});
+    const auto collapse = new QAction(GetUiIcon(UiIcon::Collapse), QStringLiteral("折叠所有服务"), browserDock);
+    InstallPanelHeader(browserDock, browserCommands, collapse);
     browserFilter = new QLineEdit(servicesPanel);
     browserFilter->setObjectName(QStringLiteral("browserFilter"));
-    browserFilter->setPlaceholderText(QStringLiteral("搜索连接、已读取的图层名称或标题"));
+    browserFilter->setPlaceholderText(QStringLiteral("筛选连接或图层"));
+    browserFilter->setAccessibleName(QStringLiteral("筛选连接或已读取的图层"));
+    browserFilter->addAction(GetUiIcon(UiIcon::Search), QLineEdit::LeadingPosition);
     browserFilter->setClearButtonEnabled(true);
-    servicesLayout->addWidget(browserFilter);
+    browserFilter->installEventFilter(this);
+    const auto filterRow = new QHBoxLayout;
+    filterRow->setContentsMargins(8, 7, 8, 5);
+    filterRow->addWidget(browserFilter);
+    servicesLayout->addLayout(filterRow);
     const auto browserTree = new ContextTreeView(servicesPanel);
     browser = browserTree;
     browserTree->SetContextMenuHandler([this](const QModelIndex& index, const QPoint& position)
@@ -181,10 +213,10 @@ MainWindow::MainWindow(std::shared_ptr<Runtime> inputRuntime, std::shared_ptr<Ma
     browserProxy = new ServiceBrowserFilterModel(browserModel, this);
     browser->setModel(browserProxy);
     connect(browserModel, &QAbstractItemModel::modelReset, this, &MainWindow::RestoreBrowserState);
-    browser->setUniformRowHeights(true);
+    SetWorkbenchTreeMetrics(browser);
+    connect(collapse, &QAction::triggered, browser, &QTreeView::collapseAll);
     browser->setHeaderHidden(true);
     browser->setIndentation(18);
-    browser->setIconSize(QSize(18, 18));
     browser->setFrameShape(QFrame::NoFrame);
     browser->setExpandsOnDoubleClick(false);
     browser->setDragEnabled(true);
@@ -217,6 +249,7 @@ MainWindow::MainWindow(std::shared_ptr<Runtime> inputRuntime, std::shared_ptr<Ma
     addDockWidget(Qt::LeftDockWidgetArea, browserDock);
     const auto detailsDock = new QDockWidget(QStringLiteral("信息"), this);
     detailsDock->setObjectName(QStringLiteral("detailsDock"));
+    InstallPanelHeader(detailsDock, nullptr);
     selectionDetails = new QPlainTextEdit(detailsDock);
     selectionDetails->setObjectName(QStringLiteral("selectionDetails"));
     selectionDetails->setReadOnly(true);
@@ -230,12 +263,8 @@ MainWindow::MainWindow(std::shared_ptr<Runtime> inputRuntime, std::shared_ptr<Ma
     const auto layersLayout = new QVBoxLayout(layersPanel);
     layersLayout->setContentsMargins(0, 0, 0, 0);
     layersLayout->setSpacing(0);
-    const auto layersToolbar = new QToolBar(layersPanel);
-    layersToolbar->setObjectName(QStringLiteral("layersToolbar"));
-    layersToolbar->setMovable(false);
-    layersToolbar->setToolButtonStyle(Qt::ToolButtonIconOnly);
-    layersToolbar->setIconSize(QSize(18, 18));
-    layersLayout->addWidget(layersToolbar);
+    const auto layerCommands = new QMenu(layersDock);
+    InstallPanelHeader(layersDock, layerCommands);
     const auto layerTree = new ContextTreeView(layersPanel);
     layerView = layerTree;
     layerTree->SetContextMenuHandler([this](const QModelIndex& index, const QPoint& position)
@@ -247,8 +276,15 @@ MainWindow::MainWindow(std::shared_ptr<Runtime> inputRuntime, std::shared_ptr<Ma
     layerView->setRootIsDecorated(false);
     layerView->setHeaderHidden(true);
     layerView->setFrameShape(QFrame::NoFrame);
-    layerView->setIconSize(QSize(18, 18));
-    layerView->setDragDropMode(QAbstractItemView::InternalMove);
+    SetWorkbenchTreeMetrics(layerView);
+    emptyLayersHint = new QLabel(QStringLiteral("尚未加入图层"), layerView->viewport());
+    emptyLayersHint->setObjectName(QStringLiteral("emptyLayersHint"));
+    emptyLayersHint->setAttribute(Qt::WA_TransparentForMouseEvents);
+    const auto emptyLayout = new QVBoxLayout(layerView->viewport());
+    emptyLayout->setContentsMargins(11, 9, 7, 2);
+    emptyLayout->addWidget(emptyLayersHint, 0, Qt::AlignTop | Qt::AlignLeft);
+    emptyLayout->addStretch();
+    layerView->setDragDropMode(QAbstractItemView::DragDrop);
     layerView->setDefaultDropAction(Qt::MoveAction);
     layerView->setDropIndicatorShown(true);
     layerView->setUniformRowHeights(true);
@@ -269,30 +305,81 @@ MainWindow::MainWindow(std::shared_ptr<Runtime> inputRuntime, std::shared_ptr<Ma
     removeLayerAction->setShortcuts({QKeySequence(Qt::Key_Delete), QKeySequence(QStringLiteral("Ctrl+D"))});
     removeLayerAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
     layerView->addActions({layerExtentAction, moveUpAction, moveDownAction, removeLayerAction});
-    layersToolbar->addActions({layerExtentAction, moveUpAction, moveDownAction, removeLayerAction});
+    layerCommands->addActions({layerExtentAction, moveUpAction, moveDownAction, removeLayerAction});
     layersLayout->addWidget(layerView);
     layersDock->setWidget(layersPanel);
     addDockWidget(Qt::LeftDockWidgetArea, layersDock);
     splitDockWidget(browserDock, layersDock, Qt::Vertical);
-    resizeDocks({browserDock, layersDock}, {470, 250}, Qt::Vertical);
-    resizeDocks({browserDock}, {285}, Qt::Horizontal);
+    resizeDocks({browserDock, layersDock}, {365, 298}, Qt::Vertical);
+    resizeDocks({browserDock}, {254}, Qt::Horizontal);
     map = new MapWidget(controller, browserModel, this);
-    map->SetAddHandler([this](const WmsLayerSelection& selection)
+    map->SetAddHandler([this](const BrowserLayerInput& selection)
                        {
                            return AddSelection(selection);
                        });
     setCentralWidget(map);
+    identifyPanel = new IdentifyPanel(session, controller, [this] { return layerModel->GetInstanceId(layerView->currentIndex()); }, this);
+    addDockWidget(Qt::RightDockWidgetArea, identifyPanel);
+    identifyPanel->hide();
+    connect(identifyAction, &QAction::triggered, this, [this] { map->SetNavigationTool(MapNavigationTool::Identify); });
+    connect(map, &MapWidget::IdentifyClicked, identifyPanel, &IdentifyPanel::Query);
+    connect(identifyPanel, &IdentifyPanel::Notice, this, &MainWindow::ShowNotice);
+    connect(controller, &MapController::StateChanged, identifyPanel, &IdentifyPanel::CheckContext);
+    connect(layerView->selectionModel(), &QItemSelectionModel::currentChanged, identifyPanel, &IdentifyPanel::CheckContext);
+    const auto identifyModes = mapMenu->addMenu(QStringLiteral("识别模式"));
+    const std::array<QString, 4> modeTitles{{QStringLiteral("当前图层"), QStringLiteral("自上而下，首个命中即停"), QStringLiteral("自上而下，全部"), QStringLiteral("从命中结果中选择")}};
+    for (std::size_t index = 0; index < modeTitles.size(); index++)
+    {
+        const auto action = identifyModes->addAction(modeTitles[index]);
+        connect(action, &QAction::triggered, this, [this, index, identifyAction]
+        {
+            identifyPanel->SetMode(static_cast<IdentifyMode>(index));
+            identifyAction->trigger();
+        });
+    }
+    zoomInAction->setShortcutContext(Qt::WidgetShortcut);
+    zoomOutAction->setShortcutContext(Qt::WidgetShortcut);
+    map->addActions({zoomInAction, zoomOutAction});
+    canvasWelcome = CreateCanvasWelcome(map, create);
     mapMenu->addSeparator();
     const auto panels = mapMenu->addMenu(QStringLiteral("面板"));
-    panels->addActions({browserDock->toggleViewAction(), layersDock->toggleViewAction(), detailsDock->toggleViewAction()});
+    panels->addActions({browserDock->toggleViewAction(), layersDock->toggleViewAction(), detailsDock->toggleViewAction(), identifyPanel->toggleViewAction()});
     const auto toolbars = mapMenu->addMenu(QStringLiteral("工具栏"));
-    toolbars->addActions({toolbar->toggleViewAction(), mapToolbar->toggleViewAction()});
+    toolbars->addAction(mapToolbar->toggleViewAction());
+    const auto report = mapMenu->addAction(QStringLiteral("地图状态详情…"));
+    connect(report, &QAction::triggered, this, &MainWindow::ShowMapReport);
+    const auto restoreLayout = mapMenu->addAction(QStringLiteral("恢复默认布局"));
+    restoreLayout->setObjectName(QStringLiteral("restoreWorkspaceLayout"));
+    connect(restoreLayout, &QAction::triggered, this, [this]
+    {
+        if (layoutInitialized && restoreState(defaultLayout, 1))
+        {
+            KeepFloatingToolsOnScreen();
+        }
+    });
     mapStatus = new QLabel(this);
     mapStatus->setObjectName(QStringLiteral("mapStatus"));
     mapStatus->setTextFormat(Qt::PlainText);
     mapStatus->setMinimumWidth(0);
     mapStatus->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     statusBar()->addPermanentWidget(mapStatus, 1);
+    mapStatusDetails = new QToolButton(this);
+    mapStatusDetails->setObjectName(QStringLiteral("mapStatusDetails"));
+    mapStatusDetails->setAutoRaise(true);
+    mapStatusDetails->setAccessibleName(QStringLiteral("查看地图状态详情"));
+    mapStatusDetails->setFocusPolicy(Qt::StrongFocus);
+    connect(mapStatusDetails, &QToolButton::clicked, this, &MainWindow::ShowMapReport);
+    statusBar()->addPermanentWidget(mapStatusDetails);
+    mapRetry = new QToolButton(this);
+    mapRetry->setObjectName(QStringLiteral("mapRetry"));
+    mapRetry->setText(QStringLiteral("重试地图"));
+    mapRetry->setIcon(GetUiIcon(UiIcon::Refresh));
+    mapRetry->setIconSize(QSize(15, 15));
+    mapRetry->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    mapRetry->setAutoRaise(true);
+    mapRetry->setFocusPolicy(Qt::StrongFocus);
+    connect(mapRetry, &QToolButton::clicked, refreshAction, &QAction::trigger);
+    statusBar()->addPermanentWidget(mapRetry);
     connectionStoreStatus = new QLabel(this);
     connectionStoreStatus->setObjectName(QStringLiteral("connectionStoreStatus"));
     connectionStoreStatus->setTextFormat(Qt::PlainText);
@@ -307,7 +394,7 @@ MainWindow::MainWindow(std::shared_ptr<Runtime> inputRuntime, std::shared_ptr<Ma
     mapProgress->hide();
     mapCoordinates = new QLabel(QStringLiteral("坐标：—"), this);
     mapCoordinates->setObjectName(QStringLiteral("mapCoordinates"));
-    mapCoordinates->setMinimumWidth(175);
+    mapCoordinates->setMinimumWidth(mapCoordinates->fontMetrics().horizontalAdvance(QStringLiteral("坐标：—")));
     statusBar()->addPermanentWidget(mapCoordinates);
     mapCrs = new QToolButton(this);
     mapCrs->setObjectName(QStringLiteral("currentMapCrs"));
@@ -358,8 +445,8 @@ MainWindow::MainWindow(std::shared_ptr<Runtime> inputRuntime, std::shared_ptr<Ma
             {
                 if (BrowserSourceIndex(browser->currentIndex()) == first)
                 {
-                    const auto connection = browserModel->GetConnection(first);
-                    if (connection && (browserModel->GetSource(connection->id) || browserModel->DescribeItem(first).isLoading))
+                    const auto context = browserModel->DescribeItem(first);
+                    if ((context.kind == BrowserNodeKind::Connection || context.isArcResource) && (context.hasSource || context.isLoading))
                     {
                         browser->expand(BrowserViewIndex(first));
                     }
@@ -400,9 +487,20 @@ MainWindow::MainWindow(std::shared_ptr<Runtime> inputRuntime, std::shared_ptr<Ma
             {
                 controller->Refresh();
             });
+    connect(previousViewAction, &QAction::triggered, this, [this]
+    {
+        controller->VisitExtent(-1);
+    });
+    connect(nextViewAction, &QAction::triggered, this, [this]
+    {
+        controller->VisitExtent(1);
+    });
     connect(cancelAction, &QAction::triggered, this, [this]
             {
-                controller->Cancel();
+                if (!map->CancelGesture())
+                {
+                    controller->Cancel();
+                }
             });
     connect(zoomInAction, &QAction::triggered, this, [this]
             {
@@ -437,7 +535,8 @@ MainWindow::MainWindow(std::shared_ptr<Runtime> inputRuntime, std::shared_ptr<Ma
             });
     for (const auto& entry : {std::make_pair(QKeySequence(Qt::Key_Plus), 0.5), std::make_pair(QKeySequence(Qt::Key_Equal), 0.5), std::make_pair(QKeySequence(Qt::Key_Minus), 2.0)})
     {
-        const auto shortcut = new QShortcut(entry.first, this);
+        const auto shortcut = new QShortcut(entry.first, map);
+        shortcut->setContext(Qt::WidgetShortcut);
         connect(shortcut, &QShortcut::activated, map, [this, factor = entry.second]
         {
             map->Zoom(factor);
@@ -464,8 +563,75 @@ MainWindow::MainWindow(std::shared_ptr<Runtime> inputRuntime, std::shared_ptr<Ma
 }
 MainWindow::~MainWindow()
 {
+    for (const auto& record : unpersistedCredentialFiles)
+    {
+        accessManager->Forget(record);
+    }
+    identifyPanel->Stop();
     controller->PrepareClose();
     runtime->Close();
+}
+void MainWindow::showEvent(QShowEvent* event)
+{
+    QMainWindow::showEvent(event);
+    if (layoutInitialized)
+    {
+        return;
+    }
+    layoutInitialized = true;
+    defaultLayout = saveState(1);
+    const auto loaded = layoutStore.Load(workspaceConfigPath);
+    if (!loaded.IsSuccess())
+    {
+        ShowNotice(loaded.diagnostic);
+    }
+    else if (!layoutStore.GetLayout().isEmpty() && !restoreState(layoutStore.GetLayout(), 1))
+    {
+        layoutStore.ProtectInvalidState();
+        restoreState(defaultLayout, 1);
+        ShowNotice(QStringLiteral("已使用默认工作台布局，原布局文件保持不变"));
+    }
+    KeepFloatingToolsOnScreen();
+    initialLayout = saveState(1);
+}
+void MainWindow::KeepFloatingToolsOnScreen()
+{
+    const auto screens = QGuiApplication::screens();
+    const auto home = screen();
+    if (!home || screens.isEmpty())
+    {
+        return;
+    }
+    const auto keepVisible = [&](QWidget* tool)
+    {
+        const auto frame = tool->frameGeometry();
+        const QRect title(frame.x(), frame.y(), frame.width(), std::min(frame.height(), 30));
+        for (const auto display : screens)
+        {
+            const auto visible = display->availableGeometry().intersected(title);
+            if (visible.width() >= std::min(40, title.width()) && visible.height() >= std::min(12, title.height()))
+            {
+                return;
+            }
+        }
+        const auto available = home->availableGeometry();
+        tool->resize(tool->size().boundedTo(available.size()));
+        tool->move(available.topLeft());
+    };
+    for (const auto dock : findChildren<QDockWidget*>(QString(), Qt::FindDirectChildrenOnly))
+    {
+        if (dock->isFloating())
+        {
+            keepVisible(dock);
+        }
+    }
+    for (const auto toolbar : findChildren<QToolBar*>(QString(), Qt::FindDirectChildrenOnly))
+    {
+        if (toolbar->isFloating())
+        {
+            keepVisible(toolbar);
+        }
+    }
 }
 QModelIndex MainWindow::BrowserSourceIndex(const QModelIndex& index) const
 {
@@ -514,7 +680,7 @@ void MainWindow::RestoreBrowserState()
         {
             return browserModel->index(GetConnectionRoot(context.rootProtocol), 0);
         }
-        if (context.kind == BrowserNodeKind::Connection || (context.layerId && source && browserModel->GetSource(context.connectionId) == source))
+        if (context.kind == BrowserNodeKind::Connection || (context.layerId && !context.isWmts && !context.isArcLayer && source && browserModel->GetSource(context.connectionId) == source))
         {
             return browserModel->FindLayerIndex(context.connectionId, context.layerId);
         }
@@ -543,7 +709,11 @@ void MainWindow::EnsureConnectionDiscovered(const QModelIndex& index)
         return;
     }
     const auto context = browserModel->DescribeItem(BrowserSourceIndex(index));
-    if (context.kind == BrowserNodeKind::Connection && context.backendSupported && !context.hasSource && !context.isLoading && context.status.GetCode() == StatusCode::NotReady)
+    if (context.isArcResource && context.backendSupported && !context.hasSource && !context.isLoading && context.status.GetCode() == StatusCode::NotReady)
+    {
+        controller->DiscoverArcResource(context.connectionId, context.arcUrl);
+    }
+    else if (context.kind == BrowserNodeKind::Connection && context.backendSupported && !context.hasSource && !context.isLoading && context.status.GetCode() == StatusCode::NotReady)
     {
         controller->DiscoverConnection(context.connectionId);
     }
@@ -587,24 +757,40 @@ void MainWindow::EditConnection(const QUuid& connectionId)
     }
     const auto record = *found;
     ConnectionDialog dialog(record, this);
+    dialog.SetIdentityContext(runtime, session);
     dialog.SetConnectionStore(store);
     if (dialog.exec() != QDialog::Accepted)
     {
         return;
     }
+    if (!ActivateDraftAccess(dialog))
+    {
+        return;
+    }
     auto result = store.UpdateConnection(dialog.GetConnection());
     const bool updated = result.IsSuccess();
+    if (dialog.HasAuthChange())
+    {
+        if (updated)
+        {
+            RetireAccess(record);
+        }
+        else
+        {
+            accessManager->Forget(dialog.GetConnection());
+        }
+    }
     if (result.IsSuccess())
     {
         RebuildConnections(dialog.GetConnection().id);
-        result = store.Save();
+        result = PersistConnections();
     }
     UpdateStoreStatus(result);
-    if (updated && record.url != dialog.GetConnection().url && dialog.GetConnection().protocol == ConnectionProtocol::Wms)
+    if (updated && (record.url != dialog.GetConnection().url || dialog.HasAuthChange()) && record.protocol != ConnectionProtocol::Xyz)
     {
         controller->DiscoverConnection(dialog.GetConnection().id);
     }
-    if (result.IsSuccess() && controller->GetScene() && !controller->GetScene()->layers.empty())
+    if (!dialog.HasAuthChange() && result.IsSuccess() && controller->GetScene() && !controller->GetScene()->layers.empty())
     {
         ShowNotice(QStringLiteral("连接已更新；已加入图层继续使用原来源，重新加入可使用新配置。"));
     }
@@ -631,8 +817,13 @@ void MainWindow::CreateConnection(const std::optional<ConnectionProtocol> fixedP
                                                                                                                               : ConnectionProtocol::Wms;
     }
     ConnectionDialog dialog(record, fixedProtocol ? ConnectionDialogMode::RootCreate : ConnectionDialogMode::GlobalCreate, this);
+    dialog.SetIdentityContext(runtime, session);
     dialog.SetConnectionStore(store);
     if (dialog.exec() != QDialog::Accepted)
+    {
+        return;
+    }
+    if (!ActivateDraftAccess(dialog))
     {
         return;
     }
@@ -640,10 +831,14 @@ void MainWindow::CreateConnection(const std::optional<ConnectionProtocol> fixedP
     if (result.IsSuccess())
     {
         RebuildConnections(dialog.GetConnection().id);
-        result = store.Save();
+        result = PersistConnections();
+    }
+    else if (dialog.HasAuthChange())
+    {
+        accessManager->Forget(dialog.GetConnection());
     }
     UpdateStoreStatus(result);
-    if (store.GetConnections().size() && browserModel->FindConnection(dialog.GetConnection().id) && dialog.GetConnection().protocol == ConnectionProtocol::Wms)
+    if (store.GetConnections().size() && browserModel->FindConnection(dialog.GetConnection().id) && dialog.GetConnection().protocol != ConnectionProtocol::Xyz)
     {
         controller->DiscoverConnection(dialog.GetConnection().id);
     }
@@ -669,25 +864,78 @@ void MainWindow::RemoveConnection(const QUuid& id)
     {
         return;
     }
-    if (QMessageBox::question(this, QStringLiteral("删除连接"), QStringLiteral("删除连接“%1”？已加入地图的图层保持不变。").arg(found->name), QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+    const auto removed = *found;
+    const auto prompt = removed.authProfile ? QStringLiteral("删除连接“%1”？将撤销它的身份并移除对应的受保护图层。") : QStringLiteral("删除连接“%1”？已加入地图的图层保持不变。");
+    if (QMessageBox::question(this, QStringLiteral("删除连接"), prompt.arg(found->name), QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
     {
         return;
     }
     auto result = store.RemoveConnection(id);
     if (result.IsSuccess())
     {
+        RetireAccess(removed);
         RebuildConnections();
-        result = store.Save();
+        result = PersistConnections();
     }
     UpdateStoreStatus(result);
-    if (result.IsSuccess() && controller->GetScene() && !controller->GetScene()->layers.empty())
+    if (!removed.authProfile && result.IsSuccess() && controller->GetScene() && !controller->GetScene()->layers.empty())
     {
         ShowNotice(QStringLiteral("连接已移除；已加入地图的图层保持不变。"));
     }
 }
-bool MainWindow::SaveConnections()
+bool MainWindow::ActivateDraftAccess(ConnectionDialog& dialog)
+{
+    const auto& record = dialog.GetConnection();
+    if (!dialog.HasAuthChange() || !record.authProfile)
+    {
+        return true;
+    }
+    const auto status = record.authProfile->spec.method == ResourceAuthMethod::ArcGisToken ? accessManager->ActivateArcGis(record, dialog.TakeArcGisIdentity(), dialog.TakeAuthSecret()) : accessManager->Activate(record, dialog.TakeAuthSecret());
+    if (!status.IsSuccess())
+    {
+        ShowNotice(QString::fromStdString(status.GetDiagnostic()));
+        return false;
+    }
+    if (record.authProfile->remembered)
+    {
+        unpersistedCredentialFiles.push_back(record);
+    }
+    return true;
+}
+void MainWindow::RetireAccess(const ConnectionRecord& record)
+{
+    if (record.authProfile)
+    {
+        accessManager->Revoke(record);
+        controller->DropRevokedLayers();
+        if (record.authProfile->remembered)
+        {
+            pendingCredentialDeletes.push_back(record);
+        }
+    }
+}
+StoreResult MainWindow::PersistConnections()
 {
     const auto result = store.Save();
+    if (result.IsSuccess() && result.persisted)
+    {
+        unpersistedCredentialFiles.clear();
+        const auto& active = store.GetConnections();
+        for (auto entry = pendingCredentialDeletes.begin(); entry != pendingCredentialDeletes.end();)
+        {
+            const bool referenced = std::any_of(active.begin(), active.end(), [&](const ConnectionRecord& current) { return current.authProfile && current.authProfile->revision == entry->authProfile->revision; });
+            if (!referenced && !accessManager->Forget(*entry).IsSuccess())
+            {
+                return {StoreCode::IoError, QStringLiteral("连接已保存，但未能删除该连接旧的受保护凭据；请重试保存。"), true};
+            }
+            entry = pendingCredentialDeletes.erase(entry);
+        }
+    }
+    return result;
+}
+bool MainWindow::SaveConnections()
+{
+    const auto result = PersistConnections();
     UpdateStoreStatus(result);
     return result.IsSuccess() && result.persisted;
 }
@@ -719,7 +967,36 @@ bool MainWindow::event(QEvent* event)
         }
         return true;
     }
-    return QMainWindow::event(event);
+    const auto handled = QMainWindow::event(event);
+    if (mapCrs && (event->type() == QEvent::Resize || event->type() == QEvent::FontChange || event->type() == QEvent::ApplicationFontChange))
+    {
+        UpdateCrsButtonLabel();
+    }
+    return handled;
+}
+bool MainWindow::eventFilter(QObject* watched, QEvent* event)
+{
+    if (watched == browserFilter && (event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress))
+    {
+        const auto key = static_cast<QKeyEvent*>(event);
+        if (key->key() == Qt::Key_Escape && key->modifiers() == Qt::NoModifier)
+        {
+            key->accept();
+            if (event->type() == QEvent::KeyPress && !key->isAutoRepeat())
+            {
+                if (!browserFilter->text().isEmpty())
+                {
+                    browserFilter->clear();
+                }
+                else if (map)
+                {
+                    map->setFocus();
+                }
+            }
+            return true;
+        }
+    }
+    return QMainWindow::eventFilter(watched, event);
 }
 void MainWindow::UpdateBrowserSelection()
 {
@@ -728,11 +1005,11 @@ void MainWindow::UpdateBrowserSelection()
     const bool connection = !closing && context.kind == BrowserNodeKind::Connection;
     editConnectionAction->setEnabled(connection);
     removeConnectionAction->setEnabled(connection);
-    discoverAction->setEnabled(connection && context.backendSupported);
+    discoverAction->setEnabled(!closing && (connection || context.isArcResource) && context.backendSupported);
     discoverAction->setText(context.isLoading ? QStringLiteral("停止读取连接") : context.hasSource ? QStringLiteral("刷新连接")
                                                                                                    : QStringLiteral("连接 / 重试"));
-    addLayerAction->setEnabled(!closing && context.kind == BrowserNodeKind::Layer);
-    layerOptionsAction->setEnabled(addLayerAction->isEnabled());
+    addLayerAction->setEnabled(!closing && (context.kind == BrowserNodeKind::Layer || (connection && context.rootProtocol == ConnectionProtocol::Xyz)));
+    layerOptionsAction->setEnabled(!closing && context.kind == BrowserNodeKind::Layer);
     if (!showingLayerInformation)
     {
         selectionDetails->setPlainText(QStringLiteral("服务浏览器\n") + browserModel->GetSummary(index));
@@ -743,11 +1020,15 @@ void MainWindow::UpdateMapActions()
     const auto scene = controller->GetScene();
     const auto selected = layerModel->GetInstanceId(layerView->currentIndex());
     const bool active = !closing && controller->GetWorkState() != MapWorkState::Closing;
+    const auto work = controller->GetWorkState();
+    const bool hasLayers = scene && !scene->layers.empty();
+    emptyLayersHint->setVisible(!hasLayers);
+    canvasWelcome->setVisible(active && !hasLayers && (work == MapWorkState::NoView || work == MapWorkState::Empty || work == MapWorkState::Ready));
     proxySettingsAction->setEnabled(active);
     customCrsAction->setEnabled(active);
     const auto canvas = controller->GetCanvasCrs();
     browserModel->SetPreferredCrs(canvas);
-    QString crsName = canvas ? canvas->GetDefinition().dialect == CrsDialect::Authority ? QString::fromStdString(canvas->GetDefinition().text) : QStringLiteral("自定义 CRS") : QStringLiteral("画布 CRS：未设置");
+    QString crsName = canvas ? canvas->GetDefinition().dialect == CrsDialect::Authority ? QString::fromStdString(canvas->GetDefinition().text) : QStringLiteral("自定义 CRS") : QStringLiteral("选择画布坐标系…");
     for (const auto& record : customLibrary->GetRecords())
     {
         if (customLibrary->FindResolved(record) == canvas && canvas)
@@ -756,21 +1037,112 @@ void MainWindow::UpdateMapActions()
             break;
         }
     }
-    mapCrs->setText(crsName);
+    mapCrsDisplayName = crsName;
+    UpdateCrsButtonLabel();
     mapCrs->setEnabled(active);
     mapProgress->setVisible(active && controller->GetWorkState() == MapWorkState::Loading);
     zoomInAction->setEnabled(active && controller->CanNavigate());
     zoomOutAction->setEnabled(active && controller->CanNavigate());
     refreshAction->setEnabled(active && scene && !controller->GetPhysicalSize().isEmpty());
-    cancelAction->setEnabled(active && (controller->GetWorkState() == MapWorkState::Loading || controller->HasPendingNavigation()));
+    const bool canCancel = active && (work == MapWorkState::Loading || controller->HasPendingNavigation());
+    cancelAction->setVisible(canCancel);
+    cancelAction->setEnabled(canCancel);
     fullExtentAction->setEnabled(active && scene && !scene->layers.empty());
+    previousViewAction->setEnabled(active && controller->CanVisitExtent(-1));
+    nextViewAction->setEnabled(active && controller->CanVisitExtent(1));
     layerExtentAction->setEnabled(active && selected);
     removeLayerAction->setEnabled(active && selected);
     moveUpAction->setEnabled(active && selected && layerView->currentIndex().row() > 0);
     moveDownAction->setEnabled(active && selected && layerView->currentIndex().row() + 1 < layerModel->rowCount());
     const auto notice = statusHint.isEmpty() ? statusNotice : statusHint;
-    mapStatus->setText(controller->GetStatusText() + (notice.isEmpty() ? QString() : QStringLiteral(" · ") + notice));
+    const auto details = controller->GetStatusText();
+    mapStatus->setText(details + (notice.isEmpty() ? QString() : QStringLiteral(" · ") + notice));
     mapStatus->setToolTip(QStringLiteral("<qt>") + mapStatus->text().toHtmlEscaped() + QStringLiteral("</qt>"));
+    const bool failed = work == MapWorkState::Failed || work == MapWorkState::Partial;
+    QStringList flags;
+    if (failed)
+    {
+        flags << (work == MapWorkState::Failed ? QStringLiteral("加载失败") : QStringLiteral("部分出图"));
+    }
+    if (controller->GetFrame() && !controller->IsFrameCurrent())
+    {
+        flags << QStringLiteral("旧图");
+    }
+    const auto quality = controller->GetDisplayQuality();
+    if (quality != MapDisplayQuality::NoWarning)
+    {
+        flags << (quality == MapDisplayQuality::Approximate ? QStringLiteral("近似") : QStringLiteral("替代变换"));
+    }
+    if (flags.isEmpty() && !controller->GetLastStatus().IsSuccess())
+    {
+        flags << QStringLiteral("操作未接纳");
+    }
+    mapStatusDetails->setText(flags.join(QStringLiteral(" · ")) + QStringLiteral(" ›"));
+    mapStatusDetails->setToolTip(QStringLiteral("<qt>") + details.toHtmlEscaped() + QStringLiteral("</qt>"));
+    mapStatusDetails->setVisible(active && !flags.isEmpty());
+    mapRetry->setVisible(active && failed && refreshAction->isEnabled());
+    if (statusReport && statusReport->isVisible())
+    {
+        const auto report = GetMapReport();
+        if (statusReport->toPlainText() != report)
+        {
+            statusReport->setPlainText(report);
+        }
+    }
+}
+void MainWindow::UpdateCrsButtonLabel()
+{
+    const int limit = std::clamp(width() / 4, 106, 226);
+    mapCrs->setMaximumWidth(limit);
+    const auto label = mapCrs->fontMetrics().elidedText(mapCrsDisplayName, Qt::ElideRight, limit - mapCrs->iconSize().width() - 22);
+    mapCrs->setText(label);
+    mapCrs->setAccessibleName(mapCrsDisplayName);
+    mapCrs->setToolTip(QStringLiteral("<qt>") + mapCrsDisplayName.toHtmlEscaped() + QStringLiteral("<br>设置画布坐标系；保留当前区域，不改变图层请求坐标系。</qt>"));
+}
+QString MainWindow::GetMapReport() const
+{
+    auto result = controller->GetStatusText();
+    const auto frame = controller->GetFrame();
+    if (!frame || !controller->IsFrameCurrent())
+    {
+        return result;
+    }
+    for (const auto& layer : frame->GetMetadata().layers)
+    {
+        if (layer.status.IsSuccess() || !layer.source)
+        {
+            continue;
+        }
+        result += QStringLiteral("\n\n%1（实例 %2）：%3").arg(QString::fromStdString(layer.source->GetDisplayName())).arg(layer.source->GetInstanceId()).arg(QString::fromStdString(layer.status.GetDiagnostic()));
+    }
+    return result;
+}
+void MainWindow::ShowMapReport()
+{
+    if (statusReport)
+    {
+        statusReport->setPlainText(GetMapReport());
+        const auto dialog = statusReport->window();
+        dialog->show();
+        dialog->raise();
+        dialog->activateWindow();
+        return;
+    }
+    const auto dialog = new QDialog(this);
+    dialog->setWindowTitle(QStringLiteral("地图状态详情"));
+    dialog->resize(540, 310);
+    const auto page = CreateWorkbenchDialogPage(dialog, UiIcon::Information, QStringLiteral("当前地图状态"));
+    statusReport = new QPlainTextEdit(dialog);
+    statusReport->setObjectName(QStringLiteral("mapReportText"));
+    statusReport->setAccessibleName(QStringLiteral("地图状态与原因"));
+    statusReport->setReadOnly(true);
+    statusReport->setPlainText(GetMapReport());
+    page.body->addWidget(statusReport, 1);
+    const auto buttons = new QDialogButtonBox(QDialogButtonBox::Close, dialog);
+    buttons->button(QDialogButtonBox::Close)->setText(QStringLiteral("关闭"));
+    connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::hide);
+    page.footer->addWidget(buttons);
+    dialog->show();
 }
 void MainWindow::RestoreLayerSelection()
 {
@@ -787,7 +1159,7 @@ void MainWindow::RestoreLayerSelection()
 }
 void MainWindow::AddCurrentSelection()
 {
-    const auto selection = browserModel->GetSelection(BrowserSourceIndex(browser->currentIndex()));
+    const auto selection = browserModel->GetLayerInput(BrowserSourceIndex(browser->currentIndex()));
     if (selection.IsSuccess())
     {
         AddSelection(*selection.GetValue());
@@ -799,6 +1171,12 @@ void MainWindow::AddCurrentSelection()
 }
 void MainWindow::AddWithOptions()
 {
+    const auto context = browserModel->DescribeItem(BrowserSourceIndex(browser->currentIndex()));
+    if (context.isWmts || context.isArcLayer)
+    {
+        ExecuteBrowserCommand(BrowserCommand::AddWithOptions, context);
+        return;
+    }
     const auto selected = browserModel->GetSelection(BrowserSourceIndex(browser->currentIndex()));
     if (!selected.IsSuccess())
     {
@@ -814,13 +1192,26 @@ void MainWindow::AddWithOptions()
         }
     }
 }
-Status MainWindow::AddSelection(const WmsLayerSelection& selection)
+Status MainWindow::AddSelection(const BrowserLayerInput& input, const std::optional<std::uint64_t> insertBelow)
 {
-    const auto result = controller->AddLayer(selection);
-    if (result.GetCode() != StatusCode::NotReady || controller->GetScene() || controller->GetPhysicalSize().isEmpty() || !selection.source)
+    if (const auto* selection = std::get_if<WmsLayerSelection>(&input); selection && WmsLayerDialog::NeedsDimensionChoice(*selection))
+    {
+        WmsLayerDialog dialog(*selection, this);
+        return dialog.exec() == QDialog::Accepted ? AddSelection(dialog.GetSelection(), insertBelow) : Status::Error(StatusCode::Canceled, OperationStage::Validation, "已取消 WMS 维度选择");
+    }
+    if (const auto* wmts = std::get_if<WmtsLayerSelection>(&input))
+    {
+        auto chosen = *wmts;
+        return ChooseWmtsLayer(chosen, this, false) ? controller->AddLayer(chosen, insertBelow) : Status::Error(StatusCode::Canceled, OperationStage::Validation, "已取消 WMTS 图层选择");
+    }
+    bool needsExplicitExtent = false;
+    const auto result = controller->AddLayer(input, insertBelow, &needsExplicitExtent);
+    const auto* wms = std::get_if<WmsLayerSelection>(&input);
+    if (!needsExplicitExtent || controller->GetScene() || controller->GetPhysicalSize().isEmpty() || !wms || !wms->source)
     {
         return result;
     }
+    const auto& selection = *wms;
     const auto& candidates = selection.source->GetCrsCandidates();
     const auto found = std::find_if(candidates.begin(), candidates.end(), [&](const WmsCrsCandidate& candidate)
                                     {
@@ -841,7 +1232,7 @@ Status MainWindow::AddSelection(const WmsLayerSelection& selection)
         return view.GetStatus();
     }
     const auto accepted = controller->ApplyView(*view.GetValue());
-    return accepted.IsSuccess() ? controller->AddLayer(selection) : accepted;
+    return accepted.IsSuccess() ? controller->AddLayer(selection, insertBelow) : accepted;
 }
 void MainWindow::EditMapView()
 {
@@ -964,7 +1355,7 @@ void MainWindow::ExecuteBrowserCommand(const BrowserCommand command, const Brows
     }
     else if (command == BrowserCommand::Connect || command == BrowserCommand::Stop)
     {
-        const auto status = command == BrowserCommand::Stop ? controller->CancelDiscovery(current.connectionId) : controller->DiscoverConnection(current.connectionId);
+        const auto status = current.isArcResource ? (command == BrowserCommand::Stop ? controller->CancelArcResource(current.connectionId, current.arcUrl) : controller->DiscoverArcResource(current.connectionId, current.arcUrl)) : command == BrowserCommand::Stop ? controller->CancelDiscovery(current.connectionId) : controller->DiscoverConnection(current.connectionId);
         if (!status.IsSuccess())
         {
             ShowNotice(QString::fromStdString(status.GetDiagnostic()));
@@ -982,7 +1373,7 @@ void MainWindow::ExecuteBrowserCommand(const BrowserCommand command, const Brows
     }
     else
     {
-        const auto selection = browserModel->GetSelection(index);
+        const auto selection = browserModel->GetLayerInput(index);
         if (!selection.IsSuccess())
         {
             ShowNotice(QString::fromStdString(selection.GetStatus().GetDiagnostic()));
@@ -991,7 +1382,36 @@ void MainWindow::ExecuteBrowserCommand(const BrowserCommand command, const Brows
         auto selected = *selection.GetValue();
         if (command == BrowserCommand::AddWithOptions)
         {
-            WmsLayerDialog dialog(selected, this);
+            if (auto* arcGis = std::get_if<ArcGisLayerSelection>(&selected))
+            {
+                if (ChooseArcGisLayer(*arcGis, this))
+                {
+                    const auto status = controller->AddLayer(selected);
+                    if (!status.IsSuccess())
+                    {
+                        ShowNotice(QString::fromStdString(status.GetDiagnostic()));
+                    }
+                }
+                return;
+            }
+            if (auto* wmts = std::get_if<WmtsLayerSelection>(&selected))
+            {
+                if (ChooseWmtsLayer(*wmts, this, true))
+                {
+                    const auto status = controller->AddLayer(selected);
+                    if (!status.IsSuccess())
+                    {
+                        ShowNotice(QString::fromStdString(status.GetDiagnostic()));
+                    }
+                }
+                return;
+            }
+            const auto* wms = std::get_if<WmsLayerSelection>(&selected);
+            if (!wms)
+            {
+                return;
+            }
+            WmsLayerDialog dialog(*wms, this);
             if (dialog.exec() != QDialog::Accepted)
             {
                 return;
@@ -1009,11 +1429,11 @@ void MainWindow::ExecuteBrowserCommand(const BrowserCommand command, const Brows
 void MainWindow::ActivateBrowserItem(const QModelIndex& index)
 {
     const auto context = browserModel->DescribeItem(BrowserSourceIndex(index));
-    if (context.kind == BrowserNodeKind::Layer)
+    if (context.kind == BrowserNodeKind::Layer || (context.kind == BrowserNodeKind::Connection && context.rootProtocol == ConnectionProtocol::Xyz))
     {
         ExecuteBrowserCommand(BrowserCommand::AddLayer, context);
     }
-    else if (context.kind == BrowserNodeKind::Connection && context.backendSupported && !context.hasSource && !context.isLoading)
+    else if ((context.kind == BrowserNodeKind::Connection || context.isArcResource) && context.backendSupported && !context.hasSource && !context.isLoading)
     {
         ExecuteBrowserCommand(BrowserCommand::Connect, context);
     }
@@ -1177,11 +1597,25 @@ void MainWindow::closeEvent(QCloseEvent* event)
         }
     }
     closing = true;
+    identifyPanel->Stop();
     controller->PrepareClose();
     setEnabled(false);
     UpdateMapActions();
     UpdateBrowserSelection();
-    ShowNotice(QStringLiteral("正在关闭地图工作并等待后台释放……"));
+    QString closingNotice = QStringLiteral("正在关闭地图工作并等待后台释放……");
+    if (layoutInitialized)
+    {
+        const auto current = saveState(1);
+        if (current != initialLayout)
+        {
+            const auto saved = layoutStore.Save(current);
+            if (!saved.IsSuccess())
+            {
+                closingNotice = QStringLiteral("工作台布局未保存：") + saved.diagnostic;
+            }
+        }
+    }
+    ShowNotice(closingNotice);
     closeHandle = runtime->Close();
     const auto timer = new QTimer(this);
     timer->setInterval(10);

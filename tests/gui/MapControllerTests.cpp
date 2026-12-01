@@ -156,7 +156,7 @@ private slots:
         const auto secondAdded = controller.AddLayer(GuiFixture::Select(second, "EPSG:4326"));
         QVERIFY2(secondAdded.IsSuccess(), secondAdded.GetDiagnostic().c_str());
         QCOMPARE(controller.GetScene()->view.crs, target);
-        QCOMPARE(controller.GetScene()->layers[1].source->GetSelection().crsIdentifier, std::string("EPSG:4326"));
+        QCOMPARE(controller.GetScene()->layers[1].source->GetWmsSelection()->crsIdentifier, std::string("EPSG:4326"));
         QVERIFY(WaitFrame(controller));
         QCOMPARE(fixture.RequestCount(QStringLiteral("/scene/red/map")), 2u);
         QCOMPARE(fixture.RequestCount(QStringLiteral("/scene/blue/map")), 1u);
@@ -453,7 +453,7 @@ private slots:
                                 5000));
         QVERIFY(browser.GetSource(connection.id) != first);
         QCOMPARE(controller.GetScene()->layers[0].source, instance);
-        QCOMPARE(instance->GetSelection().source, first);
+        QCOMPARE(instance->GetWmsSelection()->source, first);
         controller.UpdateConnections({});
         QCOMPARE(controller.GetScene()->layers[0].source, instance);
         QVERIFY(controller.Refresh().IsSuccess());

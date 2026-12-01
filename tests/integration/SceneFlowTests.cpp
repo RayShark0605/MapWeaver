@@ -10,7 +10,7 @@ TEST_CASE("TwoConnectionsTwoInstances")
     SceneFixture fixture;
     const auto black = fixture.Layer("black");
     const auto red = fixture.Layer("red");
-    const auto duplicate = fixture.core->state->CreateLayerSource(red->GetSelection());
+    const auto duplicate = fixture.core->state->CreateLayerSource(*red->GetWmsSelection());
     REQUIRE(duplicate.IsSuccess());
     auto scene = fixture.Scene(black);
     scene.layers.push_back({red, true});
@@ -38,8 +38,8 @@ TEST_CASE("TwoConnectionsTwoInstances")
     const auto next = fixture.Frame(scene);
     CHECK(next->GetMetadata().generation == metadata.generation + 1);
     CHECK(fixture.server.RequestCount("/scene/red/map") == 3);
-    CHECK(black->GetSelection().crsIdentifier == "EPSG:4326");
-    CHECK(red->GetSelection().source != black->GetSelection().source);
+    CHECK(black->GetWmsSelection()->crsIdentifier == "EPSG:4326");
+    CHECK(red->GetWmsSelection()->source != black->GetWmsSelection()->source);
 }
 
 TEST_CASE("InvalidWarpGridRejectedBeforeNetwork")
@@ -144,7 +144,7 @@ TEST_CASE("SceneNonWhitelistEngineeringAndActualReorder")
         scene.view.grid.transform = {{1000.0, 20.0, 0.0, 2000.0, 0.0, -15.0}};
         const auto frame = fixture.Frame(scene);
         CHECK(frame->GetMetadata().view.crs == layer->GetCrs());
-        CHECK(frame->GetMetadata().layers[0].source->GetSelection().crsIdentifier == identifier);
+        CHECK(frame->GetMetadata().layers[0].source->GetWmsSelection()->crsIdentifier == identifier);
     }
     const auto pattern = fixture.Layer("pattern");
     auto scene = fixture.Scene(pattern);

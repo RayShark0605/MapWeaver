@@ -276,7 +276,7 @@ bool ParseFixedDuration(const std::string& text, Decimal& number)
     number = {total, -6};
     return lastOrder >= 0;
 }
-bool HasIntervalDefault(const std::string& item, const WmsDimension& dimension)
+bool HasIntervalValue(const std::string& item, const WmsDimension& dimension, const std::string& value)
 {
     const auto first = item.find('/');
     const auto second = first == std::string::npos ? std::string::npos : item.find('/', first + 1);
@@ -284,7 +284,7 @@ bool HasIntervalDefault(const std::string& item, const WmsDimension& dimension)
     {
         return false;
     }
-    const std::array<std::string, 4> text{{item.substr(0, first), item.substr(first + 1, second - first - 1), item.substr(second + 1), dimension.defaultValue}};
+    const std::array<std::string, 4> text{{item.substr(0, first), item.substr(first + 1, second - first - 1), item.substr(second + 1), value}};
     std::array<Decimal, 4> numbers{};
     for (std::size_t index = 0; index < text.size(); index++)
     {
@@ -300,20 +300,30 @@ bool HasIntervalDefault(const std::string& item, const WmsDimension& dimension)
 
 bool HasUsableDimensionDefault(const WmsDimension& dimension)
 {
-    if (!dimension.hasDefault || dimension.defaultValue.empty() || dimension.defaultValue.find_first_of(",/\r\n\t ") != std::string::npos)
+    return dimension.hasDefault && dimension.AcceptsSingleValue(dimension.defaultValue, false);
+}
+} // namespace detail
+
+bool WmsDimension::AcceptsSingleValue(const std::string& value, const bool allowServerNearest) const
+{
+    if (value.empty() || value.size() > 65536 || value.find_first_of(",/") != std::string::npos || std::any_of(value.begin(), value.end(), [](const unsigned char character) { return character < 32 || character == 127; }))
     {
         return false;
     }
-    if (dimension.defaultValue == "current")
+    if (value == "current")
     {
-        return dimension.current;
+        return current;
     }
+    detail::Decimal number;
+    const auto parseScalar = [&](const std::string& text) { return units == "ISO8601" ? detail::ParseUtcTime(text, number) : detail::ParseDecimal(text, number); };
+    const bool delegateNearest = allowServerNearest && nearestValue && parseScalar(value);
     std::size_t offset = 0;
-    while (offset <= dimension.domain.size())
+    while (offset <= domain.size())
     {
-        const auto end = dimension.domain.find(',', offset);
-        const auto item = TrimDimension(dimension.domain.substr(offset, end == std::string::npos ? std::string::npos : end - offset));
-        if (item == dimension.defaultValue || HasIntervalDefault(item, dimension))
+        const auto end = domain.find(',', offset);
+        const auto item = detail::TrimDimension(domain.substr(offset, end == std::string::npos ? std::string::npos : end - offset));
+        const auto slash = item.find('/');
+        if (item == value || detail::HasIntervalValue(item, *this, value) || (delegateNearest && (slash == std::string::npos ? parseScalar(item) : detail::HasIntervalValue(item, *this, item.substr(0, slash)))))
         {
             return true;
         }
@@ -325,5 +335,4 @@ bool HasUsableDimensionDefault(const WmsDimension& dimension)
     }
     return false;
 }
-} // namespace detail
 } // namespace mapweaver

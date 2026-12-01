@@ -46,6 +46,45 @@ TEST_CASE("LinearNotEncodedBlend")
     CHECK(planes.white == std::vector<std::uint8_t>{188, 0, 0, 255});
 }
 
+TEST_CASE("ProfiledLinearSamplesAreNotQuantizedOrPremultipliedAgain")
+{
+    ImageFixture fixture;
+    const auto converted = MakeLinearImage(2, 1, fixture.ledger, fixture.limits);
+    const auto composite = MakeLinearImage(2, 1, fixture.ledger, fixture.limits);
+    REQUIRE(converted.IsSuccess());
+    REQUIRE(composite.IsSuccess());
+    const auto& input = *converted.GetValue();
+    input->pixels = {0.60f, -0.02f, 0.05f, 0.50f, 0.10f, 0.25f, 0.40f, 1.0f};
+    RgbaImage layer;
+    layer.width = 2;
+    layer.height = 1;
+    layer.linear = input;
+    // 同时提供故意不同的编码字节，检验已校色源绝不走原字节捷径。
+    layer.pixels.assign(8, 30);
+    DirectGridPlan grid;
+    grid.requestGrid.numColumns = 2;
+    grid.requestGrid.numRows = 1;
+    grid.reverseColumns = true;
+    REQUIRE(HasSourcePixelPlane(layer));
+    const auto& target = *composite.GetValue();
+    REQUIRE(CompositeImage(*target, layer, grid, fixture.context).IsSuccess());
+    CHECK(target->pixels == std::vector<float>{0.10f, 0.25f, 0.40f, 1.0f, 0.60f, -0.02f, 0.05f, 0.50f});
+    PixelOutputs outputs;
+    outputs.rgbaFloat32 = true;
+    const auto result = BuildPixelPlanes(target, outputs, nullptr, fixture.ledger, fixture.context);
+    REQUIRE(result.IsSuccess());
+    CHECK((*result.GetValue())->colorClipped);
+    CHECK((*result.GetValue())->rgba8[4] == 255);
+    CHECK((*result.GetValue())->rgba8[5] == 0);
+    CHECK((*result.GetValue())->rgba8[7] == 128);
+    CHECK((*result.GetValue())->linear->pixels[4] > (*result.GetValue())->linear->pixels[7]);
+    CHECK((*result.GetValue())->linear->pixels[5] < 0.0f);
+    CHECK_FALSE(ReorderImage(layer, 2, 1, grid, fixture.ledger, fixture.context).IsSuccess());
+    CHECK_FALSE(BuildPixelPlanes(target, outputs, std::make_shared<RgbaImage>(layer), fixture.ledger, fixture.context).IsSuccess());
+    layer.width = 3;
+    CHECK_FALSE(HasSourcePixelPlane(layer));
+}
+
 TEST_CASE("WhitePlaneAndLosslessHiddenColorAreIndependent")
 {
     ImageFixture fixture;

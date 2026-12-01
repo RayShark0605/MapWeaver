@@ -15,5 +15,6 @@ struct ViewSpec
     std::shared_ptr<const CrsSnapshot> crs;
     PixelGrid grid;
     DisplayAxisMapping displayMapping;
+    double displayPixelRatio = 1.0; ///< 一个逻辑显示像素对应的物理像素数；用于明确配置逻辑分辨率的 XYZ 网格选级，不改变物理网格、其他服务的 LOD 或请求 DPI。
 };
 } // namespace mapweaver

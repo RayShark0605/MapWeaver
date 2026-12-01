@@ -1,5 +1,6 @@
 #include "WmsSource.h"
 #include "../http/HttpTransport.h"
+#include "../http/ConnectionAuth.h"
 #include <limits>
 
 namespace mapweaver
@@ -35,6 +36,14 @@ Result<std::shared_ptr<TaskHandle>> RuntimeState::DiscoverWms(const std::uint64_
     {
         return Output::Failure(reserved.GetStatus());
     }
+    if (!ConnectionAuthAccess::BelongsTo(connection.authentication, ownerIdentity))
+    {
+        return invalid(StatusCode::InvalidArgument);
+    }
+    if (connection.authentication && connection.authentication->IsRevoked())
+    {
+        return invalid(StatusCode::CredentialRevoked);
+    }
     const auto validation = ValidateWmsConnection(connection, options.budgetLimits);
     if (!validation.IsSuccess())
     {
@@ -56,6 +65,10 @@ Result<std::shared_ptr<TaskHandle>> RuntimeState::DiscoverWms(const std::uint64_
     }
     WorkRequest request;
     request.kind = TaskOutcomeKind::WmsSource;
+    if (connection.authentication)
+    {
+        request.resourceIdentities.push_back(connection.authentication);
+    }
     request.execute = [connection, sourceId, inputLease = *reserved.GetValue(), locations = options.resourceLocations, limits = options.budgetLimits, identity = ownerIdentity, workLedger = ledger](const WorkContext& context)
     {
         const auto trust = HttpTrustStore::Open(locations, workLedger);
@@ -81,6 +94,7 @@ Result<std::shared_ptr<TaskHandle>> RuntimeState::DiscoverWms(const std::uint64_
             http.url = url;
             http.allowHttp = connection.allowHttp;
             http.sourceId = sourceId;
+            http.authentication = connection.authentication;
             http.trustStore = trust;
             http.stop = networkContext.stop;
             http.deadline = networkContext.deadline;

@@ -114,12 +114,12 @@ public:
         }
         return {};
     }
-    unsigned RequestCount(const QString& route) const
+    unsigned RequestCount(const QString& route, const QString& service = {}) const
     {
         unsigned count = 0;
         for (const auto& request : Requests())
         {
-            if (request.value(QStringLiteral("route")).toString() == route)
+            if (request.value(QStringLiteral("route")).toString() == route && (service.isEmpty() || QueryValue(request, QStringLiteral("SERVICE")).compare(service, Qt::CaseInsensitive) == 0))
             {
                 count++;
             }

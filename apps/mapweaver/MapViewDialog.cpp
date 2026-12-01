@@ -1,4 +1,5 @@
 #include "MapViewDialog.h"
+#include "WorkbenchChrome.h"
 #include "MapController.h"
 #include <QComboBox>
 #include <QDialogButtonBox>
@@ -22,12 +23,14 @@ MapViewDialog::MapViewDialog(MapController* inputController, std::shared_ptr<Map
 {
     setWindowTitle(QStringLiteral("高级显示范围"));
     resize(620, 540);
-    const auto layout = new QVBoxLayout(this);
-    const auto explanation = new QLabel(QStringLiteral("这里只用于明确输入高级显示范围。日常切换请使用“画布坐标系”，自动保留当前区域。\n不改任何来源路径中的请求CRS。\n缺少可靠声明范围时请明确输入；不同坐标参考不能用旧范围数值或四角变换代替。"), this);
+    const auto page = CreateWorkbenchDialogPage(this, UiIcon::FullExtent, QStringLiteral("精确设置显示范围"));
+    const auto layout = page.body;
+    const auto explanation = new QLabel(QStringLiteral("先校验坐标系，再按其轴与单位输入边界。仅切换坐标系时，请用“画布坐标系”。"), this);
     explanation->setTextFormat(Qt::PlainText);
     explanation->setWordWrap(true);
     layout->addWidget(explanation);
     const auto form = new QFormLayout();
+    ConfigureWorkbenchForm(form);
     dialect = new QComboBox(this);
     dialect->setObjectName(QStringLiteral("targetCrsDialect"));
     dialect->addItem(QStringLiteral("权威标识（例如 EPSG:32650）"), static_cast<int>(CrsDialect::Authority));
@@ -38,10 +41,12 @@ MapViewDialog::MapViewDialog(MapController* inputController, std::shared_ptr<Map
     layout->addLayout(form);
     definition = new QPlainTextEdit(this);
     definition->setObjectName(QStringLiteral("targetCrsDefinition"));
+    definition->setAccessibleName(QStringLiteral("坐标系定义"));
+    definition->setTabChangesFocus(true);
     definition->setPlaceholderText(QStringLiteral("输入准确标识或完整二维CRS定义；UTF-8最多64KiB。"));
     definition->setMaximumHeight(150);
     layout->addWidget(definition);
-    resolve = new QPushButton(QStringLiteral("由核心校验CRS"), this);
+    resolve = new QPushButton(QStringLiteral("校验坐标系"), this);
     resolve->setObjectName(QStringLiteral("resolveTargetCrs"));
     layout->addWidget(resolve);
     axes = new QLabel(this);
@@ -50,6 +55,7 @@ MapViewDialog::MapViewDialog(MapController* inputController, std::shared_ptr<Map
     axes->setWordWrap(true);
     layout->addWidget(axes);
     const auto extentForm = new QFormLayout();
+    ConfigureWorkbenchForm(extentForm);
     const QStringList names{QStringLiteral("viewMinX"), QStringLiteral("viewMinY"), QStringLiteral("viewMaxX"), QStringLiteral("viewMaxY")};
     const QStringList labels{QStringLiteral("显示X最小值"), QStringLiteral("显示Y最小值"), QStringLiteral("显示X最大值"), QStringLiteral("显示Y最大值")};
     for (std::size_t index = 0; index < extentEditors.size(); index++)
@@ -72,7 +78,9 @@ MapViewDialog::MapViewDialog(MapController* inputController, std::shared_ptr<Map
     layout->addWidget(diagnostic);
     buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     buttons->setObjectName(QStringLiteral("viewButtons"));
-    layout->addWidget(buttons);
+    buttons->button(QDialogButtonBox::Ok)->setText(QStringLiteral("应用范围"));
+    buttons->button(QDialogButtonBox::Cancel)->setText(QStringLiteral("取消"));
+    page.footer->addWidget(buttons);
     timer = new QTimer(this);
     timer->setInterval(20);
     connect(timer, &QTimer::timeout, this, &MapViewDialog::PollResolve);

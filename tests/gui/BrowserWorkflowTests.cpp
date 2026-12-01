@@ -181,10 +181,14 @@ class BrowserWorkflowTests final : public QObject
         QVERIFY(popupSeen && draftKept);
         QCOMPARE(model->FindConnection(original.id)->url, original.url);
         QCOMPARE(model->GetSource(original.id), source);
-        QCOMPARE(fixture.RequestCount(route), 1U);
+        QTRY_COMPARE_WITH_TIMEOUT(fixture.RequestCount(route, QStringLiteral("WMS")), 1U, 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(fixture.RequestCount(route, QStringLiteral("WMTS")), 1U, 5000);
+        QCOMPARE(fixture.RequestCount(route), 2U);
         EditConnection(window, original.name, original.url);
         QCOMPARE(model->GetSource(original.id), source);
-        QCOMPARE(fixture.RequestCount(route), 1U);
+        QTRY_COMPARE_WITH_TIMEOUT(fixture.RequestCount(route, QStringLiteral("WMS")), 1U, 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(fixture.RequestCount(route, QStringLiteral("WMTS")), 1U, 5000);
+        QCOMPARE(fixture.RequestCount(route), 2U);
         window.close();
         QVERIFY(fixture.Close());
     }
@@ -295,7 +299,9 @@ class BrowserWorkflowTests final : public QObject
         const auto id = CreateConnection(window, fixture.Url(route), QStringLiteral("自动读取"));
         const auto model = window.findChild<ServiceBrowserModel*>();
         QTRY_VERIFY_WITH_TIMEOUT(model->GetSource(id), 5000);
-        QCOMPARE(fixture.RequestCount(route), 1U);
+        QTRY_COMPARE_WITH_TIMEOUT(fixture.RequestCount(route, QStringLiteral("WMS")), 1U, 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(fixture.RequestCount(route, QStringLiteral("WMTS")), 1U, 5000);
+        QCOMPARE(fixture.RequestCount(route), 2U);
         QVERIFY(window.findChild<MapController*>()->GetScene() == nullptr);
         const auto view = window.findChild<QTreeView*>(QStringLiteral("serviceBrowser"));
         QVERIFY(view->isExpanded(ViewIndex(*view, ConnectionIndex(*model, id))));
@@ -318,10 +324,14 @@ class BrowserWorkflowTests final : public QObject
         const auto original = model->GetSource(id);
         EditConnection(window, QStringLiteral("仅改名称"), url);
         QCOMPARE(model->GetSource(id), original);
-        QCOMPARE(fixture.RequestCount(route), 1U);
+        QTRY_COMPARE_WITH_TIMEOUT(fixture.RequestCount(route, QStringLiteral("WMS")), 1U, 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(fixture.RequestCount(route, QStringLiteral("WMTS")), 1U, 5000);
+        QCOMPARE(fixture.RequestCount(route), 2U);
         EditConnection(window, QStringLiteral("改变地址"), url + QStringLiteral("?revision=2"));
         QTRY_VERIFY_WITH_TIMEOUT(model->GetSource(id) && model->GetSource(id) != original, 5000);
-        QCOMPARE(fixture.RequestCount(route), 2U);
+        QTRY_COMPARE_WITH_TIMEOUT(fixture.RequestCount(route, QStringLiteral("WMS")), 2U, 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(fixture.RequestCount(route, QStringLiteral("WMTS")), 2U, 5000);
+        QCOMPARE(fixture.RequestCount(route), 4U);
         window.close();
         QVERIFY(fixture.Close());
     }
@@ -338,7 +348,7 @@ class BrowserWorkflowTests final : public QObject
             QVERIFY(controller->DiscoverConnection(slow).IsSuccess());
         }
         QTRY_VERIFY_WITH_TIMEOUT(controller->IsDiscovering(slow), 5000);
-        QTRY_COMPARE_WITH_TIMEOUT(fixture.RequestCount(QStringLiteral("/wms/slow-capabilities")), 1U, 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(fixture.RequestCount(QStringLiteral("/wms/slow-capabilities"), QStringLiteral("WMS")), 1U, 5000);
         QVERIFY(controller->CancelDiscovery(slow).IsSuccess());
         const auto model = window.findChild<ServiceBrowserModel*>();
         QCOMPARE(model->GetDiscoveryStatus(slow).GetCode(), StatusCode::Canceled);

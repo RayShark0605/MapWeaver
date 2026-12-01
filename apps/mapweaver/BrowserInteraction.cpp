@@ -15,9 +15,20 @@ QVector<BrowserAction> GetBrowserActions(const BrowserItemContext& context)
         const auto group = context.rootProtocol == ConnectionProtocol::Wms ? QStringLiteral("WMS/WMTS") : GetConnectionProtocolName(context.rootProtocol);
         actions.push_back({BrowserCommand::NewConnection, QStringLiteral("新建%1连接…").arg(group)});
     }
-    else if (context.kind == BrowserNodeKind::Connection)
+    else if (context.isArcResource && context.kind != BrowserNodeKind::Connection)
     {
         if (context.backendSupported)
+        {
+            actions.push_back({context.isLoading ? BrowserCommand::Stop : BrowserCommand::Connect, context.isLoading ? QStringLiteral("停止读取") : context.hasSource ? QStringLiteral("刷新此目录或服务") : QStringLiteral("读取服务资源")});
+        }
+    }
+    else if (context.kind == BrowserNodeKind::Connection)
+    {
+        if (context.rootProtocol == ConnectionProtocol::Xyz)
+        {
+            actions.push_back({BrowserCommand::AddLayer, QStringLiteral("添加到地图")});
+        }
+        else if (context.backendSupported)
         {
             actions.push_back(context.isLoading ? BrowserAction{BrowserCommand::Stop, QStringLiteral("停止读取")} : BrowserAction{BrowserCommand::Connect, context.hasSource ? QStringLiteral("刷新连接") : context.status.GetCode() == StatusCode::Canceled ? QStringLiteral("重新连接")
                                                                                                                                                                                                         : context.status.GetCode() == StatusCode::NotReady   ? QStringLiteral("连接")

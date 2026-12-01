@@ -1,9 +1,12 @@
 #include "RuntimeState.h"
+#include "LayerSourceRecord.h"
 #include "SceneExecution.h"
 #include "../crs/CrsResolver.h"
 #include "../http/NativeMemory.h"
 #include "../http/HttpTransport.h"
+#include "../http/ConnectionAuth.h"
 #include "../http/ProxyState.h"
+#include "../arcgis/OAuthRefreshMaterial.h"
 
 #include <algorithm>
 #include <limits>
@@ -360,7 +363,8 @@ Result<std::shared_ptr<TaskHandle>> RuntimeState::Submit(const std::uint64_t ses
     task->event = std::make_shared<EventRecord>();
     task->event->lease = task->lease;
     task->event->gate = task->gate;
-    task->event->belongsToMap = request.replacesMapIntent;
+    task->event->belongsToMap = request.replacesMapIntent || request.kind == TaskOutcomeKind::Identify;
+    task->event->belongsToIdentify = request.kind == TaskOutcomeKind::Identify;
     task->request = std::move(request);
     auto facade = std::shared_ptr<TaskHandle>(new TaskHandle(shared_from_this(), task));
     // 二次检查和实际提交共用同一线性化点；失败只释放未入场的准备对象。
@@ -377,6 +381,12 @@ Result<std::shared_ptr<TaskHandle>> RuntimeState::Submit(const std::uint64_t ses
     {
         return Result<std::shared_ptr<TaskHandle>>::Failure(Failure(StatusCode::IdentityExhausted));
     }
+    const bool identifying = task->request.kind == TaskOutcomeKind::Identify;
+    if (identifying && (!task->request.identifyFrame || session->publishedFrame.lock() != task->request.identifyFrame))
+    {
+        return Result<std::shared_ptr<TaskHandle>>::Failure(Failure(StatusCode::InvalidArgument));
+    }
+    task->request.identifyFrame.reset();
     task->taskId = lastTaskId + 1;
     task->event->notification.sessionId = sessionId;
     task->event->notification.taskId = task->taskId;
@@ -392,12 +402,19 @@ Result<std::shared_ptr<TaskHandle>> RuntimeState::Submit(const std::uint64_t ses
         {
             return Result<std::shared_ptr<TaskHandle>>::Failure(Failure(StatusCode::NoScene));
         }
+        for (const auto& layer : job->scene->spec.layers)
+        {
+            if (layer.isVisible && layer.source && LayerSourceAccess::Read(*layer.source).authentication)
+            {
+                task->request.resourceIdentities.push_back(LayerSourceAccess::Read(*layer.source).authentication);
+            }
+        }
         job->metadata.sessionId = sessionId;
         job->metadata.taskId = task->taskId;
         job->metadata.generation = task->event->notification.generation;
     }
     task->admitted = std::chrono::steady_clock::now();
-    task->deadline = task->admitted + (task->request.replacesMapIntent ? options.budgetLimits.viewDeadline : options.budgetLimits.metadataDeadline);
+    task->deadline = task->admitted + (task->request.replacesMapIntent ? options.budgetLimits.viewDeadline : identifying ? options.budgetLimits.identifyDeadline : options.budgetLimits.metadataDeadline) + task->request.browserWait;
     task->stageDeadline = std::min(task->deadline, task->admitted + options.budgetLimits.queueTimeout);
     const auto queued = scheduler.Enqueue(sessionId, task->taskId, task->request.priority, task->request.domain);
     if (!queued.IsSuccess())
@@ -407,6 +424,17 @@ Result<std::shared_ptr<TaskHandle>> RuntimeState::Submit(const std::uint64_t ses
     tasks.push_back(task); // vector已按任务上限预留，无新的容器分配。
     lastTaskId++;
     session->value.numActiveTasks++;
+    if (identifying || task->request.replacesMapIntent)
+    {
+        session->currentIdentifyId = identifying ? task->taskId : 0;
+        for (const auto& old : tasks)
+        {
+            if (old != task && old->session == session && old->request.kind == TaskOutcomeKind::Identify)
+            {
+                StopTaskLocked(old, StatusCode::Canceled);
+            }
+        }
+    }
     if (task->request.replacesMapIntent)
     {
         if (task->request.sceneJob)
@@ -414,6 +442,7 @@ Result<std::shared_ptr<TaskHandle>> RuntimeState::Submit(const std::uint64_t ses
             session->scene = task->request.sceneJob->scene;
             task->request.sceneJob.reset(); // 实际工作捕获继续拥有；不把可变工作缓冲留在任务门面。
         }
+        session->publishedFrame.reset();
         session->value.generation++;
         session->value.currentTaskId = task->taskId;
         for (const auto& old : tasks)
@@ -542,6 +571,15 @@ std::shared_ptr<CloseHandle> RuntimeState::Close()
 {
     const std::lock_guard<std::mutex> lock(mutex);
     closing = true;
+    for (const auto& weak : connectionIdentities)
+    {
+        const auto identity = weak.lock();
+        if (identity)
+        {
+            identity->Revoke();
+        }
+    }
+    connectionIdentities.clear();
     for (const auto& session : sessions)
     {
         CloseSessionLocked(session);
@@ -612,7 +650,7 @@ bool RuntimeState::IsEventEligibleLocked(const std::shared_ptr<BindingRecord>& b
     {
         return false;
     }
-    return !event->belongsToMap || event->notification.generation == binding->session->value.generation;
+    return (!event->belongsToMap || event->notification.generation == binding->session->value.generation) && (!event->belongsToIdentify || event->notification.taskId == binding->session->currentIdentifyId);
 }
 
 TicketResult RuntimeState::ExecuteTicket(const std::shared_ptr<TicketState>& ticket) noexcept
@@ -725,23 +763,56 @@ void RuntimeState::FinishLocked(const std::shared_ptr<TaskRecord>& task, WorkRes
     {
         return;
     }
+    std::unique_lock<std::mutex> authorization;
+    if (!task->request.resourceIdentities.empty())
+    {
+        authorization = std::unique_lock<std::mutex>(*authPublication);
+        if (std::any_of(task->request.resourceIdentities.begin(), task->request.resourceIdentities.end(), [](const auto& identity) { return identity->IsRevoked(); }))
+        {
+            result = WorkResult::Failure(task->request.kind, Status::Error(StatusCode::CredentialRevoked, OperationStage::Processing, "连接身份已撤销，未发布旧身份的结果"));
+        }
+        task->request.resourceIdentities.clear();
+    }
     if (result.kind != task->request.kind)
     {
         result = WorkResult::Failure(task->request.kind, Failure(StatusCode::InternalError, OperationStage::Processing));
     }
-    const bool hasValue = (result.kind == TaskOutcomeKind::WmsSource && result.wmsSource) || (result.kind == TaskOutcomeKind::Crs && result.crs) || (result.kind == TaskOutcomeKind::Frame && result.frame) || (result.kind == TaskOutcomeKind::Bounds && result.bounds) || (result.kind == TaskOutcomeKind::ViewBounds && result.viewBounds) || (result.kind == TaskOutcomeKind::CrsCatalog && result.crsCatalog) || (result.kind == TaskOutcomeKind::CrsMetadata && result.crsMetadata);
-    const bool partial = result.kind == TaskOutcomeKind::Frame && result.completionStatus.GetCode() == StatusCode::PartialResult && result.frame;
+    if (result.oauthRenewal && result.completionStatus.IsSuccess())
+    {
+        const auto installed = authorization.owns_lock() && task->gate->eligible && result.authentication ? ConnectionAuthAccess::PublishOAuthRenewal(*result.oauthRenewal, *result.authentication) : Failure(StatusCode::Canceled, OperationStage::Processing);
+        if (installed.IsSuccess())
+        {
+            result.authentication = result.oauthRenewal->original;
+        }
+        else
+        {
+            result = WorkResult::Failure(task->request.kind, installed);
+        }
+    }
+    const bool hasValue = (result.kind == TaskOutcomeKind::Authentication && result.authentication) || (result.kind == TaskOutcomeKind::Identify && result.identify) || (result.kind == TaskOutcomeKind::WmsSource && result.wmsSource) || (result.kind == TaskOutcomeKind::WmtsSource && result.wmtsSource) || (result.kind == TaskOutcomeKind::ArcGisSource && result.arcGisSource) || (result.kind == TaskOutcomeKind::Crs && result.crs) || (result.kind == TaskOutcomeKind::Frame && result.frame) || (result.kind == TaskOutcomeKind::Bounds && result.bounds) || (result.kind == TaskOutcomeKind::ViewBounds && result.viewBounds) || (result.kind == TaskOutcomeKind::CrsCatalog && result.crsCatalog) || (result.kind == TaskOutcomeKind::CrsMetadata && result.crsMetadata);
+    const bool partial = result.completionStatus.GetCode() == StatusCode::PartialResult && ((result.kind == TaskOutcomeKind::Frame && result.frame) || (result.kind == TaskOutcomeKind::Identify && result.identify));
     if ((result.completionStatus.IsSuccess() && !hasValue) || (result.completionStatus.GetCode() == StatusCode::PartialResult && !partial))
     {
         result = WorkResult::Failure(task->request.kind, Failure(StatusCode::InternalError, OperationStage::Processing));
     }
     task->outcome.kind = result.kind;
     task->outcome.completionStatus = std::move(result.completionStatus);
+    if (result.kind == TaskOutcomeKind::Identify)
+    {
+        task->outcome.identify = std::move(result.identify);
+    }
     if (task->outcome.completionStatus.IsSuccess() || partial)
     {
         task->outcome.wmsSource = std::move(result.wmsSource);
+        task->outcome.wmtsSource = std::move(result.wmtsSource);
+        task->outcome.arcGisSource = std::move(result.arcGisSource);
+        task->outcome.authentication = std::move(result.authentication);
         task->outcome.crs = std::move(result.crs);
         task->outcome.frame = std::move(result.frame);
+        if (task->outcome.frame && task->session->value.currentTaskId == task->taskId && task->gate->eligible)
+        {
+            task->session->publishedFrame = task->outcome.frame;
+        }
         task->outcome.bounds = std::move(result.bounds);
         task->outcome.viewBounds = std::move(result.viewBounds);
         task->outcome.crsCatalog = std::move(result.crsCatalog);
@@ -971,7 +1042,7 @@ bool RuntimeState::ContinueLocked(const std::shared_ptr<TaskRecord>& task, WorkR
     {
         return false;
     }
-    if (!result.completionStatus.IsSuccess() || result.kind != task->request.kind || (result.continueCpu && result.continueNetwork) || result.crs || result.wmsSource || result.frame || result.bounds)
+    if (!result.completionStatus.IsSuccess() || result.kind != task->request.kind || (result.continueCpu && result.continueNetwork) || result.crs || result.wmsSource || result.frame || result.bounds || result.identify)
     {
         result.completionStatus = Failure(StatusCode::InternalError, OperationStage::Processing);
         return false;
@@ -1173,6 +1244,17 @@ void RuntimeState::ControlLoop() noexcept
             {
                 httpTransport->Poll();
             }
+            for (auto pending = pendingBrowserReturns.begin(); pending != pendingBrowserReturns.end();)
+            {
+                if ((*pending)())
+                {
+                    pending = pendingBrowserReturns.erase(pending);
+                }
+                else
+                {
+                    pending++;
+                }
+            }
             if (CompleteNetworkOne() || CleanupOne() || PostOne())
             {
                 continue;
@@ -1194,7 +1276,11 @@ void RuntimeState::ControlLoop() noexcept
             {
                 break;
             }
-            const auto nextWake = httpTransport && !httpTransport->IsIdle() ? std::min(NextDeadlineLocked(), std::chrono::steady_clock::now() + std::chrono::milliseconds(5)) : NextDeadlineLocked();
+            auto nextWake = httpTransport && !httpTransport->IsIdle() ? std::min(NextDeadlineLocked(), std::chrono::steady_clock::now() + std::chrono::milliseconds(5)) : NextDeadlineLocked();
+            if (!pendingBrowserReturns.empty())
+            {
+                nextWake = std::min(nextWake, std::chrono::steady_clock::now() + std::chrono::milliseconds(20));
+            }
             changed.wait_until(lock, nextWake, [this, observedVersion]
                                {
                                    return changeVersion != observedVersion;

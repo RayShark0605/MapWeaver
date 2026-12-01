@@ -4,6 +4,7 @@
 #include <QDialog>
 
 class QComboBox;
+class QSpinBox;
 
 namespace mapweaver
 {
@@ -15,12 +16,15 @@ class WmsLayerDialog final : public QDialog
 public:
     explicit WmsLayerDialog(const WmsLayerSelection& initial, QWidget* parent = nullptr);
     WmsLayerSelection GetSelection() const;
+    static bool NeedsDimensionChoice(const WmsLayerSelection& selection);
 
 private:
     WmsLayerSelection initial;
     QComboBox* styles = nullptr;
     QComboBox* formats = nullptr;
     QComboBox* crs = nullptr;
+    QSpinBox* geoServerDpi = nullptr;
+    std::vector<QComboBox*> dimensionValues;
 };
 }
 }

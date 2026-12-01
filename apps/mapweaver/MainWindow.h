@@ -1,6 +1,8 @@
 #pragma once
 
 #include "ConnectionStore.h"
+#include "BrowserLayerInput.h"
+#include "WorkspaceLayoutStore.h"
 #include "BrowserInteraction.h"
 #include "ProxySettingsStore.h"
 #include <mapweaver/Runtime.h>
@@ -21,8 +23,11 @@ namespace mapweaver
 {
 namespace app
 {
+class ConnectionAccessManager;
+class ConnectionDialog;
 class MapController;
 class MapLayerModel;
+class IdentifyPanel;
 class MapWidget;
 class ServiceBrowserModel;
 class ServiceBrowserFilterModel;
@@ -37,6 +42,8 @@ public:
 
 protected:
     bool event(QEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
+    void showEvent(QShowEvent* event) override;
     void closeEvent(QCloseEvent* event) override;
 
 private:
@@ -65,17 +72,31 @@ private:
     void RestoreLayerSelection();
     void AddCurrentSelection();
     void AddWithOptions();
-    Status AddSelection(const WmsLayerSelection& selection);
+    Status AddSelection(const BrowserLayerInput& selection, std::optional<std::uint64_t> insertBelow = std::nullopt);
     void EditMapView();
     void EditAdvancedView();
     void EditProxySettings();
     void EditCustomCrs();
     void MoveSelectedLayer(int bottomToTopOffset);
     void RemoveSelectedLayer();
+    void KeepFloatingToolsOnScreen();
+    void ShowMapReport();
+    QString GetMapReport() const;
+    void UpdateCrsButtonLabel(); ///< 状态栏只显示能容纳的名称；完整值保留在提示与无障碍名称中。
     std::shared_ptr<Runtime> runtime;
     std::shared_ptr<MapSession> session;
     std::shared_ptr<CloseHandle> closeHandle;
     ConnectionStore store;
+    std::unique_ptr<ConnectionAccessManager> accessManager;
+    std::vector<ConnectionRecord> pendingCredentialDeletes, unpersistedCredentialFiles;
+    bool ActivateDraftAccess(ConnectionDialog& dialog);
+    void RetireAccess(const ConnectionRecord& record);
+    StoreResult PersistConnections();
+    WorkspaceLayoutStore layoutStore;
+    QString workspaceConfigPath;
+    QByteArray defaultLayout;
+    QByteArray initialLayout;
+    bool layoutInitialized = false;
     ProxySettingsStore proxyStore;
     std::unique_ptr<CustomCrsLibrary> customLibrary;
     QTreeView* browser = nullptr;
@@ -92,16 +113,25 @@ private:
     MapLayerModel* layerModel = nullptr;
     MapController* controller = nullptr;
     MapWidget* map = nullptr;
+    IdentifyPanel* identifyPanel = nullptr;
+    QWidget* canvasWelcome = nullptr;
+    QLabel* emptyLayersHint = nullptr;
     QPlainTextEdit* selectionDetails = nullptr;
     QLabel* mapStatus = nullptr;
+    QToolButton* mapRetry = nullptr;
+    QToolButton* mapStatusDetails = nullptr;
+    QPlainTextEdit* statusReport = nullptr;
     QLabel* connectionStoreStatus = nullptr;
     QLabel* mapCoordinates = nullptr;
     QToolButton* mapCrs = nullptr;
+    QString mapCrsDisplayName;
     QProgressBar* mapProgress = nullptr;
     QAction* discoverAction = nullptr;
     QAction* addLayerAction = nullptr;
     QAction* layerOptionsAction = nullptr;
     QAction* refreshAction = nullptr;
+    QAction* previousViewAction = nullptr;
+    QAction* nextViewAction = nullptr;
     QAction* cancelAction = nullptr;
     QAction* zoomInAction = nullptr;
     QAction* zoomOutAction = nullptr;

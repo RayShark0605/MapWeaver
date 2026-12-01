@@ -347,7 +347,7 @@ TEST_CASE("BestAvailableSceneReprojectsCgcs2000AndKeepsRequestCrs")
     CHECK(processing->operation.isBallpark);
     CHECK(processing->operation.usedFallback);
     CHECK_FALSE(processing->operation.hasAccuracy);
-    CHECK(source->GetSelection().crsIdentifier == "EPSG:4490");
+    CHECK(source->GetWmsSelection()->crsIdentifier == "EPSG:4490");
     CHECK(LastQuery(fixture, "/scene/cgcs2000/map").at("SRS") == "EPSG:4490");
     const auto pixels = frame->GetPixels(PixelFormat::Rgba8Srgb);
     REQUIRE(pixels.IsSuccess());

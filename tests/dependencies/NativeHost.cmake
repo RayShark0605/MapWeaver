@@ -35,7 +35,7 @@ set(preparationRoot "${projectRoot}/.local/deps/preparations/native-host-${MAPWE
 file(ARCHIVE_EXTRACT INPUT "${curlArchive}" DESTINATION "${preparationRoot}/original")
 set(buildDirectory "${preparationRoot}/build/curl")
 include("${projectRoot}/dependencies/network/CurlOptions.cmake")
-execute_process(COMMAND "${CMAKE_COMMAND}" -S "${preparationRoot}/original/curl-8.23.0" -B "${buildDirectory}" -G Ninja "-DCMAKE_BUILD_TYPE=${MAPWEAVER_CONFIGURATION}" "-DCMAKE_INSTALL_PREFIX=${hostPrefix}" "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded$<$<CONFIG:Debug>:Debug>DLL" "-DOPENSSL_INCLUDE_DIR=${MAPWEAVER_NETWORK_BOOTSTRAP}/include" "-DOPENSSL_SSL_LIBRARY=${MAPWEAVER_NETWORK_BOOTSTRAP}/lib/${sslName}" "-DOPENSSL_CRYPTO_LIBRARY=${MAPWEAVER_NETWORK_BOOTSTRAP}/lib/${cryptoName}" ${curlOptions} COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND "${CMAKE_COMMAND}" -S "${preparationRoot}/original/curl-8.23.0" -B "${buildDirectory}" -G Ninja "-DCMAKE_BUILD_TYPE=${MAPWEAVER_CONFIGURATION}" "-DCMAKE_INSTALL_PREFIX=${hostPrefix}" "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded$<$<CONFIG:Debug>:Debug>DLL" "-DOPENSSL_ROOT_DIR=${MAPWEAVER_NETWORK_BOOTSTRAP}" "-DOPENSSL_INCLUDE_DIR=${MAPWEAVER_NETWORK_BOOTSTRAP}/include" "-DOPENSSL_SSL_LIBRARY=${MAPWEAVER_NETWORK_BOOTSTRAP}/lib/${sslName}" "-DOPENSSL_CRYPTO_LIBRARY=${MAPWEAVER_NETWORK_BOOTSTRAP}/lib/${cryptoName}" ${curlOptions} COMMAND_ERROR_IS_FATAL ANY)
 execute_process(COMMAND "${CMAKE_COMMAND}" --build "${buildDirectory}" --parallel 4 COMMAND_ERROR_IS_FATAL ANY)
 execute_process(COMMAND "${CMAKE_COMMAND}" --install "${buildDirectory}" COMMAND_ERROR_IS_FATAL ANY)
 file(MAKE_DIRECTORY "${hostPrefix}/bin")

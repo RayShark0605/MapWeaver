@@ -81,6 +81,7 @@ struct XmlInput : CapabilitiesXmlDocument
     XmlVector<std::size_t> stack;
     const BudgetLimits& limits;
     const WorkContext& context;
+    bool identify = false;
     StatusCode failure = StatusCode::Ok;
     std::uint64_t numTraversed = 0;
 
@@ -195,6 +196,7 @@ void XMLCALL Doctype(void* user, const XML_Char* name, const XML_Char*, const XM
     input.Invoke([&]
                  {
                      input.Count(1);
+                     Require(!input.identify, StatusCode::UnsupportedInput);
                      Require(std::strlen(name) <= numFieldBytes, StatusCode::ResourceExhausted);
                      input.doctype = name;
                  });
@@ -232,13 +234,25 @@ int XMLCALL ExternalEntity(XML_Parser parser, const XML_Char*, const XML_Char*, 
     static_cast<XmlInput*>(XML_GetUserData(parser))->Stop(StatusCode::UnsupportedInput);
     return XML_STATUS_ERROR;
 }
-} // namespace
-
-ParsedDocument ParseCapabilities(const std::uint8_t* body, const std::size_t numBytes, BudgetLedger ledger, const WorkContext& context, const BudgetLimits& limits)
+void XMLCALL EncodingDeclaration(void* user, const XML_Char*, const XML_Char* encoding, int) noexcept
+{
+    auto& input = *static_cast<XmlInput*>(user);
+    input.Invoke([&]
+    {
+        std::string name = encoding ? encoding : "UTF-8";
+        std::transform(name.begin(), name.end(), name.begin(), [](const char value)
+        {
+            return value >= 'a' && value <= 'z' ? static_cast<char>(value - 'a' + 'A') : value;
+        });
+        Require(name == "UTF-8" || name == "US-ASCII", StatusCode::UnsupportedInput);
+    });
+}
+template <class Output, class Consumer>
+Output ParseWmsXml(const std::uint8_t* body, const std::size_t numBytes, BudgetLedger ledger, const WorkContext& context, const BudgetLimits& limits, bool identify, Consumer consume)
 {
     const auto failed = [](const StatusCode code)
     {
-        return ParsedDocument::Failure(Status::Error(code, OperationStage::Processing, "WMS capability interpretation failed within its explicit input and resource contract"));
+        return Output::Failure(Status::Error(code, OperationStage::Processing, "WMS XML could not be interpreted within its input and resource contract"));
     };
     if (!body || numBytes == 0)
     {
@@ -254,7 +268,7 @@ ParsedDocument ParseCapabilities(const std::uint8_t* body, const std::size_t num
         const auto reserved = ledger.TryReserve(65536);
         if (!reserved.IsSuccess())
         {
-            return ParsedDocument::Failure(reserved.GetStatus());
+            return Output::Failure(reserved.GetStatus());
         }
         const auto domain = std::make_shared<NativeMemoryDomain>(ledger);
         const NativeMemoryScope scope(domain);
@@ -266,7 +280,12 @@ ParsedDocument ParseCapabilities(const std::uint8_t* body, const std::size_t num
         {
             return failed(StatusCode::ResourceExhausted);
         }
+        input.identify = identify;
         XML_SetUserData(input.parser, &input);
+        if (identify)
+        {
+            XML_SetXmlDeclHandler(input.parser, EncodingDeclaration);
+        }
         XML_SetElementHandler(input.parser, StartElement, EndElement);
         XML_SetCharacterDataHandler(input.parser, CharacterData);
         XML_SetStartDoctypeDeclHandler(input.parser, Doctype);
@@ -282,7 +301,7 @@ ParsedDocument ParseCapabilities(const std::uint8_t* body, const std::size_t num
         {
             if (context.IsStopRequested())
             {
-                return ParsedDocument::Failure(context.GetStopStatus());
+                return Output::Failure(context.GetStopStatus());
             }
             const auto count = std::min<std::size_t>(4096, numBytes - offset);
             const auto status = XML_Parse(input.parser, reinterpret_cast<const char*>(body + offset), static_cast<int>(count), offset + count == numBytes);
@@ -293,7 +312,7 @@ ParsedDocument ParseCapabilities(const std::uint8_t* body, const std::size_t num
             }
             offset += count;
         }
-        return InterpretCapabilities(input, ledger, context, limits);
+        return consume(input);
     }
     catch (const ParseFailure& error)
     {
@@ -307,6 +326,32 @@ ParsedDocument ParseCapabilities(const std::uint8_t* body, const std::size_t num
     {
         return failed(StatusCode::InternalError);
     }
+}
+} // namespace
+ParsedDocument ParseCapabilities(const std::uint8_t* body, const std::size_t numBytes, BudgetLedger ledger, const WorkContext& context, const BudgetLimits& limits)
+{
+    return ParseWmsXml<ParsedDocument>(body, numBytes, ledger, context, limits, false, [&](const CapabilitiesXmlDocument& input)
+    {
+        return InterpretCapabilities(input, ledger, context, limits);
+    });
+}
+Status ReadInfoXml(const std::string& text, BudgetLedger ledger, const WorkContext& context, const BudgetLimits& limits, const std::function<Status(const CapabilitiesXmlDocument&)>& consume)
+{
+    const auto result = ParseWmsXml<Result<bool>>(reinterpret_cast<const std::uint8_t*>(text.data()), text.size(), ledger, context, limits, true, [&](const CapabilitiesXmlDocument& input)
+    {
+        const auto status = consume(input);
+        return status.IsSuccess() ? Result<bool>::Success(true) : Result<bool>::Failure(status);
+    });
+    return result.GetStatus().GetCode() == StatusCode::InvalidCapabilities ? Status::Error(StatusCode::UnexpectedResponse, OperationStage::Processing, "点选 XML 正文不完整或有歧义") : result.GetStatus();
+}
+Status ReadOgcXml(const std::uint8_t* bytes, const std::size_t size, BudgetLedger ledger, const WorkContext& context, const BudgetLimits& limits, const std::function<Status(const CapabilitiesXmlDocument&)>& consume)
+{
+    const auto result = ParseWmsXml<Result<bool>>(bytes, size, ledger, context, limits, false, [&](const CapabilitiesXmlDocument& input)
+    {
+        const auto status = input.doctype.empty() ? consume(input) : Status::Error(StatusCode::UnsupportedInput, OperationStage::Processing, "该能力文档包含不支持的 DTD");
+        return status.IsSuccess() ? Result<bool>::Success(true) : Result<bool>::Failure(status);
+    });
+    return result.GetStatus();
 }
 } // namespace detail
 } // namespace mapweaver

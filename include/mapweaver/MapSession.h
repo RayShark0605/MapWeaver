@@ -1,12 +1,17 @@
 #pragma once
+#include <mapweaver/ArcGisToken.h>
+#include <mapweaver/WmtsSourceSnapshot.h>
+#include <mapweaver/ArcGisSourceSnapshot.h>
 
 #include <mapweaver/Notification.h>
 #include <mapweaver/NotificationBinding.h>
 #include <mapweaver/INotificationContext.h>
 #include <mapweaver/TaskHandle.h>
+#include <mapweaver/ArcGisOAuth.h>
 #include <mapweaver/CrsDefinition.h>
 #include <mapweaver/WmsConnectionSpec.h>
 #include <mapweaver/SceneSpec.h>
+#include <mapweaver/Identify.h>
 #include <mapweaver/LayerBoundsSpec.h>
 #include <mapweaver/ViewBoundsSpec.h>
 #include <mapweaver/CrsCatalog.h>
@@ -41,6 +46,13 @@ public:
     MapSession& operator=(const MapSession&) = delete;
     ~MapSession();
     SessionState GetState() const;
+    /** @brief 创建 S256 事务、绑定回环并受理异步换码。不会主动打开浏览器或更改地图。
+     * @return 已在监听的登录对象或立即失败；任务终态给出有范围和有效期的身份，不返回秘密。 */
+    Result<std::shared_ptr<ArcGisOAuthLogin>> BeginArcGisOAuth(const ArcGisOAuthRegistration& registration);
+    /** @brief 仅向原登记换码端点刷新此运行时的 OAuth 身份；不打开浏览器、自动重试或重放。
+     * @details 同一会话对此身份正在进行的续期复用同一任务。成功终态返回原身份，新令牌供其既有图层使用；
+     * 不足以确认是否已轮换时不再次发送旧刷新令牌。已撤销、无刷新材料或其他运行时的身份不能续期。 */
+    Result<std::shared_ptr<TaskHandle>> RefreshArcGisOAuth(const std::shared_ptr<ConnectionAuthentication>& identity);
     /** @return 只接纳明确上下文和非空handler，不内联重放旧结果；故障不自动关会话。 */
     Result<std::shared_ptr<NotificationBinding>> BindNotifications(std::shared_ptr<INotificationContext> context, NotificationHandler handler);
     /** @return 为最后已接收完整场景建立新获取意图；尚无场景NoScene，关闭Closed。 */
@@ -74,6 +86,19 @@ public:
      * @details 与其他发现独立；新快照不改写已加载来源。网络及CPU阶段沿同一总期限。
      */
     Result<std::shared_ptr<TaskHandle>> DiscoverWms(const WmsConnectionSpec& connectionSpec);
+    /** @brief 读取 WMTS 1.0.0 能力。不修改地图代；取消及关闭与其他后台发现任务相同。 */
+    Result<std::shared_ptr<TaskHandle>> DiscoverWmts(const WmtsConnectionSpec& connectionSpec);
+    /** @brief 异步读取一个 ArcGIS 目录或服务；不切换场景、不自动加入图层，终态用 GetArcGisSource 读取。 */
+    Result<std::shared_ptr<TaskHandle>> DiscoverArcGis(const ArcGisConnectionSpec& connectionSpec);
+    /** @brief 向明确配置的 Server/Portal 端点一次性提交表单；不自动重试或跟随 POST 跳转。 */
+    Result<std::shared_ptr<TaskHandle>> AcquireArcGisToken(const ArcGisTokenRequest& request, const std::string& username, const std::string& password);
+    Result<std::shared_ptr<TaskHandle>> ExchangeArcGisToken(const ArcGisFederationRequest& request, const std::shared_ptr<ConnectionAuthentication>& portal);
+    /**
+     * @brief 按当前已出图帧异步进行一次 WMS 点选，不改地图代；一次点选内的子查询不互相撤销。
+     * @param spec 原帧、物理像素、范围与可选服务格式；不接受其他会话/旧帧。
+     * @return 准入任务或拒绝。用 GetOutcome/GetIdentify 读结果；新准入点击、换代和关闭撤销旧结果的当前资格。
+     */
+    Result<std::shared_ptr<TaskHandle>> Identify(const IdentifySpec& spec);
     std::shared_ptr<CloseHandle> Close(); ///< 幂等撤销并返回独立观察句柄。
 
 private:

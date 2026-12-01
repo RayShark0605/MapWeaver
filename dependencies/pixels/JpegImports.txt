@@ -1,0 +1,10 @@
+jpeg_std_error
+jpeg_CreateDecompress
+jpeg_destroy_decompress
+jpeg_mem_src
+jpeg_read_header
+jpeg_start_decompress
+jpeg_read_scanlines
+jpeg_finish_decompress
+jpeg_save_markers
+jpeg_set_marker_processor

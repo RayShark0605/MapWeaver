@@ -1,0 +1,1 @@
+The TIFF/JPEG component of this software is based in part on the work of the Independent JPEG Group.

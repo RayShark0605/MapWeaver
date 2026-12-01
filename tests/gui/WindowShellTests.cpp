@@ -40,7 +40,7 @@ private slots:
           ConnectionRecord record;
           record.protocol = protocols[index];
           record.name = QStringLiteral("根内连接");
-          record.url = QStringLiteral("https://maps.example.invalid/service");
+          record.url = record.protocol == ConnectionProtocol::Xyz ? QStringLiteral("https://maps.example.invalid/{z}/{x}/{y}.png") : QStringLiteral("https://maps.example.invalid/service");
           ConnectionDialog dialog(record, ConnectionDialogMode::RootCreate);
           QVERIFY(dialog.findChild<QComboBox*>(QStringLiteral("connectionProtocol")) == nullptr);
           const auto protocol = dialog.findChild<QLabel*>(QStringLiteral("connectionProtocol"));
@@ -263,7 +263,7 @@ private slots:
             dialog->findChild<QLineEdit*>(QStringLiteral("connectionName"))->setText(QStringLiteral("fixture"));
             const auto protocol = dialog->findChild<QComboBox*>(QStringLiteral("connectionProtocol"));
             protocol->setCurrentIndex(protocol->findData(static_cast<int>(ConnectionProtocol::Xyz))); // 此用例只验证目录保存，不发外网能力请求。
-            dialog->findChild<QPlainTextEdit*>(QStringLiteral("connectionUrl"))->setPlainText(QStringLiteral("https://maps.example.invalid/wms"));
+            dialog->findChild<QPlainTextEdit*>(QStringLiteral("connectionUrl"))->setPlainText(QStringLiteral("https://maps.example.invalid/{z}/{x}/{y}.png"));
             dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
             accepted = dialog->result() == QDialog::Accepted;
         });

@@ -1,4 +1,5 @@
 #pragma once
+#include <mapweaver/ConnectionAuthentication.h>
 
 #include <mapweaver/RuntimeOptions.h>
 #include <mapweaver/MapSession.h>
@@ -27,6 +28,13 @@ public:
     static Result<std::shared_ptr<Runtime>> Create(const RuntimeOptions& options);
     ~Runtime();
     Result<std::shared_ptr<MapSession>> CreateMapSession(); ///< 创建无场景空会话，不绑定单一连接。
+    /** @brief 创建本运行时内的独立资源认证身份；不联网、不落盘。调用者自行管理传入秘密的原始副本。 */
+    Result<std::shared_ptr<ConnectionAuthentication>> CreateConnectionAuthentication(const ConnectionAuthSpec& spec, const std::string& secret);
+    /** @brief 用分开的 UTF-8 用户名和密码创建 Basic 身份；不接受用户名带冒号或控制字符。
+     * @details 只有授权目标的匹配 401 challenge 才会发送凭据。UTF-8 challenge 使用 NFC；调用侧应提供 NFC 文本。 */
+    Result<std::shared_ptr<ConnectionAuthentication>> CreateBasicConnectionAuthentication(const ConnectionAuthSpec& spec, const std::string& username, const std::string& password);
+    /** @brief 手工导入明确目标、传递位置、绑定和到期语义的 ArcGIS 资源令牌；不能冒充可联邦交换的 Portal 签发结果。 */
+    Result<std::shared_ptr<ConnectionAuthentication>> ImportArcGisToken(const ArcGisTokenInfo& info, const std::vector<ResourceAccessScope>& scopes, const std::string& token);
     /** @brief 有界校验并原子更新后续HTTP请求的代理；不联网、不清场景或取消在途任务。 */
     Status SetProxyOptions(const ProxyOptions& options);
     /** @return 当前代理值的独立副本，包括会话认证；关闭后仍可查询，调用者不得泄漏秘密。 */
@@ -38,9 +46,16 @@ public:
      * @details 同组合每次成功创建不同实例；可在任意合法线程保留/释放，持续计量。
      */
     Result<std::shared_ptr<const LayerSource>> CreateLayerSource(const WmsLayerSelection& selection);
+    /** @brief 从明确 XYZ 网格和模板建立独立实例。不联网；CRS 必须属于本 Runtime，关闭后不能再创建。 */
+    Result<std::shared_ptr<const LayerSource>> CreateLayerSource(const XyzSourceSpec& spec);
+    /** @brief 将已发现的 WMTS 图层、样式、矩阵集及维度绑定为独立实例；不发送取片请求。 */
+    Result<std::shared_ptr<const LayerSource>> CreateLayerSource(const WmtsLayerSelection& selection);
+    /** @brief 将一份已发现的 MapServer 或 ImageServer 选择绑定为独立实例；目录或无可用显示路径则拒绝。 */
+    Result<std::shared_ptr<const LayerSource>> CreateLayerSource(const ArcGisLayerSelection& selection);
     std::shared_ptr<CloseHandle> Close(); ///< 幂等关闭，不等待宿主队列，不同步join。
 
 private:
+    friend class detail::ConnectionAuthAccess; ///< 仅官方桌面内部恢复通过本连接授权绑定解密的 OAuth 条目。
     explicit Runtime(std::shared_ptr<detail::RuntimeState> state);
     std::shared_ptr<detail::RuntimeState> state;
 };

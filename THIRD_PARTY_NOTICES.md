@@ -36,13 +36,15 @@ XML语法/编码/命名空间由Expat处理，自有适配层负责WMS版本/继
 
 libpng 1.6.59来自[维护者发布](https://sourceforge.net/projects/libpng/files/libpng16/1.6.59/)，获取前按[官方发布页](https://www.libpng.org/pub/png/libpng.html)固定1074540字节及SHA-256，准确清单见`dependencies/sources.lock.json`。采用静态库、同配置动态MSVC CRT及既有固定zlib；关闭共享库、工具及上游测试，只从显式前缀链接，不借用GUI或宿主图片插件。源包不修改，包内[原始许可](dependencies/LICENSES/libpng-LICENSE.txt)与固定标签原文逐字节核对并随CoreSdk安装。
 
-PNG结构/CRC、过滤、Adam7和样本读取由libpng处理；自有C叶子通过其元数据/分配/错误接口保留主颜色解释、取消与预算，`longjmp`不越过C++拥有对象。当前只接静态8位RGB/RGBA及可解释sRGB，不表示任意PNG、ICC或其他格式已经实现。完整首版仍保留JPEG、WebP、GIF、TIFF/GeoTIFF和BMP目标，后续逐项接入及核验，不由本片选择替代它们的后端。
+PNG 结构、CRC、过滤、Adam7 和样本读取由 libpng 处理。产品的 C 适配层管理内存和错误，longjmp 不跨越持有资源的 C++ 对象。已验的色型、位深和元数据范围见项目状态，不从 libpng 的全部上游能力推导产品已支持所有 PNG、ICC 或其他编码。
 
-## GDAL重投影依赖
+## GDAL 重投影与 TIFF/GeoTIFF 依赖
 
 GDAL 3.13.3固定源包身份见`dependencies/sources.lock.json`，来自[维护者发布](https://github.com/OSGeo/gdal/releases/tag/v3.13.3)。正式私有C++17后端复用已有窄核派生：`dependencies/warp/Kernel.patch`与具名接缝只适配所用核的采样、有效性、停止和分配协议，不将修改版冒称未修改上游；PROJ/SQLite按普通正式依赖使用，不接入完整资源研究后端或数值证明器。实际配置关闭插件、可选驱动及独立网络/外部codec，静态闭包随CoreSdk导出，不向核心调用者传播GDAL头或C++17要求。
 
-固定原包完整[GDAL/OGR许可及内置归属](dependencies/LICENSES/GDAL-LICENSE.txt)逐字节保留并随安装交付；该文本覆盖的上游范围比当前启用部分更广，不冒称最小SBOM。现有核保持原版权和许可，QGIS只作参考、不复制其GPL实现。产品使用与旧严格资源/数学契约的接受是两件事，后者未证不能写成通过。
+固定原包完整[GDAL/OGR许可及内置归属](dependencies/LICENSES/GDAL-LICENSE.txt)随安装交付。只启用 MEM、GTiff，不启用网络、外部编解码器或旁车。GTiff 使用该源包内的 LibTIFF 4.7.2、libgeotiff 1.7.4 与 IJG JPEG 6b；与普通 JPEG 的 libjpeg-turbo 分开。原许可、逐来源公告及 IJG README 见 [GeoTIFF 分发材料](dependencies/gtiff/notices/)，按原文随 Application 和 CoreSdk 安装至 `share/licenses/MapWeaver/gtiff`。This software is based in part on the work of the Independent JPEG Group.
+
+固定派生的专用内存/停止接缝与受控投影上下文不代表未修改上游，也不把已关闭的驱动算入产品支持。QGIS 仅作研究参照；不复制 GPL 实现。
 
 ## 正式应用Qt依赖
 
@@ -51,6 +53,18 @@ QtBase 6.12.0来自[官方发布归档及摘要](https://download.qt.io/archive/
 所选模块采用LGPL-3.0许可选项，原始Qt许可、相关内置组件版权/许可与归属资料、完整未修改对应源包、无原构建路径的重建及动态库替换说明由准备器具名生成，并随Application安装到`share/licenses/MapWeaver/qt6-base/`。公开依据见[Qt许可](https://doc.qt.io/qt-6/licensing.html)及[LGPL义务](https://www.qt.io/development/open-source-lgpl-obligations)。该原始QtBase资料集合范围比选中的运行模块更广，不伪称精简后的产品SBOM；完整上游源码中的自测不等于安装本项目测试或QtTest运行库。MapWeaver自有MIT不覆盖或限制这些第三方权利，未对Qt共享库增加运行时哈希锁定。
 
 Qt构建工具及测试模块与正式运行时分开；工具的GPL与Qt例外按原始文本保留，不安装到Application或CoreSdk。CoreSdk仍只导出无Qt的核心静态闭包，不附Qt目标/头文件或Qt对应源码。当前具名安装验证不是任意平台/模块/正式发布组合的全范围许可认证。
+
+## JPEG 与 WebP 像素依赖
+
+JPEG 使用锁定的 [libjpeg-turbo 3.2.1](https://github.com/libjpeg-turbo/libjpeg-turbo/releases/tag/3.2.1)。实际分发同时保留[上游许可说明](dependencies/LICENSES/libjpeg-turbo-LICENSE.txt)和 [IJG 说明](dependencies/LICENSES/libjpeg-turbo-README.ijg.txt)。准备器在派生后端接入分配预算、隔离静态库符号；不占用宿主进程的同名 JPEG 接口。
+
+WebP 使用已选 [libwebp 1.6.0](https://chromium.googlesource.com/webm/libwebp/+/refs/tags/v1.6.0)，归档长度与 SHA-256 见产品源码锁。保留[版权及再分发条款](dependencies/LICENSES/libwebp-COPYING.txt)和[额外专利授权条款](dependencies/LICENSES/libwebp-PATENTS.txt)，不能用项目自身许可证替代。正式产品只引入隔离的解码、解复用静态库；派生副本把解复用目标接到独立解码库，接入资源分配钩子与首次 SIMD 初始化同步。未向调用者提供通用 WebP 编码、动画播放或系统插件。
+
+## GIF/BMP 与 ICC 依赖
+
+GIF、BMP 使用 [Wuffs v0.3.6](https://github.com/google/wuffs/tree/v0.3.6) 的固定预生成 C 文件，仅构建所需的基础、GIF/BMP 及 LZW 模块。该版本使用 [Apache-2.0](dependencies/LICENSES/wuffs-LICENSE.txt)，不以其他分支的许可表述替代。私有构建隔离上游函数及状态常量；不发布 Go 工具或编码器。
+
+ICC 颜色管理使用 [Little CMS 2.20](https://github.com/mm2/Little-CMS/releases/tag/lcms2.20) 的 [MIT 基础库许可](dependencies/LICENSES/lcms2-LICENSE.txt)。产品不包含其另许可的 fast_float/threaded 插件、工具或示例。私有派生后端使用任务所属的内存回调与有限范围失败清理适配，保留上游对应来源和完整许可；不读取系统显示器配置。
 
 ## 测试专用依赖
 

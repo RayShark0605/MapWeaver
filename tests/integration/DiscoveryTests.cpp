@@ -59,8 +59,8 @@ TEST_CASE("RefreshDiscoveryKeepsLoadedSource")
     const auto second = Discover(session, connection);
     REQUIRE(second.GetCompletionStatus().IsSuccess());
     CHECK((*second.GetWmsSource().GetValue())->GetSourceId() != source->GetSourceId());
-    CHECK((*layer.GetValue())->GetSelection().source == source);
-    CHECK((*layer.GetValue())->GetSelection().source->GetVersion() == WmsVersion::V130);
+    CHECK((*layer.GetValue())->GetWmsSelection()->source == source);
+    CHECK((*layer.GetValue())->GetWmsSelection()->source->GetVersion() == WmsVersion::V130);
     CHECK(session->GetState().generation == 0);
     CHECK(fixture.RequestCount("/wms/sub/map") == 0);
     CHECK(fixture.RequestCount("/wms/map") == 0);
@@ -114,6 +114,13 @@ TEST_CASE("DiscoveryRetainsOriginalLedgerUntilCrossThreadSourceRelease")
         selection.layerId = 2;
         selection.format = "image/png";
         selection.crsIdentifier = "EPSG:4326";
+        // 任务终态不等于后台已释放解析/NW 工作内存。先静止独立发现会话，再精确填满其 Runtime 账本；
+        // 来源和仍开放的 Runtime 不依赖发现会话继续存活，原“耗尽时必须拒绝”断言保持不变。
+        const auto readerClosed = core.session->Close();
+        REQUIRE(WaitFor([&]
+        {
+            return readerClosed->GetState().IsQuiescent();
+        }));
         {
             const auto pressure = ledger.TryReserve(options.budgetLimits.numTotalBytes - ledger.GetUsedBytes());
             REQUIRE(pressure.IsSuccess());
@@ -133,7 +140,7 @@ TEST_CASE("DiscoveryRetainsOriginalLedgerUntilCrossThreadSourceRelease")
     std::atomic<bool> readable{false};
     std::thread releaser([source = std::move(retained), &readable]() mutable
                          {
-                             readable.store(source->GetSelection().source->GetLayers()[1].name == "parent" && source->GetCrs()->GetAxes().size() == 2);
+                             readable.store(source->GetWmsSelection()->source->GetLayers()[1].name == "parent" && source->GetCrs()->GetAxes().size() == 2);
                              source.reset();
                          });
     releaser.join();

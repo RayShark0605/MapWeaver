@@ -19,23 +19,35 @@ const Status& TaskOutcome::GetCompletionStatus() const noexcept
 namespace
 {
 template <typename TSnapshot>
-Result<std::shared_ptr<const TSnapshot>> ReadOutcome(const TaskOutcomeKind actual, const TaskOutcomeKind expected, const Status& status, const std::shared_ptr<const TSnapshot>& value)
+Result<std::shared_ptr<TSnapshot>> ReadOutcome(const TaskOutcomeKind actual, const TaskOutcomeKind expected, const Status& status, const std::shared_ptr<TSnapshot>& value)
 {
     if (actual != expected)
     {
-        return Result<std::shared_ptr<const TSnapshot>>::Failure(Status::Error(StatusCode::WrongResultKind, OperationStage::Validation, std::string()));
+        return Result<std::shared_ptr<TSnapshot>>::Failure(Status::Error(StatusCode::WrongResultKind, OperationStage::Validation, std::string()));
     }
     if (value)
     {
-        return Result<std::shared_ptr<const TSnapshot>>::Success(value);
+        return Result<std::shared_ptr<TSnapshot>>::Success(value);
     }
-    return Result<std::shared_ptr<const TSnapshot>>::Failure(status.IsSuccess() ? Status::Error(StatusCode::InternalError, OperationStage::Processing, std::string()) : status);
+    return Result<std::shared_ptr<TSnapshot>>::Failure(status.IsSuccess() ? Status::Error(StatusCode::InternalError, OperationStage::Processing, std::string()) : status);
 }
 } // namespace
 
 Result<std::shared_ptr<const WmsSourceSnapshot>> TaskOutcome::GetWmsSource() const
 {
     return ReadOutcome(kind, TaskOutcomeKind::WmsSource, completionStatus, wmsSource);
+}
+Result<std::shared_ptr<const WmtsSourceSnapshot>> TaskOutcome::GetWmtsSource() const
+{
+    return ReadOutcome(kind, TaskOutcomeKind::WmtsSource, completionStatus, wmtsSource);
+}
+Result<std::shared_ptr<const ArcGisSourceSnapshot>> TaskOutcome::GetArcGisSource() const
+{
+    return ReadOutcome(kind, TaskOutcomeKind::ArcGisSource, completionStatus, arcGisSource);
+}
+Result<std::shared_ptr<ConnectionAuthentication>> TaskOutcome::GetAuthentication() const
+{
+    return ReadOutcome(kind, TaskOutcomeKind::Authentication, completionStatus, authentication);
 }
 Result<std::shared_ptr<const CrsSnapshot>> TaskOutcome::GetCrs() const
 {
@@ -44,6 +56,10 @@ Result<std::shared_ptr<const CrsSnapshot>> TaskOutcome::GetCrs() const
 Result<std::shared_ptr<const FrameSnapshot>> TaskOutcome::GetFrame() const
 {
     return ReadOutcome(kind, TaskOutcomeKind::Frame, completionStatus, frame);
+}
+Result<std::shared_ptr<const IdentifySnapshot>> TaskOutcome::GetIdentify() const
+{
+    return ReadOutcome(kind, TaskOutcomeKind::Identify, completionStatus, identify);
 }
 Result<std::shared_ptr<const BoundsSnapshot>> TaskOutcome::GetBounds() const
 {

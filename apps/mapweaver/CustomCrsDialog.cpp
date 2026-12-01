@@ -1,4 +1,5 @@
 #include "CustomCrsDialog.h"
+#include "WorkbenchChrome.h"
 #include <mapweaver/CrsMetadataSnapshot.h>
 #include <QComboBox>
 #include <QDialogButtonBox>
@@ -24,16 +25,23 @@ CustomCrsDialog::CustomCrsDialog(CustomCrsLibrary* inputLibrary, QWidget* parent
 {
     setWindowTitle(QStringLiteral("自定义坐标系"));
     resize(880, 580);
-    const auto layout = new QVBoxLayout(this);
-    const auto help = new QLabel(QStringLiteral("保存条目和确认删除会独立更新坐标系库。切换或新增条目会临时保留草稿；关闭放弃所有未保存草稿，不撤销已保存条目，不修改画布或已加载图层。"), this);
+    const auto page = CreateWorkbenchDialogPage(this, UiIcon::Crs, QStringLiteral("自定义坐标系库"));
+    const auto layout = page.body;
+    const auto help = new QLabel(QStringLiteral("切换条目会保留草稿；关闭时仅舍弃未保存的修改。"), this);
     help->setWordWrap(true);
     layout->addWidget(help);
     const auto splitter = new QSplitter(this);
-    list = new QListWidget(splitter);
+    const auto libraryPanel = new QWidget(splitter);
+    const auto libraryLayout = new QVBoxLayout(libraryPanel);
+    libraryLayout->setContentsMargins(0, 0, 2, 0);
+    list = new QListWidget(libraryPanel);
+    list->setAccessibleName(QStringLiteral("库中坐标系"));
+    libraryLayout->addWidget(list, 1);
     list->setObjectName(QStringLiteral("customCrsList"));
     const auto editor = new QWidget(splitter);
     const auto editorLayout = new QVBoxLayout(editor);
     const auto form = new QFormLayout();
+    ConfigureWorkbenchForm(form);
     name = new QLineEdit(editor);
     name->setObjectName(QStringLiteral("customCrsName"));
     name->setMaxLength(65536);
@@ -71,17 +79,18 @@ CustomCrsDialog::CustomCrsDialog(CustomCrsLibrary* inputLibrary, QWidget* parent
     const auto bottom = new QHBoxLayout();
     const auto add = new QPushButton(QStringLiteral("新增"), this);
     add->setObjectName(QStringLiteral("customCrsNew"));
-    const auto copy = new QPushButton(QStringLiteral("复制为新条目"), this);
+    const auto copy = new QPushButton(QStringLiteral("复制"), this);
     copy->setObjectName(QStringLiteral("customCrsCopy"));
-    const auto remove = new QPushButton(QStringLiteral("删除条目"), this);
+    const auto remove = new QPushButton(QStringLiteral("删除…"), this);
     remove->setObjectName(QStringLiteral("customCrsDelete"));
     bottom->addWidget(add);
     bottom->addWidget(copy);
     bottom->addWidget(remove);
     bottom->addStretch();
+    libraryLayout->addLayout(bottom);
     const auto close = new QDialogButtonBox(QDialogButtonBox::Close, this);
-    bottom->addWidget(close);
-    layout->addLayout(bottom);
+    close->button(QDialogButtonBox::Close)->setText(QStringLiteral("关闭"));
+    page.footer->addWidget(close);
     timer = new QTimer(this);
     timer->setInterval(20);
     connect(timer, &QTimer::timeout, this, &CustomCrsDialog::PollValidation);

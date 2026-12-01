@@ -8,20 +8,39 @@
 
 ## 显式准备依赖
 
+WebP 使用固定 libwebp 1.6.0 的 decoder/demux 静态闭包；`pixels` 组包含它，也可以单独用 `-DMAPWEAVER_DEPENDENCY_GROUP=webp` 准备。与已有私有库一致，显式提供 Perl 和 nm，GNU 平台另给 objcopy；在已配置的原生编译器环境运行。验证新的依赖组合时使用独立的绝对 `MAPWEAVER_DEPENDENCY_INSTALL_PREFIX`，把已核对的其余依赖放在同一新前缀供产品配置，勿覆盖既有验证安装。例如：
+
+```text
+cmake -DMAPWEAVER_DEPENDENCY_GROUP=webp -DMAPWEAVER_CONFIGURATION=Release -DMAPWEAVER_DEPENDENCY_INSTALL_PREFIX=<new-absolute-prefix> -DMAPWEAVER_PERL_EXECUTABLE=<absolute-perl> -DMAPWEAVER_NM_EXECUTABLE=<absolute-nm> -P dependencies/Prepare.cmake
+ctest --test-dir <gui-test-build> -R "webp[.]Public|sdk[.]SdkCoreOnlyRelocates" --output-on-failure --no-tests=error
+```
+
+核验时分别检查归档 SHA-256、私有符号/分配钩子、独立无 Qt 的安装消费者，以及[实际桌面首展示画布](../tests/manual/windows-product-loop.md#回执与限制)。测试关闭的 Application 不随带编码器/图片查看器；CoreSdk 不安装 WebP 头作为公共 API，静态链接需要的两份库与两份许可说明随包交付。
+
+GIF/BMP 与 ICC 在 `pixels` 组中各有独立准备入口 `wuffs` 与 `lcms`。按相同的明确工具和独立前缀准备，最终组合包含 `mapweaver_wuffs`、`mapweaver_lcms` 静态库，各自对应 Wuffs Apache-2.0、Little CMS 基础库 MIT 通知。Wuffs 是既定版本预生成的 C，不要求用户装 Go；LCMS 不从系统路径查 profile，不随包带 GPL 插件或图像验证工具。用 `raster_color[.]Public` 覆盖公共消费者的实际四协议图像/ICC 路径，用 `apng[.]Public` 覆盖 PNG 默认图和声明 MIME；正式窗口可另跑 `--case gif-bmp`、`--case icc-map` 与 `--case apng-default`，不要用测试可执行文件替换安装入口。
+
 在源码根目录运行。Windows先在当前终端加载MSVC x64开发环境，不修改全局PATH；下列尖括号必须替换为已有工具的绝对路径。
 
 ```powershell
 cmake -DMAPWEAVER_DEPENDENCY_GROUP=crs -DMAPWEAVER_CONFIGURATION=Release -P dependencies/Prepare.cmake
 cmake -DMAPWEAVER_DEPENDENCY_GROUP=network -DMAPWEAVER_CONFIGURATION=Release "-DMAPWEAVER_PERL_EXECUTABLE=<native-perl-absolute-path>" "-DMAPWEAVER_NM_EXECUTABLE=<gnu-nm-absolute-path>" "-DMAPWEAVER_NASM_EXECUTABLE=<nasm-absolute-path>" -P dependencies/Prepare.cmake
 cmake -DMAPWEAVER_DEPENDENCY_GROUP=wms -DMAPWEAVER_CONFIGURATION=Release -P dependencies/Prepare.cmake
-cmake -DMAPWEAVER_DEPENDENCY_GROUP=pixels -DMAPWEAVER_CONFIGURATION=Release -P dependencies/Prepare.cmake
+cmake -DMAPWEAVER_DEPENDENCY_GROUP=pixels -DMAPWEAVER_CONFIGURATION=Release "-DMAPWEAVER_PERL_EXECUTABLE=<native-perl-absolute-path>" "-DMAPWEAVER_NM_EXECUTABLE=<gnu-nm-absolute-path>" "-DMAPWEAVER_NASM_EXECUTABLE=<nasm-absolute-path>" -P dependencies/Prepare.cmake
 cmake -DMAPWEAVER_DEPENDENCY_GROUP=warp -DMAPWEAVER_CONFIGURATION=Release -P dependencies/Prepare.cmake
 cmake -DMAPWEAVER_DEPENDENCY_GROUP=gui -DMAPWEAVER_CONFIGURATION=Release -P dependencies/Prepare.cmake
 ```
 
 仅SDK不需要最后一条。固定源与资源身份由`dependencies/sources.lock.json`维护；失败不换版本、不自行生成“可信预期哈希”。原包、派生源码、构建和发布前缀分开保存在忽略目录。Qt内部可选zstd压缩显式关闭，使用已有bundled zlib，不自动引入宿主额外动态库；Windows SDK ICU属于已选系统平台依赖。Qt源码准备仍需要上游构建工具；它与普通产品构建关闭测试后不需要Python/QtTest是不同边界。Linux网络准备须显式提供`MAPWEAVER_OPENSSL_TARGET`及`MAPWEAVER_OBJCOPY_EXECUTABLE`，不用Windows的NASM参数。
 
-GDAL准备复用固定源及既有窄核适配，默认在独立忽略目录构建，再发布头/静态库到产品前缀；也可显式给出`MAPWEAVER_KERNEL_ROOT`复用身份匹配的已有准备。`MAPWEAVER_DEPENDENCY_INSTALL_PREFIX`可为各准备组选择独立绝对输出前缀，需先在同前缀准备其前置库；不会为不同GDAL库或头文件覆盖已有内容。当前warp准备只验Release，Debug不会静默混用Release库。普通产品配置只消费显式前缀，不依赖研究目录的隐含库。
+从空缓存准备 Windows x64 时，先确认是原生 x64 的 MSVC 开发终端。若启动器清除了 Windows 的 `PROCESSOR_ARCHITECTURE`，CMake 可能产生空的 `CMAKE_SYSTEM_PROCESSOR`，使固定 GDAL 的编译器探测与 x64 源码分支不一致。应恢复正常的开发终端；只在已核实操作系统、当前进程和目标均为原生 x64 时，才可在**这次构建进程**设置 `PROCESSOR_ARCHITECTURE=AMD64`，并用新的准备目录再配置。不要修改系统环境、强开 AVX2、混用旧产物或修改 GDAL 字节来解决此问题。测试用原始 libcurl 的 OpenSSL 查找根也必须指向本次经核验的 bootstrap，不借用宿主 OpenSSL。
+
+`warp` 与 `gtiff` 组都由同一受控构建从固定 GDAL 源准备一份 MEM＋GTiff Release 静态库，复用 warp 钩子，不同时链接两份 GDAL。先在新的明确前缀准备 PROJ/SQLite 等前置依赖，再运行下例；发现旧 MEM-only 或输入不一致的库时会拒绝覆盖。重复运行同一命令会核对源输入、归档摘要及分发公告。版本 2 收据允许本项目文本配方在 LF 和 CRLF 检出间复用；固定补丁、上游通知和归档仍校验原字节。旧收据只在原输入字节完全相同时复用；换检出方式后无法验证旧收据时，请选新前缀而非覆盖或改写收据。不使用系统 GIS 库。普通产品配置只消费明确指定的前缀。
+
+```powershell
+cmake -DMAPWEAVER_DEPENDENCY_GROUP=gtiff -DMAPWEAVER_CONFIGURATION=Release "-DMAPWEAVER_DEPENDENCY_INSTALL_PREFIX=$productPrefix" -P dependencies/Prepare.cmake
+```
+
+应用与 CoreSdk 分别安装五份 GTiff 专用公告，包括 TIFF/libgeotiff 原许可、IJG README 与附带声明。驱动编译完毕不是产品通过：还须用独立 SDK 的 `--sdk-gtiff` 和安装应用的 `--case gtiff-grid` 分别核对服务真实网格和显示像元。
 
 ## 不带测试的正式构建
 
@@ -84,6 +103,61 @@ python tests/scripts/run_wms_probe.py --program "<gui-build>/tests/gui/mapweaver
 每项保存`result.json`、进程日志、`connection.png`、`window.png`；实际取得RGBA8时另存`frame.png`。总表为`summary.json`和`summary.md`，同时记录输入与探针SHA-256、发现/来源准入/地图状态、选择参数、尺寸/像素计数、关闭与离屏断言。全部取得完整帧时退出0；任一服务/工作流失败退出1，但不会因此跳过后续项；探针退出、超时、损坏报告另列基础设施故障。正常透明帧不是损坏，不拿非透明像素数代替完整性。
 
 `headless.*` CTest只访问受控服务，验证成功、HTTP拒绝、异常XML、小写地理CRS、带mode参数的PNG、驱动器故障隔离和强制离屏；外部清单不会自动进入默认CTest。Windows安装测试另验证同版本原生样式插件可实际实例化，以及缺失时不能被开发机插件掩盖。离屏截图不代表原生主题、设备/DPI或Linux验收。
+
+## 工作台与交互验收
+
+在已配置的 GUI 测试目录内，构建 `mapweaver_workbench_tests`，用 `ctest --test-dir <build> -R "^workbench\." --output-on-failure --no-tests=error` 定向验证正式控件。使用独立目录和受控 WMS，不读写日常连接或桌面布局。覆盖首屏键盘加图、服务浏览器拖入列表后的最终叠放像素、临时平移与视野历史、布局恢复与坏文件保护、紧凑对话框以及地图失败的详情/真实重试。另以 `crs_selection.Layout` 等原测试复核表格、完整适用范围说明和不同 DPR。
+
+离屏清单探针除连接对话框、已加载窗口和帧外，也保存 `empty-window.png`，便于在同一次运行比较加图前后。Windows 上仅在测试进程使用已有的可缩放系统字体，不向安装包复制字体。用户视觉样稿不是这些截图或原生窗口的替代。
+
+本轮 Windows 原生验收针对独立 Application 安装的可执行程序，按[真实窗口流程](../tests/manual/windows-product-loop.md)操作。离屏模拟拖放即使取得正确像素，仍不能冒充原生指针或 OLE 拖放；可访问性动作、窗口定向消息和实际设备输入分别记录。
+
+## 静态 JPEG 后端的准备与验证
+
+`pixels` 组准备 libpng 与固定版本 libjpeg-turbo。已有 PNG 前缀仅增量准备 JPEG 时，可在相同命令中将组名改为 `jpeg`；如需新的前缀，用 `MAPWEAVER_DEPENDENCY_INSTALL_PREFIX` 显式指定，不以改变系统安装或 PATH 代替。Windows x64 使用与网络准备相同的原生 Perl、GNU nm 和 NASM；Linux 使用显式 Perl/nm/objcopy（系统提供适用的汇编工具），该平台在本次尚未实测。私有静态库的内存申请归入当前任务账本，固定接口和符号映射不安装为 SDK 头文件。普通构建/安装不联网，不需要 Qt 图片插件或 Pillow。
+
+`ctest --test-dir <gui-test-build> -R "jpeg\.|scene\.Jpeg|sdk\.SdkCoreOnlyRelocates" --output-on-failure --no-tests=error` 包含解码、受控细节和独立接入：非对称 JPEG 检查颜色/取向、灰度/透明度、错误和预算；WMS 只声明 JPEG、WMTS 非方瓦片、XYZ 实际格式与显式不匹配分别验证。Pillow 只用于维护已提供的自制夹具，不是运行测试的依赖。应用和 SDK 的第三方材料保留项目原许可；This software is based in part on the work of the Independent JPEG Group.
+
+## 受保护资源和 ArcGIS 登录核验
+
+OAuth 的回环和授权码测试使用真实的本机回环套接字、临时 HTTPS 发行方和独立受保护的地图资源。运行 `ctest --test-dir <gui-test-build> -R "^oauth\.|ArcGisOAuthCanceledExpired|SdkCoreOnlyRelocates" --output-on-failure --no-tests=error`。受控浏览器在管道中读取授权 URL，不复用日常浏览器资料；回执分别核对一次 S256 换码、作用域内地图读取和点查、错误或取消时零凭据发布。不能从这些验证推导真实租户注册或正式桌面浏览器已经通过。
+
+在 GUI 测试构建运行 `ctest --test-dir <gui-test-build> -R "AuthenticatedWms|ScopedWmtsXyz|ScopedServiceCredentials|BasicWaitsForRealm|QueryKeyIsEncoded|ArcGisIssuedAndFederated|ArcGisDesktop|ConnectionIdentityEditor|SdkCoreOnlyRelocates" --output-on-failure --no-tests=error`。夹具在回环分配专用实例，只接受公开合成材料；记录请求次数、角色、受保护与匿名资源的区别，不记录密码、签发表单、认证头或原始查询密钥。Windows DPAPI 用例只读写临时目录中的指定条目。
+
+需分别核对：签发/显式联邦交换是否成功、**最终地图与点查**是否确属所选账号、公开图片是否没有父身份、短时令牌过期后的行为。未另存签发密码时无第二次签发 POST；显式另存时同时两次刷新只触发一次续期。移位 SDK 还从纯 C++14 调用者对两种资源身份取图、刷新、点查和撤销。受控流程不证明特定生产租户或真实用户已接受。
+
+## WMS 维度核验
+
+运行 `ctest --test-dir <gui-test-build> -R "WmsExplicitDimensions|WmsNearestAndCurrent|WmsMissingDimensions|WmsDimensionDefaults|SdkCoreOnlyRelocates" --output-on-failure --no-tests=error`。夹具用不同时刻、高程、场景编码实际像元，点选端仅在参数与真正的出图请求一致时返回记录；正式控件覆盖必填、非法输入、取消不取图及最终出图。相同值域下可区分两类证据：客户端发送 125 m 不代表服务器报告了 125 m；服务不报告时间时，“未知”是预期结果。
+
+## ArcGIS REST 和四类来源叠图
+
+运行 `ctest --test-dir <gui-test-build> -R "ArcGis|FourServiceFamilies|SdkCoreOnlyRelocates" --output-on-failure --no-tests=error`。受控服务显式返回非连续缓存级别、比请求更大的真正导出图、仅本次有效的图片地址，以及 HTTP 成功但业务失败的 JSON。断言覆盖像元、刷新、两种 Identify、四种服务同场景的合成顺序和隐藏、以及正式窗口从空目录加图；不依赖公网。
+
+测试关闭的 Application 和 CoreSdk 分别安装。在 SDK 安装的 `share/doc/MapWeaver/examples` 上用 CMake 配置独立消费工程，设置 `CMAKE_PREFIX_PATH=<sdk>`，构建 `mapweaver_arcgis_view`；参数见[使用指南](SDK.md#arcgis-rest目录整图子层与点选)。受控夹具、真实 Windows 窗口和公开服务观察分别记录，任一不能代替另一种。
+
+时间夹具在 MapServer、ImageServer 分别以不同颜色和记录区分服务默认、显式 epoch 0 及不同日期。安装消费者用 `tests/scripts/run_fixture.py --sdk-arcgis-time` 核对动态出图和点查均带同一 UTC 毫秒、图像引用不被追加参数且不读缓存。原生 Windows 可按[实际窗口时间核验](../tests/manual/windows-product-loop.md#arcgis-单时刻复核)从“选择参数并添加”输入显式时区、刷新并点查。
+
+## XYZ、WMTS 与双协议浏览器的验证入口
+
+在已准备正式依赖、测试依赖的 GUI 测试构建目录运行以下命令。受控服务只在本机临时启动，证书、连接目录与请求日志保留在测试工作目录，不动用户已有连接或代理设置。
+
+```text
+ctest --test-dir <gui-test-build> -R "scene\.(Xyz|RegionalXyz|Wmts)|workbench\.(XyzConnection|RegionalXyz|DualProtocolConnection)|sdk\.SdkCoreOnlyRelocates" --output-on-failure --no-tests=error
+```
+
+- XYZ 验证四片的空间位置、反向行及跨 CRS，在另一来源下检查缺片区域、刷新代与保留旧帧。区域夹具另用非连续 z、非二次幂矩阵、限界、子域及须编码的文字常量，核对真实地址和最后像元；服务和显示倍率分别取 1、2，单改声明造成的尺寸错配必须失败。ArcGIS 的双 LOD 缓存另用相同物理网格及不同显示倍率，确认不会因 XYZ 的逻辑选级而退到较粗级。正式控件从新建连接填写 UTM 网格到加图，验证右下署名、重复合并、显隐和 SDK 原像元互不影响。
+- 分数服务倍率的区域夹具分别固定返回 384×192、110×220，验证 1.5×、1.1× 与屏幕缩放独立；测试单边非整数以及与已知倍率相邻的不同浮点值会被拒绝。独立 SDK 同一消费者可用 `--sdk-xyz-fractional` 复跑；从实际 Windows 安装版复核启动、F5 后不同代的屏幕像元和署名见[非输入桌面复核](../tests/manual/windows-product-loop.md#xyz-区域网格高清和署名复核)。
+- WMTS 使用真实 KVP 参数和 REST 模板，非数字矩阵名、非方瓦片、受限行列、纬经轴序、缺少维度默认、缺片及独立图层包络分别测试。同址双协议从两个真实能力响应建不同分组。
+- 移位 SDK 用例创建安装树以外的 C++14 调用者，不查找 Qt、Catch2 或 Python 包。WMTS REST 验出图、片内点选、刷新与关闭后读取；区域 XYZ 对比有署名、刷新和无署名三帧的每个 RGBA 像元，并由服务独立核对三次均读同一反行地址且未强迫绕过缓存。测试关闭的正式 SDK 可用相同消费者及 `tests/scripts/run_fixture.py --sdk-xyz-regional` 分别复核。它与 Windows 安装后窗口的截图核验是两层证据，不能相互替代。
+
+手工使用正式应用时，可将服务方提供的明确 WMTS 能力地址填入 **WMS/WMTS**，或在 **XYZ** 中填模板；加入图层后平移、刷新并尝试点选。只有声明查询的 WMTS 才会发片内请求，XYZ 不会。已审阅的真实覆盖与剩余限制见[项目状态](STATUS.md)。
+
+## WMS 点选的验证入口
+
+在按上文配置的 Windows Release GUI 构建目录执行 `ctest --test-dir <build> -R "Identify|SdkCoreOnlyRelocates" --output-on-failure --no-tests=error`。可控服务只有收到生成原图时的同组参数和正确片内坐标才返回指定要素。协议/核心测试区分两个 WMS 版本、图层顺序、转轴、重投影分片、替代/取消、编码/解析、空集合/部分失败；工作台测试用真实控件点击，并验证候选选择不再联网；SDK 用移位安装后的 C++14 调用者在关闭后读取保留结果。它们不替代正式安装进程。
+
+手工复核可用测试树的 `python tests/manual/review_workbench.py --interactive --application <installed-MapWeaver> --work-root <temporary-directory>`。从“工作台验收”加入底图或道路，选“识别要素”并点击非中心位置，核对属性里的源图行列；叠加不同来源后依次试四种模式。服务、连接、布局与请求记录都在隔离验收环境中，不使用日常配置。正式程序的成功/错误/恢复证据见[当前状态](STATUS.md)。
 
 ## 连接与坐标系交互的离屏复核
 

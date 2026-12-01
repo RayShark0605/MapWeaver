@@ -40,6 +40,10 @@ public:
     Result<std::array<double, 2>> Transform(ProjectionDirection direction, const std::array<double, 2>& point, const WorkContext& context) const;
     /** @brief 同一PJ的PROJ加密边界算法；返回原轴范围，地理跨缝时对应最大值可小于最小值。 */
     Result<std::array<double, 4>> TransformBounds(const std::array<double, 4>& nativeBounds, const WorkContext& context) const;
+    /** @brief 成图时已选定的可执行管线；空串仅表示原快照恒等。只供原帧点选冻结，不对外解析。 */
+    const std::string& GetPipeline() const noexcept;
+    /** @brief 用同一已核验资源恢复冻结管线到独立上下文，不重选操作、不跨线程共享 PJ。 */
+    static Result<std::shared_ptr<ProjectionOperation>> Restore(const std::string& pipeline, const std::shared_ptr<const ResourceBundle>& resources, BudgetLedger ledger, const WorkContext& context);
     const std::string& GetIdentity() const noexcept;
     double GetAccuracyMetres() const noexcept; ///< 负数表示后端未知，不以0代替。
     /** @brief 填写实际操作身份、数据库、精度与质量，不修改描述中的来源/目标及显示轴快照。 */

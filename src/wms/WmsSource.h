@@ -2,7 +2,9 @@
 
 #include "CapabilitiesParser.h"
 #include <mapweaver/LayerSource.h>
+#include <mapweaver/LayerProcessingSnapshot.h>
 #include "../http/HttpRequest.h"
+#include "../runtime/LayerSourceRecord.h"
 
 namespace mapweaver
 {
@@ -20,20 +22,13 @@ struct WmsSourceRecord
     WmsConnectionSpec connection;
     std::shared_ptr<const WmsDocument> document;
     std::string mapUrl;
+    std::string infoUrl;
     std::vector<WmsCrsCandidate> candidates;
     std::vector<WmsDiagnostic> diagnostics;
     std::shared_ptr<const HttpTrustStore> trust;
     BudgetLimits limits;
     std::uint64_t sourceId = 0;
 };
-struct LayerSourceRecord
-{
-    AllocationLease lease;
-    WmsLayerSelection selection;
-    std::shared_ptr<const CrsSnapshot> crs;
-    std::uint64_t instanceId = 0;
-};
-
 class WmsSourceFactory
 {
 public:
@@ -46,6 +41,8 @@ Result<std::string> BuildCapabilitiesUrl(const WmsConnectionSpec& connection);
 // KVP合并保持非协议参数的原始编码；已有协议值必须与本次请求一致，不覆盖冲突。
 Result<std::string> MergeWmsQuery(const std::string& url, bool allowHttp, const std::vector<std::pair<std::string, std::string>>& parameters, bool endpointOnly = false);
 bool HasUsableDimensionDefault(const WmsDimension& dimension);
+/** @brief 只解释原片最终 HTTP 响应中与本图层维度和单位吻合的服务报告。 */
+Result<std::shared_ptr<const std::vector<WmsReportedDimension>>> ReadWmsReportedDimensions(const std::vector<WmsDimension>& dimensions, const std::vector<std::string>& warnings, BudgetLedger ledger);
 std::string GetDimensionParameterName(const std::string& name);
 } // namespace detail
 } // namespace mapweaver

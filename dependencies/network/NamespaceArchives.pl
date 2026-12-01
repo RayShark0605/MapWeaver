@@ -12,11 +12,12 @@ use NamespaceCoff qw(RewriteObject);
 # 只处理显式给出的已构建静态库；不搜索宿主库，不改代码指令或运行时依赖。
 # MSVC归档成员可带目录，逐成员处理避免GNU objcopy直接解包这类归档时失败。
 my ($nm, $objcopy, $librarian, $style, $output, $imports_file);
-GetOptions('nm=s' => \$nm, 'objcopy=s' => \$objcopy, 'librarian=s' => \$librarian, 'style=s' => \$style, 'output=s' => \$output, 'imports=s' => \$imports_file) or die "Invalid namespace preparation arguments\n";
+my $profile = 'network';
+GetOptions('nm=s' => \$nm, 'objcopy=s' => \$objcopy, 'librarian=s' => \$librarian, 'style=s' => \$style, 'output=s' => \$output, 'imports=s' => \$imports_file, 'profile=s' => \$profile) or die "Invalid namespace preparation arguments\n";
 defined($_) && length($_) or die "Explicit namespace preparation tools and output are required\n" for ($nm, $librarian, $style, $output, $imports_file);
 $style =~ /^(msvc|gnu)$/ or die "Unsupported archive style\n";
 defined($objcopy) && length($objcopy) or die "Explicit GNU objcopy is required\n" if $style eq 'gnu';
-@ARGV == 3 or die "Exactly the fixed crypto, ssl and curl inputs are required\n";
+($profile eq 'network' && @ARGV == 3) || (($profile eq 'jpeg' || $profile eq 'lcms') && @ARGV == 1) || ($profile eq 'webp' && @ARGV == 2) or die "Unexpected archive set for selected backend\n";
 !-e $output or die "Namespace output already exists; do not overwrite\n";
 make_path($output);
 my @libraries;
@@ -35,7 +36,8 @@ close($imports_input);
 for my $argument (@ARGV)
 {
     my ($name, $path) = split(/=/, $argument, 2);
-    defined($path) && $name =~ /^(crypto|ssl|curl)$/ or die "Invalid native archive input\n";
+    defined($path) && ($profile eq 'network' ? $name =~ /^(crypto|ssl|curl)$/ : $profile eq 'webp' ? $name =~ /^webp(decoder|demux)$/ : $name eq $profile) or die "Invalid native archive input\n";
+    $profile ne 'webp' || !grep({ $_->{name} eq $name } @libraries) or die "Duplicate WebP native archive\n";
     open(my $input, '<:raw', $path) or die "Cannot read explicit native archive\n";
     my $bytes = do { local $/; <$input> };
     close($input);
@@ -58,23 +60,23 @@ for my $argument (@ARGV)
         }
         $type =~ /^[TBCDGSRVWuv]$/ or die "Unexpected externally defined symbol category\n";
         $symbol !~ /\s/ or die "Whitespace in external symbol name\n";
-        $symbols{$symbol} = "MapWeaverPrivate_$symbol";
+        $symbols{$symbol} = $profile eq 'webp' ? "MapWeaverPrivate_Webp_$symbol" : $profile eq 'lcms' ? "MapWeaverPrivate_Lcms_$symbol" : "MapWeaverPrivate_$symbol";
     }
     close($pipe) or die "Native symbol inventory failed\n";
 }
 my @names = sort(keys(%symbols));
-@names > 1000 or die "Incomplete fixed backend symbol inventory\n";
+@names > ($profile eq 'network' ? 1000 : 100) or die "Incomplete fixed backend symbol inventory\n";
 my $map = File::Spec->catfile($output, 'symbols.map');
-my $header = File::Spec->catfile($output, 'PrivateSymbols.h');
+my $header = File::Spec->catfile($output, $profile eq 'jpeg' ? 'PrivateJpegSymbols.h' : $profile eq 'webp' ? 'PrivateWebpSymbols.h' : $profile eq 'lcms' ? 'PrivateLcmsSymbols.h' : 'PrivateSymbols.h');
 open(my $map_file, '>:raw', $map) or die "Cannot write derived symbol map\n";
 open(my $header_file, '>:raw', $header) or die "Cannot write private consumer header\n";
-print {$header_file} "#pragma once\n#ifdef _WIN32\n#ifndef NOMINMAX\n#define NOMINMAX\n#endif\n#endif\n#include <curl/curl.h>\n#include <openssl/ssl.h>\n// Private C++14 imports use the real fixed header types, never guessed prototypes.\nextern \"C\"\n{\n";
+print {$header_file} $profile ne 'network' ? "#pragma once\n" : "#pragma once\n#ifdef _WIN32\n#ifndef NOMINMAX\n#define NOMINMAX\n#endif\n#endif\n#include <curl/curl.h>\n#include <openssl/ssl.h>\n// Private C++14 imports use the real fixed header types, never guessed prototypes.\nextern \"C\"\n{\n";
 for my $name (sort(keys(%imports)))
 {
     exists($symbols{$name}) or die "Required private C API import is absent from fixed archives\n";
-    print {$header_file} "extern decltype(::$name) $symbols{$name};\n";
+    print {$header_file} "extern decltype(::$name) $symbols{$name};\n" if $profile eq 'network';
 }
-print {$header_file} "}\n";
+print {$header_file} "}\n" if $profile eq 'network';
 for my $name (@names)
 {
     print {$map_file} "$name $symbols{$name}\n";

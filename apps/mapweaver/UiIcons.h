@@ -10,9 +10,10 @@ namespace app
 enum class UiIcon
 {
     Connection, Edit, Remove, Save, Refresh, AddLayer, Pan, ZoomIn, ZoomOut,
-    FullExtent, Cancel, Crs, Options, Raster, Folder, Up, Down, Information
+    FullExtent, Cancel, Crs, Options, Raster, Folder, Up, Down, Information,
+    Workbench, Search, Collapse, More, Close, PreviousView, NextView, Tiles, Server, Plus
 };
-/** @brief 在GUI线程取得多尺寸透明图标；仅用于界面，不进入CoreSdk。 */
+/** @brief 在 GUI 线程取得随系统调色板与设备像素比绘制的图标；不依赖 QtSvg，不进入 CoreSdk。 */
 QIcon GetUiIcon(UiIcon icon);
 }
 }

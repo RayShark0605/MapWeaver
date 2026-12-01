@@ -1,4 +1,7 @@
 #include "ConnectionStore.h"
+#include "SignedImageTargets.h"
+#include "http/SignedImageReference.h"
+#include "xyz/XyzSource.h"
 #include "ConnectionStoreIo.h"
 #include <QCryptographicHash>
 #include <QDir>
@@ -60,6 +63,10 @@ QString DialectKey(const CrsDialect dialect)
 }
 bool HasAnonymousAddress(const ConnectionRecord& record)
 {
+    if (mapweaver::detail::HasImageCredentialKey(record.url.toStdString()))
+    {
+        return false;
+    }
     if (std::any_of(record.url.cbegin(), record.url.cend(), [](const QChar character)
     {
         return character.unicode() < 32 || character.unicode() == 127;
@@ -92,7 +99,72 @@ bool HasAnonymousAddress(const ConnectionRecord& record)
 }
 bool IsValidRecord(const ConnectionRecord& record)
 {
-    if (record.id.isNull() || record.name.trimmed().isEmpty() || !IsBoundedText(record.name) || record.url.isEmpty() || !IsBoundedText(record.url) || ProtocolKey(record.protocol).isEmpty() || (record.preferredVersion != WmsVersion::V111 && record.preferredVersion != WmsVersion::V130) || !HasAnonymousAddress(record))
+    if (!record.signedImageTargetRoots.empty() && (record.protocol != ConnectionProtocol::ArcGisRest || !mapweaver::detail::ValidateSignedImageTargets(record.signedImageTargetRoots).IsSuccess()))
+    {
+        return false;
+    }
+    if (record.defaultServiceDpi < 0 || (record.defaultServiceDpi && record.protocol != ConnectionProtocol::Wms && record.protocol != ConnectionProtocol::ArcGisRest))
+    {
+        return false;
+    }
+    if (record.xyzProfile)
+    {
+        if (record.protocol != ConnectionProtocol::Xyz || !mapweaver::detail::ValidateXyzConfiguration(record.ToXyzSource({}), record.GetXyzCrsDefinition(), BudgetLimits()).IsSuccess())
+        {
+            return false;
+        }
+    }
+    if (record.authProfile)
+    {
+        ConnectionAuthProfile validated;
+        if (!DecodeAuthProfile(EncodeAuthProfile(*record.authProfile), validated))
+        {
+            return false;
+        }
+        if (validated.spec.method == ResourceAuthMethod::ArcGisToken && validated.arcGis.mode != DesktopArcGisLogin::UserOAuth)
+        {
+            const auto& arc = validated.arcGis;
+            for (const auto& address : {arc.resourceRoot, arc.portalRoot, arc.issuerUrl, arc.binding == ArcGisClientBinding::Referer ? arc.bindingValue : QString()})
+            {
+                ConnectionRecord endpoint;
+                endpoint.url = address;
+                if (!address.isEmpty() && (address.contains(QChar('?')) || !HasAnonymousAddress(endpoint)))
+                {
+                    return false;
+                }
+            }
+        }
+        const auto carriesKey = [&](const QString& address)
+        {
+            if (validated.spec.method != ResourceAuthMethod::ApiKeyQuery)
+            {
+                return false;
+            }
+            auto query = QUrl(address, QUrl::TolerantMode).query(QUrl::FullyEncoded);
+            query.replace(QLatin1Char(';'), QLatin1Char('&'));
+            const auto fields = QUrlQuery(query).queryItems(QUrl::FullyDecoded);
+            const auto name = QString::fromStdString(validated.spec.queryName);
+            return std::any_of(fields.begin(), fields.end(), [&](const auto& field) { return field.first.compare(name, Qt::CaseInsensitive) == 0; });
+        };
+        if (carriesKey(record.url))
+        {
+            return false;
+        }
+        for (const auto& scope : validated.spec.scopes)
+        {
+            ConnectionRecord target;
+            target.url = QString::fromStdString(scope.url);
+            if (!HasAnonymousAddress(target) || carriesKey(target.url))
+            {
+                return false;
+            }
+        }
+    }
+    if (record.protocol == ConnectionProtocol::Xyz && (record.xyzMinZoom < 0 || record.xyzMaxZoom > 30 || record.xyzMinZoom > record.xyzMaxZoom))
+    {
+        return false;
+    }
+    if (record.id.isNull() || record.name.trimmed().isEmpty() || !IsBoundedText(record.name) || record.url.isEmpty() || !IsBoundedText(record.url) || ProtocolKey(record.protocol).isEmpty() || (record.preferredVersion != WmsVersion::V111 && record.preferredVersion != WmsVersion::V130) || (!record.xyzProfile && !HasAnonymousAddress(record)))
     {
         return false;
     }
@@ -140,7 +212,25 @@ QByteArray Encode(const QVector<ConnectionRecord>& records)
         {
             aliases.append(QJsonObject{{QStringLiteral("identifier"), QString::fromStdString(alias.identifier)}, {QStringLiteral("dialect"), DialectKey(alias.definition.dialect)}, {QStringLiteral("text"), QString::fromStdString(alias.definition.text)}});
         }
-        array.append(QJsonObject{{QStringLiteral("id"), record.id.toString(QUuid::WithoutBraces)}, {QStringLiteral("name"), record.name}, {QStringLiteral("protocol"), ProtocolKey(record.protocol)}, {QStringLiteral("url"), record.url}, {QStringLiteral("preferredVersion"), record.preferredVersion == WmsVersion::V111 ? QStringLiteral("1.1.1") : QStringLiteral("1.3.0")}, {QStringLiteral("allowHttp"), record.allowHttp}, {QStringLiteral("crsAliases"), aliases}});
+        QJsonObject entry{{QStringLiteral("id"), record.id.toString(QUuid::WithoutBraces)}, {QStringLiteral("name"), record.name}, {QStringLiteral("protocol"), ProtocolKey(record.protocol)}, {QStringLiteral("url"), record.url}, {QStringLiteral("preferredVersion"), record.preferredVersion == WmsVersion::V111 ? QStringLiteral("1.1.1") : QStringLiteral("1.3.0")}, {QStringLiteral("allowHttp"), record.allowHttp}, {QStringLiteral("crsAliases"), aliases}};
+        if (record.defaultServiceDpi > 0)
+        {
+            entry.insert(QStringLiteral("defaultServiceDpi"), record.defaultServiceDpi);
+        }
+        if (!record.signedImageTargetRoots.empty())
+        {
+            entry.insert(QStringLiteral("signedImageTargets"), EncodeSignedImageTargets(record.signedImageTargetRoots));
+        }
+        if (record.protocol == ConnectionProtocol::Xyz && (record.xyzMinZoom != 0 || record.xyzMaxZoom != 18))
+        {
+            entry.insert(QStringLiteral("xyzZoom"), QJsonArray{record.xyzMinZoom, record.xyzMaxZoom});
+        }
+        if (record.authProfile)
+        {
+            entry.insert(QStringLiteral("serviceAccess"), EncodeAuthProfile(*record.authProfile));
+        }
+        if (record.xyzProfile) { entry.insert(QStringLiteral("xyzProfile"), EncodeXyzProfile(*record.xyzProfile)); }
+        array.append(entry);
     }
     return QJsonDocument(QJsonObject{{QStringLiteral("schemaVersion"), 1}, {QStringLiteral("connections"), array}}).toJson(QJsonDocument::Compact);
 }
@@ -163,7 +253,12 @@ StoreResult Decode(const QByteArray& bytes, QVector<ConnectionRecord>& records)
     }
     for (const auto& value : object.value(QStringLiteral("connections")).toArray())
     {
-        const auto entry = value.toObject();
+        auto entry = value.toObject();
+        const auto zoom = entry.take(QStringLiteral("xyzZoom"));
+        const auto xyzOptions = entry.take(QStringLiteral("xyzProfile"));
+        const auto access = entry.take(QStringLiteral("serviceAccess"));
+        const auto dpi = entry.take(QStringLiteral("defaultServiceDpi"));
+        const auto signedTargets = entry.take(QStringLiteral("signedImageTargets"));
         if (!value.isObject() || !HasOnlyKeys(entry, {QStringLiteral("id"), QStringLiteral("name"), QStringLiteral("protocol"), QStringLiteral("url"), QStringLiteral("preferredVersion"), QStringLiteral("allowHttp"), QStringLiteral("crsAliases")}))
         {
             return Failure(StoreCode::UnsupportedSchema, QStringLiteral("连接记录包含尚不支持的结构，原文件保持不变。"));
@@ -180,7 +275,37 @@ StoreResult Decode(const QByteArray& bytes, QVector<ConnectionRecord>& records)
             return Failure(StoreCode::CorruptData, QStringLiteral("连接选项类型不合法，未载入部分记录。"));
         }
         ConnectionRecord record;
+        if (!signedTargets.isUndefined() && !DecodeSignedImageTargets(signedTargets, record.signedImageTargetRoots))
+        {
+            return Failure(StoreCode::CorruptData, QStringLiteral("签名图像目标配置无效；不要保存查询或签名，原文件保持不变。"));
+        }
+        if (!xyzOptions.isUndefined())
+        {
+            XyzConnectionProfile profile;
+            if (!xyzOptions.isObject() || !DecodeXyzProfile(xyzOptions.toObject(), profile))
+            {
+                return Failure(StoreCode::UnsupportedSchema, QStringLiteral("不能解释 XYZ 网格或模板配置，保留原文件。"));
+            }
+            record.xyzProfile = std::move(profile);
+        }
+        if (!access.isUndefined())
+        {
+            ConnectionAuthProfile profile;
+            if (!access.isObject() || !DecodeAuthProfile(access.toObject(), profile))
+            {
+                return Failure(StoreCode::UnsupportedSchema, QStringLiteral("不能解释连接身份配置，未改写目录。"));
+            }
+            record.authProfile = std::move(profile);
+        }
         record.id = QUuid(entry.value(QStringLiteral("id")).toString());
+        if (!dpi.isUndefined())
+        {
+            record.defaultServiceDpi = dpi.toInt(-1);
+            if (!dpi.isDouble() || record.defaultServiceDpi <= 0 || dpi.toDouble() != record.defaultServiceDpi)
+            {
+                return Failure(StoreCode::CorruptData, QStringLiteral("连接的制图 DPI 必须是正整数，原文件保持不变。"));
+            }
+        }
         record.name = entry.value(QStringLiteral("name")).toString();
         record.url = entry.value(QStringLiteral("url")).toString();
         const auto protocol = entry.value(QStringLiteral("protocol")).toString();
@@ -199,6 +324,16 @@ StoreResult Decode(const QByteArray& bytes, QVector<ConnectionRecord>& records)
             return Failure(StoreCode::UnsupportedSchema, QStringLiteral("连接协议或首选版本尚不支持，原文件保持不变。"));
         }
         record.preferredVersion = version == QStringLiteral("1.1.1") ? WmsVersion::V111 : WmsVersion::V130;
+        if (!zoom.isUndefined())
+        {
+            const auto interval = zoom.toArray();
+            if (record.protocol != ConnectionProtocol::Xyz || interval.size() != 2 || interval.at(0).toInt(-1) < 0 || interval.at(1).toInt(-1) < interval.at(0).toInt(-1) || interval.at(1).toInt(-1) > 30)
+            {
+                return Failure(StoreCode::CorruptData, QStringLiteral("XYZ 瓦片级别不合法，原文件保持不变。"));
+            }
+            record.xyzMinZoom = interval.at(0).toInt();
+            record.xyzMaxZoom = interval.at(1).toInt();
+        }
         record.allowHttp = entry.value(QStringLiteral("allowHttp")).toBool();
         for (const auto& aliasValue : entry.value(QStringLiteral("crsAliases")).toArray())
         {
@@ -275,7 +410,35 @@ WmsConnectionSpec ConnectionRecord::ToWmsConnection() const
     result.preferredVersion = preferredVersion;
     result.allowHttp = true;
     result.crsAliases = crsAliases;
+    result.defaultGeoServerDpi = protocol == ConnectionProtocol::Wms ? defaultServiceDpi : 0;
     return result;
+}
+CrsDefinition ConnectionRecord::GetXyzCrsDefinition() const
+{
+    return xyzProfile ? xyzProfile->crs : CrsDefinition{CrsDialect::Authority, "EPSG:3857"};
+}
+XyzSourceSpec ConnectionRecord::ToXyzSource(std::shared_ptr<const CrsSnapshot> crs, std::shared_ptr<ConnectionAuthentication> identity) const
+{
+    XyzSourceSpec spec;
+    spec.name = name.toStdString();
+    spec.urlTemplate = url.toStdString();
+    spec.crs = std::move(crs);
+    spec.minZoom = static_cast<std::uint32_t>(xyzMinZoom);
+    spec.maxZoom = static_cast<std::uint32_t>(xyzMaxZoom);
+    spec.allowHttp = true;
+    spec.authentication = std::move(identity);
+    spec.format.clear();
+    if (xyzProfile)
+    {
+        spec.format = xyzProfile->format;
+        spec.grid = xyzProfile->grid;
+        spec.servicePixelRatio = xyzProfile->servicePixelRatio;
+        spec.subdomains = xyzProfile->subdomains;
+        spec.constants = xyzProfile->constants;
+        spec.attribution = xyzProfile->attribution;
+        spec.attributionUrl = xyzProfile->attributionUrl;
+    }
+    return spec;
 }
 int GetConnectionRoot(const ConnectionProtocol protocol) noexcept
 {

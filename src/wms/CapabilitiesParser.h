@@ -15,6 +15,8 @@ struct WmsDocument
     std::vector<AllocationLease> diagnosticLeases;
     WmsVersion version = WmsVersion::V130;
     std::vector<std::string> mapAddresses;
+    std::vector<std::string> infoAddresses;
+    std::vector<std::string> infoFormats;
     std::vector<std::string> formats;
     std::vector<std::string> exceptionFormats;
     std::vector<WmsLayerInfo> layers;

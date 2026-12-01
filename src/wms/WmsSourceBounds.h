@@ -39,7 +39,11 @@ inline Result<std::array<double, 4>> GetWmsSourceDisplayBounds(const LayerSource
     {
         return Output::Failure(Status::Error(code, OperationStage::Processing, "Selected WMS CRS has no finite, interpretable declared extent"));
     };
-    const auto& selection = source.GetSelection();
+    if (!source.GetWmsSelection())
+    {
+        return failed(StatusCode::InvalidArgument);
+    }
+    const auto& selection = *source.GetWmsSelection();
     if (!selection.source || !source.GetCrs() || !selection.layerId || selection.layerId > selection.source->GetLayers().size())
     {
         return failed(StatusCode::InvalidArgument);

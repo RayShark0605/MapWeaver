@@ -53,12 +53,9 @@ private:
     std::vector<QByteArray> values;
 };
 
-/** @brief 运行真实 QtTest 对象；平台不符时直接失败，不执行任何窗口操作。 */
-template <typename TestObject>
-int RunHeadlessTest(const int numArguments, char* arguments[])
+/** @brief 为离屏控件截图注册系统已有的可缩放字体，避免通用平台选中位图字体；不改产品或系统字体。 */
+inline void ConfigureHeadlessFonts(QApplication& application)
 {
-    HeadlessArguments headless(numArguments, arguments);
-    QApplication application(headless.count, headless.pointers.data());
 #ifdef Q_OS_WIN
     // 通用offscreen字体匹配可能选到Windows位图/符号字体；只在测试进程显式注册
     // 系统已有的可缩放字体，不安装/复制字体，不改变正式应用或系统的字体设置。
@@ -68,12 +65,28 @@ int RunHeadlessTest(const int numArguments, char* arguments[])
     {
         application.setFont(QFont(QFontDatabase::applicationFontFamilies(interfaceFont).first(), 9));
     }
+    const int chineseFont = QFontDatabase::addApplicationFont(fonts.filePath(QStringLiteral("msyh.ttc")));
+    if (chineseFont >= 0)
+    {
+        const auto families = QFontDatabase::applicationFontFamilies(chineseFont);
+        QFontDatabase::setApplicationFallbackFontFamilies(QChar::Script_Han, families);
+    }
     const int fixedFont = QFontDatabase::addApplicationFont(fonts.filePath(QStringLiteral("consola.ttf")));
     if (fixedFont >= 0)
     {
         QFont::insertSubstitution(QFontDatabase::systemFont(QFontDatabase::FixedFont).family(), QFontDatabase::applicationFontFamilies(fixedFont).first());
     }
+#else
+    Q_UNUSED(application);
 #endif
+}
+/** @brief 运行真实 QtTest 对象；平台不符时直接失败，不执行任何窗口操作。 */
+template <typename TestObject>
+int RunHeadlessTest(const int numArguments, char* arguments[])
+{
+    HeadlessArguments headless(numArguments, arguments);
+    QApplication application(headless.count, headless.pointers.data());
+    ConfigureHeadlessFonts(application);
     if (QGuiApplication::platformName() != QStringLiteral("offscreen"))
     {
         return 2;

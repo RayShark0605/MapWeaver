@@ -184,8 +184,8 @@ private slots:
         options->trigger();
         QVERIFY(accepted);
         QVERIFY(WaitFrame(*controller));
-        QCOMPARE(controller->GetScene()->layers.front().source->GetSelection().crsIdentifier, std::string("EPSG:4326"));
-        QCOMPARE(controller->GetScene()->layers.front().source->GetSelection().format, std::string("image/png"));
+        QCOMPARE(controller->GetScene()->layers.front().source->GetWmsSelection()->crsIdentifier, std::string("EPSG:4326"));
+        QCOMPARE(controller->GetScene()->layers.front().source->GetWmsSelection()->format, std::string("image/png"));
         window.close();
         QVERIFY(fixture.Close());
     }
@@ -259,7 +259,7 @@ private slots:
         QVERIFY(firstId != secondId && firstId != thirdId && secondId != thirdId);
         for (const auto& layer : controller->GetScene()->layers)
         {
-            const auto& selection = layer.source->GetSelection();
+            const auto& selection = *layer.source->GetWmsSelection();
             QCOMPARE(selection.source, model->GetSource(connection.id));
             QCOMPARE(selection.layerId, std::uint64_t(2));
             QCOMPARE(selection.styleKind, WmsStyleKind::ServiceDefault);
@@ -397,7 +397,7 @@ private slots:
         QVERIFY(WaitFrame(*controller));
         const auto originalCrs = controller->GetScene()->view.crs;
         QCOMPARE(originalCrs->GetKind(), CrsKind::Engineering);
-        QCOMPARE(controller->GetScene()->layers[0].source->GetSelection().crsIdentifier, std::string("LOCAL:fixture"));
+        QCOMPARE(controller->GetScene()->layers[0].source->GetWmsSelection()->crsIdentifier, std::string("LOCAL:fixture"));
         bool confirmed = false;
         QTimer::singleShot(0, &window, [&]
                            {
@@ -499,7 +499,7 @@ private slots:
         QCOMPARE(controller->GetCanvasCrs(), mercator);
         QCOMPARE(controller->GetWorkState(), MapWorkState::Ready);
         QCOMPARE(controller->GetScene()->layers.size(), std::size_t(1));
-        QCOMPARE(controller->GetScene()->layers[0].source->GetSelection().crsIdentifier, std::string("CRS:84"));
+        QCOMPARE(controller->GetScene()->layers[0].source->GetWmsSelection()->crsIdentifier, std::string("CRS:84"));
         QCOMPARE(fixture.RequestCount(QStringLiteral("/gui/noextent/map")), 1u);
         window.close();
         QTRY_VERIFY_WITH_TIMEOUT(!window.isVisible(), 5000);

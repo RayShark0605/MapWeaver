@@ -384,7 +384,7 @@ TEST_CASE("ProxyUpdatesOnlyNewRequestsAndKeepsInflightSnapshot")
     CHECK(session->GetState().generation == generation);
     REQUIRE(frame->GetPixels(PixelFormat::Rgba8Srgb).IsSuccess());
     CHECK(frame->GetMetadata().generation == generation);
-    CHECK((*layer.GetValue())->GetSelection().source == *retained.GetWmsSource().GetValue());
+    CHECK((*layer.GetValue())->GetWmsSelection()->source == *retained.GetWmsSource().GetValue());
     REQUIRE(runtime->SetProxyOptions(fixture.Proxy("httpHeld")).IsSuccess());
     const auto retrying = fixture.Start(session, fixture.Connection("http", "/proxy/held-retry"));
     REQUIRE(WaitFor([&]

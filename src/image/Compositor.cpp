@@ -15,7 +15,7 @@ Status InvalidPixels()
 }
 bool Matches(const RgbaImage& source, const std::uint32_t width, const std::uint32_t height, const DirectGridPlan& plan)
 {
-    return source.width == (plan.swapDimensions ? height : width) && source.height == (plan.swapDimensions ? width : height) && source.width == plan.requestGrid.numColumns && source.height == plan.requestGrid.numRows && static_cast<std::uint64_t>(source.width) * source.height * 4 == source.pixels.size();
+    return source.width == (plan.swapDimensions ? height : width) && source.height == (plan.swapDimensions ? width : height) && source.width == plan.requestGrid.numColumns && source.height == plan.requestGrid.numRows && HasSourcePixelPlane(source) && (source.validity.empty() || source.validity.size() == static_cast<std::uint64_t>(source.width) * source.height);
 }
 std::size_t SourceOffset(const RgbaImage& source, const std::uint32_t column, const std::uint32_t row, const DirectGridPlan& plan)
 {
@@ -28,7 +28,7 @@ std::size_t SourceOffset(const RgbaImage& source, const std::uint32_t column, co
 Result<std::shared_ptr<const RgbaImage>> ReorderImage(const RgbaImage& source, const std::uint32_t width, const std::uint32_t height, const DirectGridPlan& plan, BudgetLedger ledger, const WorkContext& context)
 {
     using Output = Result<std::shared_ptr<const RgbaImage>>;
-    if (!Matches(source, width, height, plan))
+    if (source.linear || !source.validity.empty() || !Matches(source, width, height, plan))
     {
         return Output::Failure(InvalidPixels());
     }
@@ -74,6 +74,29 @@ Status CompositeImage(LinearImage& target, const RgbaImage& source, const Direct
         {
             const auto sourceOffset = SourceOffset(source, column, row, plan);
             const auto targetOffset = (static_cast<std::size_t>(row) * target.width + column) * 4;
+            if (!source.validity.empty() && !source.validity[sourceOffset / 4])
+            {
+                continue;
+            }
+            if (source.linear)
+            {
+                const auto input = source.linear->pixels.data() + sourceOffset;
+                const double alpha = input[3];
+                if (!std::isfinite(alpha) || alpha < 0.0 || alpha > 1.0)
+                {
+                    return InvalidPixels();
+                }
+                for (std::size_t channel = 0; channel < 3; channel++)
+                {
+                    if (!std::isfinite(input[channel]))
+                    {
+                        return InvalidPixels();
+                    }
+                    target.pixels[targetOffset + channel] = static_cast<float>(input[channel] + target.pixels[targetOffset + channel] * (1.0 - alpha));
+                }
+                target.pixels[targetOffset + 3] = static_cast<float>(alpha + target.pixels[targetOffset + 3] * (1.0 - alpha));
+                continue;
+            }
             const auto alpha = static_cast<double>(source.pixels[sourceOffset + 3]) / 255.0;
             for (std::size_t channel = 0; channel < 3; channel++)
             {
@@ -118,7 +141,7 @@ Status CompositeLinearImage(LinearImage& target, const LinearImage& source, cons
 Result<std::shared_ptr<const PixelPlanes>> BuildPixelPlanes(std::shared_ptr<LinearImage> image, const PixelOutputs& outputs, std::shared_ptr<const RgbaImage> exact, BudgetLedger ledger, const WorkContext& context)
 {
     using Output = Result<std::shared_ptr<const PixelPlanes>>;
-    if (!image || (!outputs.rgba8 && !outputs.rgbaFloat32 && !outputs.whiteBackground) || image->width == 0 || image->height == 0 || static_cast<std::uint64_t>(image->width) * image->height * 4 != image->pixels.size() || (exact && (exact->width != image->width || exact->height != image->height || exact->pixels.size() != image->pixels.size())))
+    if (!image || (!outputs.rgba8 && !outputs.rgbaFloat32 && !outputs.whiteBackground) || image->width == 0 || image->height == 0 || static_cast<std::uint64_t>(image->width) * image->height * 4 != image->pixels.size() || (exact && (exact->linear || exact->width != image->width || exact->height != image->height || exact->pixels.size() != image->pixels.size())))
     {
         return Output::Failure(InvalidPixels());
     }

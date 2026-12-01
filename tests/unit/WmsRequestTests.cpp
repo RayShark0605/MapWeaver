@@ -50,7 +50,7 @@ TEST_CASE("RequestSelectionDimensionsAndEndpointConflicts")
         const auto layer = fixture.Layer(prepared, "CRS:84", format);
         INFO(format);
         REQUIRE(layer.IsSuccess());
-        CHECK((*layer.GetValue())->GetSelection().format == format);
+        CHECK((*layer.GetValue())->GetWmsSelection()->format == format);
         DirectGridPlan grid;
         grid.sourceBounds = {{10, 20, 70, 50}};
         grid.requestGrid.numColumns = 3;
@@ -498,6 +498,29 @@ TEST_CASE("WmsKnownUnsupportedCrsCannotBeReplacedByAlias")
 
 TEST_CASE("WmsDimensionDefaultsRequireProvenIntervalMembership")
 {
+    WmsDimension dated;
+    dated.name = "Time";
+    dated.units = "ISO8601";
+    dated.current = true;
+    dated.nearestValue = true;
+    dated.domain = "2026-01-01/2026-01-05/P2D";
+    CHECK(dated.AcceptsSingleValue("2026-01-02"));
+    CHECK_FALSE(dated.AcceptsSingleValue("2026-01-02", false));
+    CHECK_FALSE(dated.AcceptsSingleValue("not a date"));
+    const auto read = [&](const std::vector<std::string>& warnings) { return ReadWmsReportedDimensions({dated}, warnings, BudgetLedger(131072)); };
+    const std::string firstHint = "99 Default value used: TIME=2026-01-01 ISO8601";
+    const auto confirmed = read({firstHint, firstHint, "99 Nearest value used: ELEVATION=20 m"});
+    REQUIRE(confirmed.IsSuccess());
+    REQUIRE(*confirmed.GetValue());
+    REQUIRE((*confirmed.GetValue())->size() == 1);
+    CHECK_FALSE((*confirmed.GetValue())->front().usedNearest);
+    CHECK((*confirmed.GetValue())->front().value == "2026-01-01");
+    for (const auto& competing : {"99 Default value used: TIME=2026-01-02 ISO8601", "99 Default value used: TIME=1 m", "99 Nearest value used: TIME=2026-01-01 ISO8601"})
+    {
+        const auto ambiguous = read({firstHint, competing});
+        REQUIRE(ambiguous.IsSuccess());
+        CHECK_FALSE(*ambiguous.GetValue());
+    }
     struct IntervalCase
     {
         const char* units;

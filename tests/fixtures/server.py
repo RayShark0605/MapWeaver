@@ -12,12 +12,20 @@ from urllib.parse import parse_qsl, urlsplit
 
 
 class FixtureServers:
-    def __init__(self, directory: Path, tls_directory: Path):
+    def __init__(self, directory: Path, tls_directory: Path, *, signed_images=False):
         self.directory = directory
         self.lock = threading.Lock()
         self.stop_event = threading.Event()
         self.refresh_second = threading.Event()
         self.counts = {}
+        self.oauth_codes = {}
+        self.oauth_renewal = None
+        self.oauth_access = {}
+        self.oauth_refresh = ""
+        self.oauth_generation = 0
+        self.oauth_release = threading.Event()
+        self.require_resource_credentials = False
+        self.require_arcgis_token = False
         self.servers = []
         self.threads = []
         owner = self
@@ -44,11 +52,28 @@ class FixtureServers:
                     owner.counts[route] = owner.counts.get(route, 0) + 1
                     count = owner.counts[route]
                     with (directory / "requests.jsonl").open("a", encoding="utf-8") as output:
-                        output.write(json.dumps({"route": route, "ordinal": count, "query": parse_qsl(urlsplit(self.path).query, keep_blank_values=True)}) + "\n")
+                        fields = parse_qsl(urlsplit(self.path).query, keep_blank_values=True)
+                        if route.startswith(("/oauth-fixture/", "/signed-image-fixture/")):
+                            fields = []
+                        elif route.startswith("/auth/query") or owner.require_arcgis_token:
+                            fields = [(key, "[redacted]" if key.casefold() in ("tk", "token") else value) for key, value in fields]
+                        output.write(json.dumps({"route": route, "ordinal": count, "query": fields}) + "\n")
                 try:
                     self.handle_route(route, count)
                 except (BrokenPipeError, ConnectionError, ssl.SSLError):
                     pass
+
+            def do_POST(self):
+                route = urlsplit(self.path).path
+                if route in ("/oauth-fixture/token", "/oauth-fixture/token-refused", "/oauth-fixture/token-redirect", "/oauth-fixture/no-replay"):
+                    from oauth_service import token
+                    token(self, owner, route)
+                    return
+                if route.startswith("/token-fixture/"):
+                    from arcgis_token_service import issue
+                    issue(self, owner, route)
+                    return
+                self.respond(404, b"unknown POST")
 
             def do_CONNECT(self):
                 owner.record("/forbidden-proxy")
@@ -56,6 +81,129 @@ class FixtureServers:
                 self.close_connection = True
 
             def handle_route(self, route, count):
+                if route.startswith("/signed-image-fixture/"):
+                    from signed_image_service import respond
+                    respond(self, owner, route, count)
+                    return
+                if route.startswith("/wms-format-fixture/"):
+                    from wms_vendor_formats import respond
+                    respond(self, route, count)
+                    return
+                if route.startswith("/mixed-crs-fixture/"):
+                    from mixed_services import respond_crs
+                    respond_crs(self, route, count, directory)
+                    return
+                if route.startswith("/wmts-template-fixture/"):
+                    from wmts_template_service import respond
+                    respond(self, owner, route, count)
+                    return
+                if route.startswith("/wmts-dimension-fixture/"):
+                    from wmts_dimension_service import respond
+                    respond(self, owner, route, count)
+                    return
+                if route.startswith("/png-sdr-fixture/"):
+                    from png_sdr_service import respond
+                    respond(self, route, count)
+                    return
+                if route.startswith("/gtiff-fixture/"):
+                    from gtiff_service import respond
+                    respond(self, route, count)
+                    return
+                if route.startswith("/mixed-fixture/"):
+                    from mixed_services import respond
+                    respond(self, route, count, directory)
+                    return
+                if route.startswith("/jpeg-icc-fixture/"):
+                    from jpeg_icc_service import respond
+                    respond(self, route, count)
+                    return
+                if route.startswith("/icc-fixture/"):
+                    from icc.service import respond
+                    respond(self, route, count)
+                    return
+                if route.startswith("/gif-bmp-fixture/"):
+                    from gif_bmp_service import respond
+                    respond(self, route, count)
+                    return
+                if route.startswith("/apng-fixture/"):
+                    from apng_service import respond
+                    respond(self, route, count)
+                    return
+                if route.startswith("/webp-fixture/"):
+                    from webp_service import respond
+                    respond(self, route, count)
+                    return
+                if owner.oauth_renewal and (route.startswith("/arcgis/rest/services/") or route.startswith("/arcgis-output/")):
+                    from oauth_service import allow_resource
+                    if not allow_resource(self, owner, route):
+                        self.respond(401, b"wrong resource access")
+                        return
+                if route == "/oauth-fixture/authorize":
+                    from oauth_service import authorize
+                    authorize(self, owner)
+                    return
+                if route.startswith("/xyz-regional/"):
+                    from xyz_regional_service import respond
+                    respond(self, owner, route, count)
+                    return
+                if owner.require_arcgis_token and route.startswith(("/arcgis/rest/", "/arcgis-output/")):
+                    from arcgis_token_service import accepts_resource
+                    if not accepts_resource(self, owner, route):
+                        self.respond(200, b'{"error":{"code":498,"message":"invalid test identity"}}', {"Content-Type":"application/json"})
+                        return
+                if owner.require_resource_credentials:
+                    authorization = self.headers.get("Authorization")
+                    if route.startswith(("/wmts/", "/tiles/", "/arcgis/rest/")):
+                        expected = "fixture.wmts" if route.startswith("/wmts/") else "fixture.xyz" if route.startswith("/tiles/") else "fixture.arc"
+                        if authorization != "Bearer " + expected:
+                            self.respond(401, b"missing scoped fixture identity")
+                            return
+                    if route.startswith("/arcgis-output/"):
+                        owner.record("/observed/reference-with-header" if authorization else "/observed/reference-anonymous")
+                        if authorization:
+                            self.respond(403, b"public output cannot use the parent identity")
+                            return
+                if route.startswith("/auth/"):
+                    from resource_auth_service import respond
+                    respond(self, route, owner)
+                    return
+                if route.startswith("/arcgis/rest/services"):
+                    from arcgis_service import respond
+                    respond(self, route, count)
+                    return
+                if route.startswith("/arcgis-output/"):
+                    from arcgis_service import image
+                    image(self, route)
+                    return
+                jpeg_tile = re.fullmatch(r"/(jpeg-tiles|jpeg-live)/1/([01])/([01])\.jpg", route)
+                if jpeg_tile:
+                    column, row = int(jpeg_tile[2]), int(jpeg_tile[3])
+                    offset = (count - 1) % 4 if jpeg_tile[1] == "jpeg-live" else 0
+                    data = (Path(__file__).parent / "jpeg" / f"tile-{(column + 2 * row + offset) % 4}.jpg").read_bytes()
+                    self.respond(200, data, {"Content-Type": "image/jpeg"})
+                    return
+                if route == "/combined/service":
+                    protocol = dict((key.upper(), value.upper()) for key, value in parse_qsl(urlsplit(self.path).query)).get("SERVICE")
+                    if protocol == "WMTS":
+                        from wmts_service import respond
+                        respond(self, "/wmts/service")
+                        return
+                    if protocol == "WMS":
+                        route = "/scene/black/capabilities"
+                if route.startswith("/wmts/"):
+                    from wmts_service import respond
+                    respond(self, route)
+                    return
+                tile = re.fullmatch(r"/(tiles|one-missing)/(\d+)/(\d+)/(\d+)\.png", route)
+                if tile:
+                    from generate_png import png
+                    zoom, column, row = map(int, tile.groups()[1:])
+                    if zoom > 30 or max(column, row) >= 1 << zoom or (tile[1] == "one-missing" and column == 0 and row == 1):
+                        self.respond(404, b"outside matrix")
+                        return
+                    color = bytes((160 if column % 2 else 30, 180 if row % 2 else 20, (40 + count) % 256, 255))
+                    self.respond(200, png(256, 256, color * (256 * 256)), {"Content-Type": "image/png"})
+                    return
                 if route.startswith("/gui/") and route.endswith("/capabilities"):
                     content = (Path(__file__).parent / "wms/capabilities-130.xml").read_bytes()
                     content = content.replace(b"<CRS>EPSG:4326</CRS>", b"").replace(b"<CRS>EPSG:32650</CRS>", b"").replace(b"<CRS>LOCAL:fixture</CRS>", b"")
@@ -75,6 +223,8 @@ class FixtureServers:
                     return
                 if route.startswith("/scene/") and route.endswith("/capabilities"):
                     content = (Path(__file__).parent / "wms/capabilities-130.xml").read_bytes()
+                    if "/jpeg-only/" in route:
+                        content = content.replace(b"<Format>image/png</Format>", b"")
                     if "/cgcs2000/" in route:
                         content = (Path(__file__).parent / "wms/cgcs2000-111.xml").read_bytes()
                     if "/cgcs2000-limited-fail/" in route:
@@ -91,13 +241,61 @@ class FixtureServers:
                     if "/noextent/" in route:
                         content = re.sub(rb"<BoundingBox\b[^>]*/>", b"", content)
                         content = re.sub(rb"<EX_GeographicBoundingBox>.*?</EX_GeographicBoundingBox>", b"", content, flags=re.S)
+                    from identify_service import capabilities
+                    content = capabilities(route.split("/")[2], content)
                     self.respond(200, content, {"Content-Type": "application/xml"})
+                    return
+                if route.startswith("/scene/") and route.endswith("/info"):
+                    from identify_service import answer
+                    parameters = dict(parse_qsl(urlsplit(self.path).query, keep_blank_values=True))
+                    with owner.lock:
+                        logs = [json.loads(line) for line in (directory / "requests.jsonl").read_text(encoding="utf-8").splitlines()]
+                    maps = [dict(item["query"]) for item in logs if item["route"] == route[:-4] + "map"]
+                    if "slow" in route:
+                        owner.stop_event.wait(1.5)
+                    if route == "/scene/identify-native/info" and count == 2:
+                        self.respond(200, b"<ServiceExceptionReport><ServiceException/></ServiceExceptionReport>", {"Content-Type": "application/vnd.ogc.se_xml"})
+                        return
+                    try:
+                        answer(self, route, parameters, maps)
+                    finally:
+                        if "slow" in route:
+                            owner.record(route[:-4] + "answered")
                     return
                 if route.startswith(("/scene/", "/gui/")) and route.endswith("/map"):
                     from generate_png import png
                     parameters = dict(parse_qsl(urlsplit(self.path).query, keep_blank_values=True))
                     width, height = int(parameters["WIDTH"]), int(parameters["HEIGHT"])
                     kind = route.split("/")[2]
+                    if kind.startswith("identify-dpi"):
+                        options = parameters.get("FORMAT_OPTIONS")
+                        green = {None: 33, "dpi:144": 144, "dpi:192": 192, "dpi:96": 96}.get(options)
+                        if green is None:
+                            self.respond(400, b"unexpected vendor option")
+                            return
+                        self.respond(200, png(width, height, bytes((35, green, 82, 255)) * (width * height)), {"Content-Type": "image/png"})
+                        return
+                    if kind.startswith("identify-dimensions"):
+                        time_value, height_value, scenario = (parameters.get(key) for key in ("TIME", "ELEVATION", "DIM_Scenario"))
+                        headers = {"Content-Type": "image/png"}
+                        if kind.endswith("nearest"):
+                            if time_value == "current":
+                                time_value = "2026-01-03"  # 故意不报告实际时间，不能从影像颜色推断。
+                            if height_value == "125":
+                                height_value = "150"
+                                headers["Warning"] = "99 Nearest value used: ELEVATION=150 m"
+                        if time_value not in ("2026-01-01", "2026-01-02", "2026-01-03") or height_value not in ("50", "100", "150") or scenario not in ("base", "Run + A"):
+                            self.respond(400, b"missing or invalid dimension")
+                            return
+                        color = bytes((int(time_value[-2:]) * 40, int(height_value), 210 if scenario == "Run + A" else 10, 255))
+                        self.respond(200, png(width, height, color * (width * height)), headers)
+                        return
+                    if kind == "jpeg-only":
+                        if (width, height, parameters.get("FORMAT")) != (32, 16, "image/jpeg"):
+                            self.respond(400, b"unexpected JPEG request")
+                        else:
+                            self.respond(200, (Path(__file__).parent / "jpeg/chart-progressive.jpg").read_bytes(), {"Content-Type": "Image/JPEG; profile=fixture"})
+                        return
                     if kind == "empty-image" or (kind == "empty-on-refresh" and count > 1):
                         self.respond(200, b"", {"Content-Type": "image/png"})
                         return
@@ -120,7 +318,7 @@ class FixtureServers:
                     if kind == "bad":
                         self.respond(200, b"broken PNG", {"Content-Type": "image/png"})
                         return
-                    sample = {"black": [0, 0, 0, 255], "red": [255, 0, 0, 128], "blue": [0, 0, 255, 255], "transparent": [10, 20, 30, 0]}.get(kind, [255, 0, 0, 128])
+                    sample = {"black": [0, 0, 0, 255], "red": [255, 0, 0, 128], "blue": [0, 0, 255, 255], "transparent": [10, 20, 30, 0], "identify-transparent": [10, 20, 30, 0]}.get(kind, [255, 0, 0, 128])
                     if kind.startswith("limited") and (width > 3 or height > 3):
                         self.respond(400, b"declared size constraint", {"Content-Type": "text/plain"})
                         return
@@ -302,12 +500,12 @@ class FixtureServers:
         stalled.daemon_threads = False
         self.servers.append(stalled)
         self.urls["stalled-tls"] = f"https://localhost:{stalled.server_address[1]}"
-        for name in ("http", "valid", "expired", "wrong-host", "missing-chain"):
+        for name in ("http", "valid", "expired", "wrong-host", "missing-chain") + (("signed-cdn",) if signed_images else ()):
             server = ThreadingHTTPServer(("localhost", 0), Handler)
             server.daemon_threads = False
             if name != "http":
                 context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-                certificate_name = "valid" if name == "missing-chain" else name
+                certificate_name = "valid" if name in ("missing-chain", "signed-cdn") else name
                 certificate = tls_directory / (f"{certificate_name}.pem" if name == "missing-chain" else f"{certificate_name}-chain.pem")
                 context.load_cert_chain(certificate, tls_directory / f"{certificate_name}.key")
                 server.socket = context.wrap_socket(server.socket, server_side=True)

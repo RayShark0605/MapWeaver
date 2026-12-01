@@ -28,7 +28,7 @@ struct WmsBoundingBox
     std::string crsIdentifier;
     std::array<double, 4> bounds{}; ///< 遵循实际WMS版本的轴序；不是统一显示X/Y。
 };
-/** @brief 继承后的维度声明；A只使用服务声明的合法单值缺省，不猜首值。 */
+/** @brief 继承后的维度声明。保留原始单位和值域，不以第一项替代缺失的默认值。 */
 struct WmsDimension
 {
     std::string name;
@@ -38,8 +38,11 @@ struct WmsDimension
     std::string defaultValue;
     bool hasDefault = false;
     bool current = false;
-    bool nearestValue = false; ///< 只保留服务声明，客户端不自行找最近值。
+    bool nearestValue = false; ///< 服务可选择最近值；客户端既不舍入请求，也不推算实际选中了哪一项。
     bool multipleValues = false; ///< 不据此启用本批次未提供的多值/区间选择。
+    /** @brief 判断单值是否适合发给本维度。allowServerNearest 只允许已声明最近值行为的服务处理数值/时刻，不在本地舍入。
+     * @details 校验服务自己的精确默认值时传 false。枚举、支持的区间成员或已声明的 current 仍按原文处理。 */
+    bool AcceptsSingleValue(const std::string& value, bool allowServerNearest = true) const;
 };
 /**
  * @brief 快照中一个真实图层节点的有效继承值；Name/Title不继承。
@@ -57,7 +60,7 @@ struct WmsLayerInfo
     std::vector<WmsDimension> dimensions;
     std::array<double, 4> geographicBounds{}; ///< 经度西/纬度南/经度东/纬度北，单位度。
     bool hasGeographicBounds = false;
-    bool queryable = false; ///< 元数据保留，不表示本批次实现GetFeatureInfo。
+    bool queryable = false; ///< 有效继承值；还需可用 GET 操作、格式和原图请求上下文。
     bool noSubsets = false;
     std::uint32_t fixedWidth = 0; ///< 0表示能力未限定固定像素宽度。
     std::uint32_t fixedHeight = 0;
@@ -94,6 +97,8 @@ public:
     std::uint64_t GetSourceId() const noexcept;
     WmsVersion GetVersion() const noexcept;
     const WmsConnectionSpec& GetConnectionSpec() const noexcept;
+    bool HasFeatureInfoGet() const noexcept; ///< 有无可用 GetFeatureInfo GET 操作，不代表每层可查询。
+    const std::vector<std::string>& GetFeatureInfoFormats() const noexcept; ///< 服务声明的原始格式候选。
     const std::string& GetMapUrl() const noexcept; ///< 已解析并验证的操作地址，不是服务主页。
     const std::vector<WmsLayerInfo>& GetLayers() const noexcept;
     const std::vector<std::string>& GetFormats() const noexcept; ///< GetMap真实候选，未支持格式也保留。

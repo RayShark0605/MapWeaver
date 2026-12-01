@@ -1,2 +1,14 @@
 # 固定派生资源统一使用LF，保证正常检出后的字节摘要不受平台换行影响。
 /resources/crs/land.json text eol=lf
+# 保留本批随包分发的上游许可原字节，不改写其中固有的行尾空格或结束空行。
+/dependencies/LICENSES/lcms2-LICENSE.txt -text whitespace=-blank-at-eol,-blank-at-eof
+/dependencies/LICENSES/libjpeg-turbo-LICENSE.txt -text whitespace=-blank-at-eol,-blank-at-eof
+/dependencies/LICENSES/libjpeg-turbo-README.ijg.txt -text whitespace=-blank-at-eol,-blank-at-eof
+/dependencies/LICENSES/libwebp-COPYING.txt -text whitespace=-blank-at-eol,-blank-at-eof
+/dependencies/LICENSES/libwebp-PATENTS.txt -text whitespace=-blank-at-eol,-blank-at-eof
+/dependencies/LICENSES/wuffs-LICENSE.txt -text whitespace=-blank-at-eol,-blank-at-eof
+/dependencies/gtiff/notices/GDAL-GTiff-bundled-notices.txt -text whitespace=-blank-at-eol,-blank-at-eof
+/dependencies/gtiff/notices/GDAL-IJG-6b-README.txt -text whitespace=-blank-at-eol,-blank-at-eof
+/dependencies/gtiff/notices/IJG-ACKNOWLEDGEMENT.txt -text whitespace=-blank-at-eol,-blank-at-eof
+/dependencies/gtiff/notices/libgeotiff-1.7.4-LICENSE.txt -text whitespace=-blank-at-eol,-blank-at-eof
+/dependencies/gtiff/notices/libtiff-4.7.2-LICENSE.md -text whitespace=-blank-at-eol,-blank-at-eof

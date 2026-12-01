@@ -83,6 +83,8 @@ void RunHostHttps(FixtureClient& client)
         }
     };
     REQUIRE(curl_easy_setopt(easy.get(), CURLOPT_URL, request.url.c_str()) == CURLE_OK);
+    // 这个 easy 属于未适配的宿主参考库，仅验证共存。它须明确直连夹具，不能消耗留给产品测的诱饵代理请求。
+    REQUIRE(curl_easy_setopt(easy.get(), CURLOPT_PROXY, "") == CURLE_OK);
     REQUIRE(curl_easy_setopt(easy.get(), CURLOPT_CAINFO_BLOB, &blob) == CURLE_OK);
     REQUIRE(curl_easy_setopt(easy.get(), CURLOPT_TIMEOUT_MS, 3000L) == CURLE_OK);
     REQUIRE(curl_easy_setopt(easy.get(), CURLOPT_NOSIGNAL, 1L) == CURLE_OK);

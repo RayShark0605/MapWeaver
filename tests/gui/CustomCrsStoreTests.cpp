@@ -24,7 +24,7 @@ bool WriteCustom(const QString& path, const QByteArray& bytes)
     QFile file(path);
     return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size();
 }
-class ShortCustomWrite final : public detail::ConnectionFileOperations
+class ShortCustomWrite final : public mapweaver::app::detail::ConnectionFileOperations
 {
   public:
     qint64 Write(QSaveFile& file, const QByteArray& bytes) override
@@ -107,11 +107,11 @@ class CustomCrsStoreTests final : public QObject
         QVERIFY(lock.tryLock(0));
         QCOMPARE(store.Save({Entry()}).code, StoreCode::Conflict);
         lock.unlock();
-        detail::CustomCrsStoreAccess::SetFileOperations(store, std::make_shared<ShortCustomWrite>());
+        mapweaver::app::detail::CustomCrsStoreAccess::SetFileOperations(store, std::make_shared<ShortCustomWrite>());
         QCOMPARE(store.Save({Entry()}).code, StoreCode::IoError);
         QCOMPARE(store.GetRecords()[0].id, original.id);
         QCOMPARE(ReadCustom(path), bytes);
-        detail::CustomCrsStoreAccess::SetFileOperations(store, {});
+        mapweaver::app::detail::CustomCrsStoreAccess::SetFileOperations(store, {});
         QVERIFY(WriteCustom(path, bytes + " "));
         QCOMPARE(store.Save({Entry()}).code, StoreCode::Conflict);
         QCOMPARE(ReadCustom(path), bytes + " ");

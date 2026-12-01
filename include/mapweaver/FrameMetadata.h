@@ -23,6 +23,7 @@ struct FrameLayerResult
     std::uint32_t encodedHeight = 0;
     Status status = Status::Ok(); ///< 失败诊断有界且不含原地址/正文；隐藏项不是成功读取。
     std::shared_ptr<const LayerProcessingSnapshot> processing; ///< 隐藏且未处理时为空，成功/部分及请求失败按实际记录。
+    bool containsStaticPreview = false; ///< 本层有多图内容的规定静态预览进入当前帧处理；即使其余原片失败而形成部分结果，也应提示。
 };
 /**
  * @brief 与像素同一不可变快照的身份、目标网格和来源结果。

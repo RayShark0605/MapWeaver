@@ -45,7 +45,7 @@ struct BudgetLimits
     std::chrono::milliseconds transferTimeout{30000}; ///< 单次传输阶段。
     std::chrono::milliseconds cpuTimeout{20000}; ///< CPU阶段，合作检查而非强杀。
     std::chrono::milliseconds viewDeadline{60000}; ///< 视图接收入场后的逻辑总期限。
-    std::chrono::milliseconds identifyDeadline{30000}; ///< 点选逻辑总期限，当前尚无点选后端。
+    std::chrono::milliseconds identifyDeadline{30000}; ///< 一次点选含各层请求的逻辑总期限。
     std::chrono::milliseconds metadataDeadline{30000}; ///< 能力/CRS等元数据逻辑总期限。
     std::uint32_t numAutomaticRetries = 1; ///< 只允许0或1；不自动授权任意请求重放。
     std::chrono::milliseconds retryJitter{500}; ///< 本地抖动上界，可为0。

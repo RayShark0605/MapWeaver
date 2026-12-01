@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import uuid
 
 sys.dont_write_bytecode = True
@@ -54,7 +55,7 @@ def install(arguments, work, component):
     return destination
 
 
-def fixture(work, resources, openssl):
+def fixture(work, resources, openssl, *, signed_images=False):
     sys.path.insert(0, str(SOURCE / "tests/fixtures"))
     from generate_tls import generate_tls
     from server import FixtureServers
@@ -62,14 +63,25 @@ def fixture(work, resources, openssl):
     bundles = generate_tls(tls, openssl.resolve())
     for name in ("proj.db", "crs-resources.txt"):
         shutil.copyfile(resources / name, Path(bundles["trusted"]) / name)
-    servers = FixtureServers(work, tls)
+    servers = FixtureServers(work, tls, signed_images=signed_images)
     return bundles, servers
 
 
 def verify_sdk(arguments, work):
     original = install(arguments, work, "CoreSdk")
     relocated = work / "SDK 移位 空间"
-    original.rename(relocated)  # The old prefix disappears; no fallback can satisfy the test.
+    # Windows 安装刚写完时，目录可能仍被短暂打开。只在两端状态明确且是共享/拒绝访问时重试；
+    # 不以复制代替移动，也不绕过权限，原前缀仍必须真正消失。
+    deadline = time.monotonic() + 4
+    while True:
+        try:
+            original.rename(relocated)
+            break
+        except PermissionError as error:
+            if (os.name != "nt" or getattr(error, "winerror", None) not in (5, 32, 33) or not original.is_dir()
+                    or relocated.exists() or time.monotonic() >= deadline):
+                raise
+            time.sleep(0.10)
     examples = relocated / "share/doc/MapWeaver/examples"
     if not (examples / "CMakeLists.txt").is_file() or not (examples / "wms_view/main.cpp").is_file():
         raise RuntimeError("Installed public C++14 example is missing")

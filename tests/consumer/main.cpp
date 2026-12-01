@@ -109,8 +109,33 @@ int RunReprojectionConsumer(const std::string& resourceDirectory)
     }
     return 0;
 }
-int RunSceneConsumer(const std::string& resourceDirectory, const std::string& url)
+int RunXyzConsumer(const std::string& resourceDirectory, const std::string& url, bool jpeg = false);
+int RunRegionalXyzConsumer(const std::string& resourceDirectory, const std::string& url, double serviceRatio);
+int RunArcGisTimeConsumer(const std::string& directory, const std::string& base);
+int RunServiceDpiConsumer(const std::string& directory, const std::string& base);
+int RunArcGisQualityConsumer(const std::string& directory, const std::string& base);
+int RunWebpConsumer(const std::string& directory, const std::string& base);
+int RunApngConsumer(const std::string& directory, const std::string& base);
+int RunGifBmpConsumer(const std::string& directory, const std::string& base);
+int RunIccConsumer(const std::string& directory, const std::string& base);
+int RunJpegIccConsumer(const std::string& directory, const std::string& base);
+int RunGtiffConsumer(const std::string& directory, const std::string& base);
+int RunWmsFormatConsumer(const std::string& directory, const std::string& origin);
+int RunPngSdrConsumer(const std::string& directory, const std::string& origin);
+int RunWmtsDimensionConsumer(const std::string& directory, const std::string& origin);
+int RunMixedServicesConsumer(const std::string& directory, const std::string& origin);
+int RunWmtsTemplateConsumer(const std::string& directory, const std::string& origin);
+int RunSignedImageConsumer(const std::string& directory, const std::string& origin, const std::string& httpOrigin, const std::string& cdnOrigin);
+int RunOAuthConsumer(const std::string& directory, const std::string& base, const std::string& failure);
+int RunOAuthRenewalConsumer(const std::string& directory, const std::string& base, const std::string& scenario);
+int RunWmtsConsumer(const std::string& resourceDirectory, const std::string& url);
+int RunArcGisConsumer(const std::string& resourceDirectory, const std::string& url);
+int RunArcGisTokenConsumer(const std::string& resourceDirectory, const std::string& origin);
+int RunSceneConsumer(const std::string& resourceDirectory, const std::string& url, const std::string& mode = "scene")
 {
+    const bool useDimensions = mode == "dimensions";
+    const bool basic = mode == "basic", queryKey = mode == "query-key";
+    const bool useAuth = mode == "auth" || basic || queryKey;
     mapweaver::RuntimeOptions options;
     options.resourceLocations.resourceDirectory = resourceDirectory;
     const auto created = mapweaver::Runtime::Create(options);
@@ -131,6 +156,25 @@ int RunSceneConsumer(const std::string& resourceDirectory, const std::string& ur
     };
     mapweaver::WmsConnectionSpec connection;
     connection.url = url;
+    if (useAuth)
+    {
+        mapweaver::ConnectionAuthSpec identity;
+        const auto base = url.substr(0, url.rfind('/'));
+        for (const auto role : {mapweaver::ServiceRequestRole::Catalog, mapweaver::ServiceRequestRole::Map, mapweaver::ServiceRequestRole::Identify})
+        {
+            identity.scopes.push_back({base, role, true, false});
+        }
+        identity.method = basic ? mapweaver::ResourceAuthMethod::Basic : queryKey ? mapweaver::ResourceAuthMethod::ApiKeyQuery : mapweaver::ResourceAuthMethod::Bearer;
+        identity.basicRealm = basic ? "maps, east" : "";
+        identity.basicDefaultCharset = basic ? mapweaver::BasicDefaultCharset::Latin1 : mapweaver::BasicDefaultCharset::Utf8;
+        identity.queryName = queryKey ? "tk" : "";
+        const auto grant = basic ? runtime->CreateBasicConnectionAuthentication(identity, "café", "été:7") : runtime->CreateConnectionAuthentication(identity, queryKey ? "map +/=中&夏" : "fixture.blue");
+        if (!grant.IsSuccess())
+        {
+            return 32;
+        }
+        connection.authentication = *grant.GetValue();
+    }
     const auto discovered = session->DiscoverWms(connection);
     if (!discovered.IsSuccess())
     {
@@ -146,6 +190,14 @@ int RunSceneConsumer(const std::string& resourceDirectory, const std::string& ur
     selection.layerId = 2;
     selection.format = "image/png";
     selection.crsIdentifier = "EPSG:4326";
+    if (useDimensions)
+    {
+        if (runtime->CreateLayerSource(selection).IsSuccess())
+        {
+            return 31;
+        }
+        selection.dimensions = {{"time", "2026-01-02"}, {"Scenario", "Run + A"}};
+    }
     const auto createdLayer = runtime->CreateLayerSource(selection);
     if (!createdLayer.IsSuccess())
     {
@@ -161,6 +213,7 @@ int RunSceneConsumer(const std::string& resourceDirectory, const std::string& ur
     scene.outputs.rgbaFloat32 = true;
     scene.outputs.whiteBackground = true;
     std::shared_ptr<const mapweaver::FrameSnapshot> retained;
+    std::shared_ptr<const mapweaver::IdentifySnapshot> retainedInfo;
     for (unsigned index = 0; index < 2; index++)
     {
         const auto submitted = index == 0 ? session->ApplyScene(scene) : session->Refresh();
@@ -184,13 +237,33 @@ int RunSceneConsumer(const std::string& resourceDirectory, const std::string& ur
         const auto* bytes = static_cast<const std::uint8_t*>(rgba.GetValue()->data);
         const auto* floats = static_cast<const float*>(linear.GetValue()->data);
         const auto* background = static_cast<const std::uint8_t*>(white.GetValue()->data);
-        if (bytes[0] != 255 || bytes[3] != 128 || std::abs(floats[0] - 128.0 / 255.0) >= 1e-6 || background[1] != 187 || background[3] != 255 || frame->GetMetadata().generation != index + 1 || rgba.GetValue()->numBytes != 24)
+        const bool correctPixel = basic ? bytes[0] == 63 && bytes[1] == 94 && bytes[2] == 125 && bytes[3] == 255 : queryKey ? bytes[0] == 70 && bytes[1] == 100 && bytes[2] == 200 && bytes[3] == 255 : useAuth ? bytes[0] == 36 && bytes[1] == 120 && bytes[2] == 170 && bytes[3] == 255 : useDimensions ? bytes[0] == 80 && bytes[1] == 100 && bytes[2] == 210 && bytes[3] == 255 : bytes[0] == 255 && bytes[3] == 128 && std::abs(floats[0] - 128.0 / 255.0) < 1e-6 && background[1] == 187 && background[3] == 255;
+        if (!correctPixel || frame->GetMetadata().generation != index + 1 || rgba.GetValue()->numBytes != 24)
         {
             return 29;
         }
         if (index == 0)
         {
             retained = frame;
+            mapweaver::IdentifySpec identify;
+            identify.frame = frame;
+            identify.instanceId = (*createdLayer.GetValue())->GetInstanceId();
+            identify.column = 2;
+            identify.row = 1;
+            const auto info = session->Identify(identify);
+            if (!info.IsSuccess()) { return 45; }
+            const auto terminal = await(*info.GetValue());
+            if (!terminal.IsSuccess() || !terminal.GetValue()->GetCompletionStatus().IsSuccess() || !terminal.GetValue()->GetIdentify().IsSuccess()) { return 46; }
+            retainedInfo = *terminal.GetValue()->GetIdentify().GetValue();
+        }
+    }
+    if (useAuth)
+    {
+        connection.authentication->Revoke();
+        const auto rejected = AwaitPublicTask(session->Refresh());
+        if (rejected.GetCompletionStatus().GetCode() != mapweaver::StatusCode::CredentialRevoked || rejected.GetFrame().IsSuccess())
+        {
+            return 33;
         }
     }
     const auto close = runtime->Close();
@@ -199,7 +272,7 @@ int RunSceneConsumer(const std::string& resourceDirectory, const std::string& ur
     {
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
-    return close->GetState().IsQuiescent() && retained->GetMetadata().generation == 1 && static_cast<const std::uint8_t*>(retained->GetPixels(mapweaver::PixelFormat::Rgba8Srgb).GetValue()->data)[3] == 128 ? 0 : 30;
+    return close->GetState().IsQuiescent() && retainedInfo && retainedInfo->layers.size() == 1 && retainedInfo->layers[0].records.size() == 1 && retainedInfo->layers[0].records[0].id == (basic ? "basic" : queryKey ? "query" : useAuth ? "blue" : "2:1") && retained->GetMetadata().generation == 1 && static_cast<const std::uint8_t*>(retained->GetPixels(mapweaver::PixelFormat::Rgba8Srgb).GetValue()->data)[3] == (useDimensions || useAuth ? 255 : 128) ? 0 : 30;
 }
 
 int RunConsumer(const std::string& resourceDirectory, const std::string& wmsUrl = std::string())
@@ -336,11 +409,11 @@ int RunConsumer(const std::string& resourceDirectory, const std::string& wmsUrl 
     {
         return 11;
     }
-    if (retainedLayer && (retainedLayer->GetSelection().source->GetLayers()[1].name != "parent" || retainedLayer->GetCrs()->GetKind() != mapweaver::CrsKind::Geographic))
+    if (retainedLayer && (retainedLayer->GetWmsSelection()->source->GetLayers()[1].name != "parent" || retainedLayer->GetCrs()->GetKind() != mapweaver::CrsKind::Geographic))
     {
         return 17;
     }
-    if (retainedLayer && (retainedLayer->GetSelection().source->GetDiagnostics().size() != 4 || retainedLayer->GetSelection().source->GetLayers()[1].GetCrsIdentifiers().size() != 4))
+    if (retainedLayer && (retainedLayer->GetWmsSelection()->source->GetDiagnostics().size() != 4 || retainedLayer->GetWmsSelection()->source->GetLayers()[1].GetCrsIdentifiers().size() != 4))
     {
         return 20;
     }
@@ -369,7 +442,7 @@ bool ReadArgument(const wchar_t* argument, std::string& value)
 }
 int wmain(const int numArguments, wchar_t* arguments[])
 {
-    if (numArguments != 2 && numArguments != 3 && numArguments != 4)
+    if (numArguments != 2 && numArguments != 3 && numArguments != 4 && numArguments != 6)
     {
         return 7;
     }
@@ -379,11 +452,203 @@ int wmain(const int numArguments, wchar_t* arguments[])
     {
         return 12;
     }
-    return url == "--best-available" ? RunReprojectionConsumer(resourceDirectory) : numArguments == 4 ? RunSceneConsumer(resourceDirectory, url) : RunConsumer(resourceDirectory, url);
+    if (numArguments == 6)
+    {
+        std::string httpOrigin, cdnOrigin;
+        return std::wstring(arguments[3]) == L"signed-image" && ReadArgument(arguments[4], httpOrigin) && ReadArgument(arguments[5], cdnOrigin) ? RunSignedImageConsumer(resourceDirectory, url, httpOrigin, cdnOrigin) : 12;
+    }
+    if (numArguments == 4 && std::wstring(arguments[3]) == L"wmts")
+    {
+        return RunWmtsConsumer(resourceDirectory, url);
+    }
+    if (numArguments == 4 && std::wstring(arguments[3]) == L"arcgis")
+    {
+        return RunArcGisConsumer(resourceDirectory, url);
+    }
+    if (numArguments == 4 && std::wstring(arguments[3]) == L"arcgis-quality")
+    {
+        return RunArcGisQualityConsumer(resourceDirectory, url);
+    }
+    if (numArguments == 4 && std::wstring(arguments[3]) == L"webp")
+    {
+        return RunWebpConsumer(resourceDirectory, url);
+    }
+    if (numArguments == 4 && std::wstring(arguments[3]) == L"apng")
+    {
+        return RunApngConsumer(resourceDirectory, url);
+    }
+    if (numArguments == 4 && std::wstring(arguments[3]) == L"gif-bmp")
+    {
+        return RunGifBmpConsumer(resourceDirectory, url);
+    }
+    if (numArguments == 4 && std::wstring(arguments[3]) == L"icc")
+    {
+        return RunIccConsumer(resourceDirectory, url);
+    }
+    if (numArguments == 4 && std::wstring(arguments[3]) == L"jpeg-icc")
+    {
+        return RunJpegIccConsumer(resourceDirectory, url);
+    }
+    if (numArguments == 4 && std::wstring(arguments[3]) == L"gtiff")
+    {
+        return RunGtiffConsumer(resourceDirectory, url);
+    }
+    if (numArguments == 4 && std::wstring(arguments[3]) == L"wms-format")
+    {
+        return RunWmsFormatConsumer(resourceDirectory, url);
+    }
+    if (numArguments == 4 && std::wstring(arguments[3]) == L"png-sdr")
+    {
+        return RunPngSdrConsumer(resourceDirectory, url);
+    }
+    if (numArguments == 4 && std::wstring(arguments[3]) == L"wmts-dimensions")
+    {
+        return RunWmtsDimensionConsumer(resourceDirectory, url);
+    }
+    if (numArguments == 4 && std::wstring(arguments[3]) == L"mixed-crs")
+    {
+        return RunMixedServicesConsumer(resourceDirectory, url);
+    }
+    if (numArguments == 4 && std::wstring(arguments[3]) == L"wmts-templates")
+    {
+        return RunWmtsTemplateConsumer(resourceDirectory, url);
+    }
+    if (numArguments == 4 && std::wstring(arguments[3]) == L"service-dpi")
+    {
+        return RunServiceDpiConsumer(resourceDirectory, url);
+    }
+    if (numArguments == 4 && std::wstring(arguments[3]) == L"arcgis-time")
+    {
+        return RunArcGisTimeConsumer(resourceDirectory, url);
+    }
+    if (numArguments == 4 && std::wstring(arguments[3]).find(L"oauth-renew-") == 0)
+    {
+        std::string mode;
+        return ReadArgument(arguments[3], mode) ? RunOAuthRenewalConsumer(resourceDirectory, url, mode.substr(12)) : 12;
+    }
+    if (numArguments == 4 && (std::wstring(arguments[3]) == L"oauth" || std::wstring(arguments[3]) == L"oauth-refused" || std::wstring(arguments[3]) == L"oauth-redirect"))
+    {
+        return RunOAuthConsumer(resourceDirectory, url, std::wstring(arguments[3]) == L"oauth" ? "" : std::wstring(arguments[3]) == L"oauth-refused" ? "refused" : "redirect");
+    }
+    if (numArguments == 4 && std::wstring(arguments[3]) == L"arcgis-token")
+    {
+        return RunArcGisTokenConsumer(resourceDirectory, url);
+    }
+    if (numArguments == 4 && std::wstring(arguments[3]) == L"xyz")
+    {
+        return RunXyzConsumer(resourceDirectory, url);
+    }
+    if (numArguments == 4 && (std::wstring(arguments[3]) == L"xyz-regional" || std::wstring(arguments[3]) == L"xyz-fractional"))
+    {
+        return RunRegionalXyzConsumer(resourceDirectory, url, std::wstring(arguments[3]) == L"xyz-fractional" ? 1.5 : 2.0);
+    }
+    if (numArguments == 4 && std::wstring(arguments[3]) == L"jpeg")
+    {
+        return RunXyzConsumer(resourceDirectory, url, true);
+    }
+    if (numArguments == 4)
+    {
+        std::string action;
+        return ReadArgument(arguments[3], action) ? RunSceneConsumer(resourceDirectory, url, action) : 12;
+    }
+    return url == "--best-available" ? RunReprojectionConsumer(resourceDirectory) : RunConsumer(resourceDirectory, url);
 }
 #else
 int main(const int numArguments, char* arguments[])
 {
-    return numArguments == 2 ? RunConsumer(arguments[1]) : numArguments == 3 && std::string(arguments[2]) == "--best-available" ? RunReprojectionConsumer(arguments[1]) : numArguments == 3 ? RunConsumer(arguments[1], arguments[2]) : numArguments == 4 ? RunSceneConsumer(arguments[1], arguments[2]) : 7;
+    if (numArguments == 6)
+    {
+        return std::string(arguments[3]) == "signed-image" ? RunSignedImageConsumer(arguments[1], arguments[2], arguments[4], arguments[5]) : 12;
+    }
+    if (numArguments == 4 && std::string(arguments[3]) == "wmts")
+    {
+        return RunWmtsConsumer(arguments[1], arguments[2]);
+    }
+    if (numArguments == 4 && std::string(arguments[3]) == "arcgis")
+    {
+        return RunArcGisConsumer(arguments[1], arguments[2]);
+    }
+    if (numArguments == 4 && std::string(arguments[3]) == "arcgis-quality")
+    {
+        return RunArcGisQualityConsumer(arguments[1], arguments[2]);
+    }
+    if (numArguments == 4 && std::string(arguments[3]) == "webp")
+    {
+        return RunWebpConsumer(arguments[1], arguments[2]);
+    }
+    if (numArguments == 4 && std::string(arguments[3]) == "apng")
+    {
+        return RunApngConsumer(arguments[1], arguments[2]);
+    }
+    if (numArguments == 4 && std::string(arguments[3]) == "gif-bmp")
+    {
+        return RunGifBmpConsumer(arguments[1], arguments[2]);
+    }
+    if (numArguments == 4 && std::string(arguments[3]) == "icc")
+    {
+        return RunIccConsumer(arguments[1], arguments[2]);
+    }
+    if (numArguments == 4 && std::string(arguments[3]) == "jpeg-icc")
+    {
+        return RunJpegIccConsumer(arguments[1], arguments[2]);
+    }
+    if (numArguments == 4 && std::string(arguments[3]) == "gtiff")
+    {
+        return RunGtiffConsumer(arguments[1], arguments[2]);
+    }
+    if (numArguments == 4 && std::string(arguments[3]) == "wms-format")
+    {
+        return RunWmsFormatConsumer(arguments[1], arguments[2]);
+    }
+    if (numArguments == 4 && std::string(arguments[3]) == "png-sdr")
+    {
+        return RunPngSdrConsumer(arguments[1], arguments[2]);
+    }
+    if (numArguments == 4 && std::string(arguments[3]) == "wmts-dimensions")
+    {
+        return RunWmtsDimensionConsumer(arguments[1], arguments[2]);
+    }
+    if (numArguments == 4 && std::string(arguments[3]) == "mixed-crs")
+    {
+        return RunMixedServicesConsumer(arguments[1], arguments[2]);
+    }
+    if (numArguments == 4 && std::string(arguments[3]) == "wmts-templates")
+    {
+        return RunWmtsTemplateConsumer(arguments[1], arguments[2]);
+    }
+    if (numArguments == 4 && std::string(arguments[3]) == "service-dpi")
+    {
+        return RunServiceDpiConsumer(arguments[1], arguments[2]);
+    }
+    if (numArguments == 4 && std::string(arguments[3]) == "arcgis-time")
+    {
+        return RunArcGisTimeConsumer(arguments[1], arguments[2]);
+    }
+    if (numArguments == 4 && std::string(arguments[3]).find("oauth-renew-") == 0)
+    {
+        return RunOAuthRenewalConsumer(arguments[1], arguments[2], std::string(arguments[3]).substr(12));
+    }
+    if (numArguments == 4 && (std::string(arguments[3]) == "oauth" || std::string(arguments[3]) == "oauth-refused" || std::string(arguments[3]) == "oauth-redirect"))
+    {
+        const std::string mode = arguments[3];
+        return RunOAuthConsumer(arguments[1], arguments[2], mode == "oauth" ? "" : mode.substr(6));
+    }
+    if (numArguments == 4 && std::string(arguments[3]) == "arcgis-token")
+    {
+        return RunArcGisTokenConsumer(arguments[1], arguments[2]);
+    }
+    if (numArguments == 4 && std::string(arguments[3]) == "xyz")
+    {
+        return RunXyzConsumer(arguments[1], arguments[2]);
+    }
+    if (numArguments == 4 && (std::string(arguments[3]) == "xyz-regional" || std::string(arguments[3]) == "xyz-fractional"))
+    {
+        return RunRegionalXyzConsumer(arguments[1], arguments[2], std::string(arguments[3]) == "xyz-fractional" ? 1.5 : 2.0);
+    }
+    if (numArguments == 4 && std::string(arguments[3]) == "jpeg")
+    {
+        return RunXyzConsumer(arguments[1], arguments[2], true);
+    }
+    return numArguments == 2 ? RunConsumer(arguments[1]) : numArguments == 3 && std::string(arguments[2]) == "--best-available" ? RunReprojectionConsumer(arguments[1]) : numArguments == 3 ? RunConsumer(arguments[1], arguments[2]) : numArguments == 4 ? RunSceneConsumer(arguments[1], arguments[2], arguments[3]) : 7;
 }
 #endif

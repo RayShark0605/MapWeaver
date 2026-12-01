@@ -59,7 +59,11 @@ Output PlanWmsRaster(const LayerSource& source, const DirectGridPlan& desired, B
     {
         return Output::Failure(context.GetStopStatus());
     }
-    const auto& selection = source.GetSelection();
+    if (!source.GetWmsSelection())
+    {
+        return Failure(StatusCode::UnsupportedInput);
+    }
+    const auto& selection = *source.GetWmsSelection();
     const auto& record = WmsSourceFactory::Read(*selection.source);
     const auto& layer = record.document->layers[static_cast<std::size_t>(selection.layerId - 1)];
     const auto maxColumns = record.document->maxWidth ? std::min(record.document->maxWidth, limits.numImageSidePixels) : limits.numImageSidePixels;

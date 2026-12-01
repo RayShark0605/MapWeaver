@@ -8,8 +8,12 @@
 namespace mapweaver
 {
 class WmsSourceSnapshot;
+class WmtsSourceSnapshot;
+class ArcGisSourceSnapshot;
+class ConnectionAuthentication;
 class CrsSnapshot;
 class FrameSnapshot;
+class IdentifySnapshot;
 class BoundsSnapshot;
 class CrsCatalogSnapshot;
 class CrsMetadataSnapshot;
@@ -40,7 +44,11 @@ enum class TaskOutcomeKind
     Bounds,
     CrsCatalog,
     CrsMetadata,
-    ViewBounds
+    ViewBounds,
+    Identify,
+    WmtsSource,
+    ArcGisSource,
+    Authentication
 };
 
 /**
@@ -53,9 +61,14 @@ class TaskOutcome
 {
 public:
     TaskOutcome(); ///< 构造None/NotReady无值记录，不表示任何业务成功。
+    /** @brief 点选的保留快照；有逐层结果时包括失败/部分结果，整体状态另由 GetCompletionStatus 判断。 */
+    Result<std::shared_ptr<const IdentifySnapshot>> GetIdentify() const;
     TaskOutcomeKind GetKind() const noexcept;
     const Status& GetCompletionStatus() const noexcept; ///< 返回借用，寿命不超过本记录。
     Result<std::shared_ptr<const WmsSourceSnapshot>> GetWmsSource() const;
+    Result<std::shared_ptr<const WmtsSourceSnapshot>> GetWmtsSource() const; ///< 仅 WMTS 发现成功时返回其只读目录。
+    Result<std::shared_ptr<const ArcGisSourceSnapshot>> GetArcGisSource() const; ///< 只对 ArcGIS 发现任务有效。
+    Result<std::shared_ptr<ConnectionAuthentication>> GetAuthentication() const; ///< 成功签发/交换后取得受限身份，不取得原始秘密。
     Result<std::shared_ptr<const CrsSnapshot>> GetCrs() const;
     Result<std::shared_ptr<const FrameSnapshot>> GetFrame() const;
     Result<std::shared_ptr<const BoundsSnapshot>> GetBounds() const;
@@ -68,8 +81,12 @@ public:
     TaskOutcomeKind kind = TaskOutcomeKind::None;
     Status completionStatus;
     std::shared_ptr<const WmsSourceSnapshot> wmsSource;
+    std::shared_ptr<const WmtsSourceSnapshot> wmtsSource;
+    std::shared_ptr<const ArcGisSourceSnapshot> arcGisSource;
+    std::shared_ptr<ConnectionAuthentication> authentication;
     std::shared_ptr<const CrsSnapshot> crs;
     std::shared_ptr<const FrameSnapshot> frame;
+    std::shared_ptr<const IdentifySnapshot> identify;
     std::shared_ptr<const BoundsSnapshot> bounds;
     std::shared_ptr<const ViewBoundsSnapshot> viewBounds;
     std::shared_ptr<const CrsCatalogSnapshot> crsCatalog;

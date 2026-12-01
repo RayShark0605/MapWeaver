@@ -1,4 +1,5 @@
 #include "ProxySettingsDialog.h"
+#include "WorkbenchChrome.h"
 #include "ProxySettingsStore.h"
 #include <QComboBox>
 #include <QDialogButtonBox>
@@ -55,12 +56,14 @@ ProxySettingsDialog::ProxySettingsDialog(const ProxyOptions& initialOptions, QWi
     setWindowTitle(QStringLiteral("代理设置"));
     setObjectName(QStringLiteral("proxySettingsDialog"));
     resize(560, 490);
-    const auto layout = new QVBoxLayout(this);
-    const auto description = new QLabel(QStringLiteral("确定后用于新请求，当前地图和在途请求保持不变。这里不会修改系统代理。"), this);
+    const auto page = CreateWorkbenchDialogPage(this, UiIcon::Server, QStringLiteral("地图服务的网络代理"));
+    const auto layout = page.body;
+    const auto description = new QLabel(QStringLiteral("更改用于后续请求，不影响正在加载的地图。"), this);
     description->setTextFormat(Qt::PlainText);
     description->setWordWrap(true);
     layout->addWidget(description);
     const auto modeForm = new QFormLayout();
+    ConfigureWorkbenchForm(modeForm);
     mode = new QComboBox(this);
     mode->setObjectName(QStringLiteral("proxyMode"));
     mode->addItem(QStringLiteral("跟随系统代理"), static_cast<int>(ProxyMode::System));
@@ -71,6 +74,7 @@ ProxySettingsDialog::ProxySettingsDialog(const ProxyOptions& initialOptions, QWi
     layout->addLayout(modeForm);
     customFields = new QWidget(this);
     const auto customForm = new QFormLayout(customFields);
+    ConfigureWorkbenchForm(customForm);
     customForm->setContentsMargins(0, 0, 0, 0);
     type = new QComboBox(customFields);
     type->setObjectName(QStringLiteral("proxyType"));
@@ -111,10 +115,10 @@ ProxySettingsDialog::ProxySettingsDialog(const ProxyOptions& initialOptions, QWi
     bypassHosts->setPlainText(bypass.join(QLatin1Char('\n')));
     customForm->addRow(QStringLiteral("不代理的地址"), bypassHosts);
     layout->addWidget(customFields);
-    const auto secretNotice = new QLabel(QStringLiteral("普通参数会保存；密码不会保存，重启后需要重新输入。"), this);
+    const auto secretNotice = new QLabel(QStringLiteral("密码仅在本次会话中使用，不会保存。"), customFields);
     secretNotice->setWordWrap(true);
     secretNotice->setTextFormat(Qt::PlainText);
-    layout->addWidget(secretNotice);
+    customForm->addRow(secretNotice);
     diagnostic = new QLabel(this);
     diagnostic->setObjectName(QStringLiteral("proxyValidationStatus"));
     diagnostic->setTextFormat(Qt::PlainText);
@@ -125,7 +129,7 @@ ProxySettingsDialog::ProxySettingsDialog(const ProxyOptions& initialOptions, QWi
     buttons->setObjectName(QStringLiteral("proxyButtons"));
     buttons->button(QDialogButtonBox::Ok)->setText(QStringLiteral("确定"));
     buttons->button(QDialogButtonBox::Cancel)->setText(QStringLiteral("取消"));
-    layout->addWidget(buttons);
+    page.footer->addWidget(buttons);
     connect(mode, &QComboBox::currentIndexChanged, this, &ProxySettingsDialog::UpdateAcceptance);
     connect(type, &QComboBox::currentIndexChanged, this, &ProxySettingsDialog::UpdateAcceptance);
     connect(host, &QLineEdit::textChanged, this, &ProxySettingsDialog::UpdateAcceptance);
@@ -196,6 +200,7 @@ void ProxySettingsDialog::UpdateAcceptance()
 {
     const bool custom = static_cast<ProxyMode>(mode->currentData().toInt()) == ProxyMode::Custom;
     customFields->setEnabled(custom);
+    customFields->setVisible(custom);
     ProxyOptions candidate;
     QString message;
     const bool valid = ReadOptions(candidate, message);

@@ -173,6 +173,10 @@ bool ProbeWms(const QString& url, const QString& resources, const QString& proxy
     window.resize(1100, 760);
     window.show(); // offscreen QPA only: creates no desktop window.
     QTest::qWait(30);
+    if (!Capture(window, output, QStringLiteral("empty-window")))
+    {
+        return false;
+    }
     const auto model = window.findChild<ServiceBrowserModel*>(QStringLiteral("serviceBrowserModel"));
     const auto browser = window.findChild<QTreeView*>(QStringLiteral("serviceBrowser"));
     const auto controller = window.findChild<MapController*>(QStringLiteral("mapController"));
@@ -412,6 +416,7 @@ int main(int numArguments, char* arguments[])
 {
     mapweaver_test::HeadlessArguments headless(numArguments, arguments);
     QApplication application(headless.count, headless.pointers.data());
+    mapweaver_test::ConfigureHeadlessFonts(application);
     application.setQuitOnLastWindowClosed(false);
     QCommandLineParser parser;
     parser.addHelpOption();

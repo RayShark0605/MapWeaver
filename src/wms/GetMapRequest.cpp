@@ -1,5 +1,6 @@
 #include "GetMapRequest.h"
 #include "WmsSource.h"
+#include "WmsRasterFormat.h"
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
@@ -11,13 +12,17 @@ namespace mapweaver
 {
 namespace detail
 {
-Result<HttpRequest> BuildGetMapRequest(const LayerSource& source, const DirectGridPlan& plan)
+static Result<HttpRequest> BuildImageOperation(const LayerSource& source, const DirectGridPlan& plan, const std::string* infoFormat, const std::uint32_t column, const std::uint32_t row)
 {
     const auto failed = [](const StatusCode code)
     {
         return Result<HttpRequest>::Failure(Status::Error(code, OperationStage::Validation, "WMS GetMap grid or parameters are not supported by the selected source"));
     };
-    const auto& selection = source.GetSelection();
+    if (!source.GetWmsSelection())
+    {
+        return failed(StatusCode::UnsupportedInput);
+    }
+    const auto& selection = *source.GetWmsSelection();
     if (!selection.source || selection.layerId == 0 || selection.layerId > selection.source->GetLayers().size())
     {
         return failed(StatusCode::InvalidArgument);
@@ -43,10 +48,12 @@ Result<HttpRequest> BuildGetMapRequest(const LayerSource& source, const DirectGr
             return Result<HttpRequest>::Failure(style->metadataStatus);
         }
     }
-    std::uint64_t numTextBytes = record.mapUrl.size() + layer.name.size() + selection.styleName.size() + selection.crsIdentifier.size() + 512;
-    for (const auto& dimension : layer.dimensions)
+    const auto& endpoint = infoFormat ? record.infoUrl : record.mapUrl;
+    const auto& dimensionParameters = LayerSourceAccess::Read(source).wmsDimensionParameters;
+    std::uint64_t numTextBytes = (infoFormat ? infoFormat->size() : 0) + endpoint.size() + layer.name.size() + selection.styleName.size() + selection.crsIdentifier.size() + 512;
+    for (const auto& parameter : dimensionParameters)
     {
-        numTextBytes += dimension.name.size() + dimension.defaultValue.size() + 8;
+        numTextBytes += parameter.first.size() + parameter.second.size() + 8;
         if (numTextBytes > 65536)
         {
             return failed(StatusCode::ResourceExhausted);
@@ -130,18 +137,28 @@ Result<HttpRequest> BuildGetMapRequest(const LayerSource& source, const DirectGr
     {
         return failed(StatusCode::UnsupportedInput);
     }
-    std::vector<std::pair<std::string, std::string>> parameters{{"SERVICE", "WMS"}, {"REQUEST", "GetMap"}, {"VERSION", modern ? "1.3.0" : "1.1.1"}, {"LAYERS", layer.name}, {"STYLES", selection.styleName}, {"FORMAT", selection.format}, {modern ? "CRS" : "SRS", selection.crsIdentifier}, {"BBOX", bbox.str()}, {"WIDTH", std::to_string(columns)}, {"HEIGHT", std::to_string(rows)}, {"TRANSPARENT", "TRUE"}, {"EXCEPTIONS", exception}};
-    parameters.reserve(12 + layer.dimensions.size());
-    for (const auto& dimension : layer.dimensions)
+    const auto rasterFormat = GetWmsRasterFormat(selection.format);
+    std::vector<std::pair<std::string, std::string>> parameters{{"SERVICE", "WMS"}, {"REQUEST", infoFormat ? "GetFeatureInfo" : "GetMap"}, {"VERSION", modern ? "1.3.0" : "1.1.1"}, {"LAYERS", layer.name}, {"STYLES", selection.styleName}, {"FORMAT", selection.format}, {modern ? "CRS" : "SRS", selection.crsIdentifier}, {"BBOX", bbox.str()}, {"WIDTH", std::to_string(columns)}, {"HEIGHT", std::to_string(rows)}, {"TRANSPARENT", rasterFormat.primary == RasterEncoding::Jpeg ? "FALSE" : "TRUE"}, {"EXCEPTIONS", exception}};
+    parameters.reserve(17 + dimensionParameters.size());
+    parameters.insert(parameters.end(), dimensionParameters.begin(), dimensionParameters.end());
+    if (selection.geoServerDpi > 0)
     {
-        if (!HasUsableDimensionDefault(dimension))
+        parameters.emplace_back("FORMAT_OPTIONS", "dpi:" + std::to_string(selection.geoServerDpi));
+    }
+    if (infoFormat)
+    {
+        if (!layer.queryable || endpoint.empty() || column >= columns || row >= rows)
         {
             return failed(StatusCode::UnsupportedInput);
         }
-        const auto name = GetDimensionParameterName(dimension.name);
-        parameters.emplace_back(name, dimension.defaultValue);
+        // VERSION/REQUEST 位于原图参数块之前，保持生成 GetMap 的其余标准参数连续。
+        std::rotate(parameters.begin(), parameters.begin() + 1, parameters.begin() + 3);
+        parameters.emplace_back("QUERY_LAYERS", layer.name);
+        parameters.emplace_back("INFO_FORMAT", *infoFormat);
+        parameters.emplace_back(modern ? "I" : "X", std::to_string(column));
+        parameters.emplace_back(modern ? "J" : "Y", std::to_string(row));
     }
-    const auto url = MergeWmsQuery(record.mapUrl, true, parameters);
+    const auto url = MergeWmsQuery(endpoint, true, parameters);
     if (!url.IsSuccess())
     {
         return Result<HttpRequest>::Failure(url.GetStatus());
@@ -149,11 +166,22 @@ Result<HttpRequest> BuildGetMapRequest(const LayerSource& source, const DirectGr
     HttpRequest request;
     request.constructionLease = *reserved.GetValue();
     request.url = *url.GetValue();
+    request.collectWmsDimensionWarnings = !infoFormat && !dimensionParameters.empty();
+    request.authentication = record.connection.authentication;
+    request.role = infoFormat ? ServiceRequestRole::Identify : ServiceRequestRole::Map;
     request.allowHttp = true; // 来源已经接纳服务声明的HTTP(S)操作地址，不套用原能力入口开关。
     request.sourceId = record.sourceId;
     request.trustStore = record.trust;
-    request.numBodyBytes = record.limits.numImageBodyBytes;
+    request.numBodyBytes = infoFormat ? record.limits.numMetadataBytes : record.limits.numImageBodyBytes;
     return Result<HttpRequest>::Success(std::move(request));
+}
+Result<HttpRequest> BuildGetMapRequest(const LayerSource& source, const DirectGridPlan& plan)
+{
+    return BuildImageOperation(source, plan, nullptr, 0, 0);
+}
+Result<HttpRequest> BuildFeatureInfoRequest(const LayerSource& source, const DirectGridPlan& plan, const std::string& format, const std::uint32_t column, const std::uint32_t row)
+{
+    return BuildImageOperation(source, plan, &format, column, row);
 }
 } // namespace detail
 } // namespace mapweaver

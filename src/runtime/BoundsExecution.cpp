@@ -68,7 +68,7 @@ WorkResult ExecuteBounds(const std::shared_ptr<BoundsRecord>& record, const Reso
         {
             return WorkResult::Failure(TaskOutcomeKind::Bounds, context.GetStopStatus());
         }
-        const auto extent = GetWmsSourceDisplayBounds(*source);
+        const auto extent = source->GetDisplayBounds();
         if (!extent.IsSuccess())
         {
             return WorkResult::Failure(TaskOutcomeKind::Bounds, extent.GetStatus());
@@ -155,7 +155,7 @@ Result<std::shared_ptr<TaskHandle>> RuntimeState::ResolveLayerBounds(const std::
     }
     for (const auto& source : spec.sources)
     {
-        if (!source || !source->GetSelection().source || WmsSourceFactory::Read(*source->GetSelection().source).ownerIdentity != ownerIdentity)
+        if (!source || LayerSourceAccess::Read(*source).ownerIdentity != ownerIdentity)
         {
             return Output::Failure(BoundsError(StatusCode::InvalidArgument));
         }

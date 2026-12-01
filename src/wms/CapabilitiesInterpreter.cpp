@@ -218,6 +218,38 @@ public:
             AddUnique(document->mapAddresses, value);
         }
         Require(!document->formats.empty() && !document->mapAddresses.empty());
+        // 点选是独立可选操作；坏声明不能丢掉已证实可用的 GetMap。
+        const bool infoValid = ReadLocal([&]
+        {
+            const auto* const info = One(*request, "GetFeatureInfo");
+            if (!info)
+            {
+                return;
+            }
+            for (const auto index : info->children)
+            {
+                CheckStop();
+                const auto& child = input.nodes[index];
+                if (Is(child, "Format"))
+                {
+                    AddUnique(document->infoFormats, Text(child));
+                }
+                if (Is(child, "DCPType"))
+                {
+                    const auto* const http = One(child, "HTTP", true);
+                    if (const auto* get = One(*http, "Get"))
+                    {
+                        const auto address = Attribute(*One(*get, "OnlineResource", true), xlinkHref);
+                        Require(!address.empty());
+                        AddUnique(document->infoAddresses, address);
+                    }
+                }
+            }
+        });
+        if (!infoValid)
+        {
+            document->infoAddresses.clear();
+        }
         if (const auto* exception = One(*capability, "Exception"))
         {
             for (const auto child : exception->children)

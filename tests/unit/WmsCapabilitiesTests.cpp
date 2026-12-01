@@ -36,7 +36,7 @@ TEST_CASE("TwoFormatsAreNotSingleton")
     const auto source = fixture.Source();
     REQUIRE(source->GetFormats() == std::vector<std::string>{"image/png", "image/jpeg"});
     CHECK(fixture.Layer(source).IsSuccess());
-    CHECK(fixture.Layer(source, "EPSG:4326", "image/jpeg").GetStatus().GetCode() == StatusCode::UnsupportedInput);
+    CHECK(fixture.Layer(source, "EPSG:4326", "image/jpeg").IsSuccess());
 }
 
 TEST_CASE("CapabilitiesNamespacesEntitiesAndErrors")

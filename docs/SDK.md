@@ -2,7 +2,7 @@
 
 ## 获取与语言边界
 
-使用安装组件`CoreSdk`。核心自有代码、公开头文件和调用者保持C++14、无Qt；内部PROJ使用更高标准不向调用者传播。导出目标为`MapWeaver::Core`，具名导入PROJ/SQLite、私有curl/OpenSSL/zlib、Expat、libpng、线程与必要系统库。静态库不承诺任意版本稳定ABI或运行中热卸载。
+使用安装组件 `CoreSdk`，链接 `MapWeaver::Core`。公开头和调用者是无 Qt 的 C++14；CMake 从 SDK 自身布局引入 PROJ/SQLite、受控 HTTP/TLS、XML、像素解码与颜色管理以及单一 MEM＋GTiff 静态库和必要系统库。无需另装 QGIS、GDAL 工具、Qt 图片插件或测试框架。公开类型可随 SDK 版本扩充，不承诺任意版本的二进制 ABI，可移位安装不等于热卸载。
 
 ## 代理配置与更新
 
@@ -64,6 +64,135 @@ WMS候选首先按真实权威名解释；服务将未登记的EPSG编号用于�
 5. 任务成功/部分成功后取得只读`FrameSnapshot`。`Partial`保留合法新内容和逐源失败；`Empty`表示没有可见图层，不等于正常透明图；失败不会用旧图补新代缺口。
 6. `Refresh()`重新获取最后已接收场景，旧读取不能满足新刷新。`Cancel()`撤销相应工作资格，但终态、通知与GUI呈现是不同状态，宿主仍须核对会话/任务/代和自己的显示修订。
 7. 显式`Close()`先停止新访问并异步收束；只有`CloseHandle`对应屏障才能证明用户访问关闭或资源静止。保留帧/CRS/来源可在关闭后继续只读，最后引用仍归原预算，不能把门面关闭写成所有对象已释放。
+
+## XYZ 瓦片与 WMS 调用迁移
+
+通过同一运行时的 `MapSession::ResolveCrs()` 取得来源 CRS 快照，填入 `XyzSourceSpec::crs`，再设置 `name`、`urlTemplate`（含 `{z}`、`{x}` 和 `{y}` 或 `{-y}`）。默认 `WebMercator` 网格为 EPSG:3857、256×256 逻辑像素，`minZoom`/`maxZoom` 默认为 0—18。HTTP 初始模板须显式置 `allowHttp=true`。`Runtime::CreateLayerSource(const XyzSourceSpec&)` 校验并持有配置副本，不会请求瓦片。将结果加入 `SceneSpec::layers`，再用 `ApplyScene()` 或 `Refresh()` 取片并获得合成帧。
+
+对于 `XyzGridKind::Regional`，`grid.origin` 是来源 CRS 默认显示 X/Y 顺序的左上原点，`grid.tileWidth/tileHeight` 是逻辑尺寸。为每个真实 z 填 `XyzGridLevel`：逻辑像元分辨率、完整矩阵的列数与行数、可选的闭区间 `[minColumn,minRow,maxColumn,maxRow]`。区域级别只来自矩阵表，不叠加全球预设的最小/最大级。可选的 `displayBounds` 用于定位，**不裁剪每一片像元**；限制实际请求用逐级行列界限。z=3 但矩阵只有两行时，顶部行的 `{-y}` 是 1，不是 7。
+
+服务像素比 `servicePixelRatio` 与宿主的 `ViewSpec::displayPixelRatio` 分开。以 UTM 来源、左上 (500000, 4200000)、分辨率 10 米、逻辑瓦片 256×128 为例：2× 服务应返回 **512×256，源采样间距 5 米**；地面范围仍是 (500000, 4198720) 到 (502560, 4200000)。不会因回图尺寸不符而猜另一倍率。宿主以物理像素提交目标网格，仅在知道逻辑显示比例时另设置显示倍率；默认 1 适用于无显示设备的调用者。这个 XYZ 逻辑选级规则不改变 WMTS、ArcGIS 既有物理 LOD。`SourceRequestResult` 的 `hasXyzAddress` 与 `xyzZoom/xyzColumn/xyzRowFromTop` 可核对实际选级和原片位置。服务也可以声明分数，例如 1.5× 对应 384×192，但两边都须能从整数像素数反算出同一声明倍率；不向上或向下取整。倍率与显示缩放的分层实测边界见[项目状态](STATUS.md)。
+
+模板 `{s}` 只用于主机标签，按显式子域清单分配；自定义常量在路径或查询**值**中按原始 UTF-8 组件编码一次，不能替换查询键或用于保存凭据。每个实际取片目标仍单独核验身份范围。`attribution` 和可选 `attributionUrl` 供宿主按来源要求展示，核心不访问条款链接、不往 RGBA 中绘字。独立调用者的完整示例和逐像元检查在仓库的 `tests/consumer/XyzConsumer.cpp`（`RunRegionalXyzConsumer`）。
+
+旧代码的 `layer->GetSelection()` 固定返回 WMS 选择。现在协议无关的调用者用 `GetDisplayName()`、`GetDisplayBounds()`、`GetCrs()` 和 `GetKind()`；需要 WMS 样式或能力时，先检查 `const auto* selection = layer->GetWmsSelection()` 非空，再访问 `selection->styleName` 或 `selection->source`。XYZ 可用 `GetXyzSpec()` 读取创建时的配置，不能当成可查询 WMS 图层。两个按类型接口均返回借用指针，持有来源期间有效。独立 SDK 用例从移位安装按四象限的像元和刷新代验证，不依赖 Qt 或 GUI 图像插件。
+
+## WMTS 1.0.0 来源与片内点选
+
+通过 `MapSession::DiscoverWmts(const WmtsConnectionSpec&)` 取得发现任务：KVP 入口使用 `WmtsCapabilitiesBinding::Kvp`，已有能力 XML（文件名不必固定）使用 `Document`，后者按原 URL 获取。终态的 `TaskOutcome::GetWmtsSource()` 提供实际图层及矩阵集。读取每项状态和 CRS，再构造 `WmtsLayerSelection`：填写原图层、样式、格式、矩阵集标识，按需填写维度单值；`Kvp`/`Rest` 可分别要求相应取片绑定，`Automatic` 使用服务已声明的可用绑定。
+
+在同一 `Runtime` 创建实例，加入常规场景并调用 `ApplyScene()` 或 `Refresh()`。矩阵的原点、轴序、尺寸、真实层级标识与有效行列由核心解释。服务若提供 GetFeatureInfo，可沿现有 `MapSession::Identify()` 传入当前帧物理像素；**调用者不用自己算 TileRow/TileCol 或片内 I/J**。没有成功原片、缺默认维度、绑定不可用等情况显式失败。移位安装消费者用 REST 的非数字矩阵和指定日期核对最终像元、片内点选与刷新。
+
+同一格式可能有多条 REST 模板。用 `WmtsSourceSnapshot::GetEligibleResourceTemplates(selection, kind, format)` 查询本次选择下可用的 ID；可结合图层的 `resourceTemplates` 查看用途、格式及维度占位。ID 仅属于该快照，不要跨重新发现保存使用。瓦片可指定 `tileTemplateId`，点查按格式在 `featureInfoTemplateIds` 中单独选择。未指定时优先可用的 KVP；必须走 REST 且多个合格候选时，不猜第一条。点查的某个格式不确定不阻断地图；显式点查未能选择的格式也不会静默改发另一种。
+
+## ArcGIS REST：目录、整图、子层与点选
+
+`MapSession::DiscoverArcGis()` 异步读取一次 `ArcGisConnectionSpec` 指定的真实资源。任务结束后检查状态，再用 `TaskOutcome::GetArcGisSource()` 查看类型。目录用 `GetEntries()` 列出下一层，每项的地址需另行发现，不递归抓取；MapServer/ImageServer 分别提供可选图层、缓存、导出和点选能力。未知服务类型不具备加图语义。
+
+将服务快照放入 `ArcGisLayerSelection::source`，可在 `layerIds` 填真实的 MapServer 子层编号。用 `Runtime::CreateLayerSource()` 绑定，再像其他来源一样 `ApplyScene()`、`Refresh()` 和 `Identify()`。整图的 `Automatic` 优先用具备渲染语义的缓存；子层只允许动态。用 `GetArcGisSelection()` 查看实际选择。动态导出的 `SourceRequestResult::exportIntent` 是请求意图，`grid` 是实际回图网格；不可拿前者替代后者做配准或点查。没有查询能力不影响出图。
+
+安装的 `examples/arcgis_view` 是普通外部 C++14 示例。运行 `mapweaver_arcgis_view <resource-dir> <service-url> --dynamic --identify` 会输出实际像元数与点查记录数；缓存用 `--cache`，地图子层可另加 `--layer <id>`。基础示例不读取用户凭据。
+
+ArcGIS 单时刻：检查 `catalog->GetTimeInfo().supportsTime`；有 `hasExtent` 时两端为 UTC epoch 毫秒。设 `selection.mode=ArcGisRenderMode::DynamicExport`、`selection.hasTimeInstant=true`、`selection.timeUtcMilliseconds=1577923200000LL`。默认不发送 `time`，显式 0 则代表 1970 年起点。不要在服务根地址中拼入 `time=`。同一实例的显示、刷新、识别使用同一值，服务器未报告实际时刻时不推定命中；普通缓存没有时间语义。安装示例可使用 `--dynamic --time-ms 1577923200000 --identify`。
+
+## WebP 与静态预览标记
+
+WMS 和 WMTS 按服务实际声明选择 `image/webp`；XYZ 可显式设为该格式。普通 VP8/VP8L 和透明 WebP 与其他地图进入同一渲染管线。动画只显示第一张完整画布：保留图块偏移，从透明开始，不用 ANIM 背景遮掉下层地图。已接入可执行相对色度变换的常见 RGB ICC v2/v4。内嵌 Exif 的主图取向（1–8）按原值记到 `SourceRequestResult::exifOrientation`，不旋转服务网格；只有缩略图有方向时主图仍为 0。冲突的取向或无可靠解释的色彩不伪装成功，ArcGIS 的混合 PNG/JPEG 也不接收 WebP。
+
+在每个 `SourceRequestResult::isStaticPreview` 上可检查所解码原片是否是静态预览；在帧的 `FrameLayerResult::containsStaticPreview` 上可判断本层进入当前帧处理的内容是否含静态预览。它与地图完整性、透明度、显示代数相互独立；普通静态 WebP 或纯底图不标记。桌面状态提示与图层信息对应当前显示的帧，而非根据文件后缀猜测。
+
+## PNG 默认图、GIF/BMP 与嵌入 ICC
+
+对其他格式，PNG/APNG 使用 IDAT 作为默认图；GIF 显示逻辑画布中的第一张展示图，图块以外优先采用有效的全局调色板背景，透明索引像元保持透明。BMP 正确区分 32 位保留字节与显式 alpha 掩码；RLE 未编码的区域透明，明确写出的索引 0 按调色板出图。常用 MIME 分别是 `image/png`、`image/apng`、`image/gif`、`image/bmp`。WMS、WMTS 仍以服务的实际声明为准。
+
+在 `SourceRequestResult::usedIccProfile` 可查某原片是否实际用嵌入配置完成转换，而不是从 MIME 或显示颜色猜测。转换采用相对色度，不启用黑点补偿；`RgbaFloat32LinearPremultiplied` 平面可保留负颜色分量或大于 alpha 的有限颜色分量，8 位输出按呈现域裁切并在帧元数据中报告。透明度不是颜色通道，不进入 CMM，也不因拼接或重投影而再次预乘。
+
+PNG 按 `cICP → iCCP → sRGB → cHRM/gAMA` 处理优先级。已接入常见的全范围图像 RGB、BT.709/sRGB、P3、BT.2020 原色配合线性或 sRGB 传递、完整有效的 `cHRM+gAMA` 及灰度 `gAMA`。无标记按约定 sRGB；已声明但未支持时不当无标记。保留原始 16 位样本；按显式原色/传递处理不等于 `usedIccProfile`。具体位深、alpha 与 ICC 组合以逐片处理记录和[验收范围](STATUS.md)为准。
+
+## TIFF / GeoTIFF 的服务格网
+
+TIFF 是服务返回的已渲染栅格，不是本地文件导入或任意数值影像。WMS、WMTS 按声明选 `image/tiff` 等相应格式，XYZ 使用明确格式；ArcGIS 动态导出选择 `tiff`。无地理声明时使用当次服务格网；有声明时须同时解释 CRS 和像元外边界，归一 Area/Point 后四个原片角点最大误差不得超过 **0.001 个物理源像元**。ArcGIS 以导出 JSON 实际返回的范围和尺寸核对，不用原请求 bbox。超限、冲突、无法判同不作正常图；不主动找世界文件或外部格网。
+
+成功原片的 `SourceRequestResult::tiff` 可读位深、带数、关联 alpha、独立 mask、逐带 NoData 声明、有无嵌入配准和实际最大偏差；空指针不是“偏差为零”。常用整数灰度、调色板、RGB(A) 经有界内存解码；多页仅预览主图，标静态预览。独立 mask 与颜色 alpha 是两回事；声明 NoData 不改写为透明色。开发者可对照[安装后公开用例](../tests/consumer/GtiffConsumer.cpp)。
+
+## JPEG 地图和瓦片
+
+对于 WMS 和 WMTS，从服务实际声明的格式中选择 `image/jpeg`。桌面仍优先 PNG；只声明 JPEG 时可以直接加图，不会请求服务没有声明的 PNG。JPEG 没有透明通道，WMS 的 JPEG GetMap 和相应点选参数都按不透明图处理。XYZ 的 `XyzSourceSpec::format` 缺省仍是 `image/png`，可设为 `image/jpeg`；空串表示显式允许按响应选择 PNG 或 JPEG，正式桌面的常用 XYZ 预设使用这种方式。显式选择的格式仍须与响应 MIME 和真实编码一致，不按后缀猜测、不因解码失败而静默换格式。
+
+当前配置档为 8 位灰度、RGB/YCbCr 的基线/渐进静态图。解码按实际原尺寸进行，交付的不透明 RGBA 走同一套重投影和合成，截断图不靠补 EOI 当成功。未标记的常见图像按 sRGB 解释；CMYK/YCCK、多图及未能转换的 ICC 等不伪装为普通 sRGB。服务原图网格已有明确地理配准时不按照片标签旋转；`SourceRequestResult::exifOrientation` 保留原编码取向提示，0 表示未声明。第三方声明：This software is based in part on the work of the Independent JPEG Group.
+
+## ArcGIS 一次性签名图像
+
+对于 `export` / `exportImage` 返回的已签名 `href`，缺省只信任**原保存服务同源 HTTPS**。从跨源目录发现子服务时，显式传递 `ArcGisConnectionSpec::signedImageConnectionOrigin`（原连接原点，不含路径、查询或凭据）；批准的其他目标写到 `signedImageTargetRoots`，用无查询的原点或精确路径根。授权一个 CDN 路径不等于授权同源的其他路径。已有签名作为不透明的临时凭据原样消费，不附父令牌、不改参数、不在错误或快照中返回签名。过期或重定向不自动重放，刷新可重新导出。普通匿名子图的跳转策略不因本条改变。
+
+## 一条连接一个资源身份
+
+匿名调用者不需要任何新设置。对已获授权的服务，可在 `ConnectionAuthSpec` 选择预供给的 `Bearer` 或 `ApiKeyHeader`，再列出 `ResourceAccessScope`。每项给出授权 URL、`Catalog/Map/Tile/Identify/ImageReference` 中一个操作、是否覆盖路径后代、是否明确同意该 HTTP 范围发送凭据。URL 中如有非秘密查询条件，每个条件须在实际地址中唯一且相符。同源的不同服务不因此自动共享账号。已知可用的密钥头有 `X-Api-Key`、`Api-Key`、`apikey`、`X-Goog-Api-Key` 和 `Ocp-Apim-Subscription-Key`；不能用它替换 Host、Cookie 或代理认证字段。
+
+调用 `Runtime::CreateConnectionAuthentication(spec, secret)`，把成功取得的不透明句柄放入 **该连接** 的 `authentication` 字段（WMS、WMTS、XYZ 或 ArcGIS），再按正常流程加载。此调用不联网、不保存；不同连接分别创建，撤销一个不更改另一个。已设置授权的角色遇到未授权目标时明确失败，不会剥掉凭据再伪报成功；未授权给独立资源角色时该操作仍可单独匿名。例如已认证的 ArcGIS 动态导出不意味着公开图片 URL 应带同一令牌。HTTP 兼容由授权范围的 `allowHttpCredentials` 单独决定，不由普通 HTTP 地图开关决定。
+
+用 `Revoke()` 撤销本连接；旧身份不再读取，迟到请求不能发布为当前结果。宿主自己已取得的快照不是可远程抹除的内存；可用 `LayerSource::HasRevokedAuthentication()` 丢弃自己的旧显示。核心没有公开密钥读取接口，也不替宿主存盘。Windows 官方面板使用应用自己的 DPAPI 可选保存。Basic 和查询密钥另有下列入口；这些不代表 ArcGIS Token 发行或 OAuth 登录。
+
+### Basic 与 API Key 查询参数
+
+Basic 使用 `ResourceAuthMethod::Basic`，通过 `Runtime::CreateBasicConnectionAuthentication(spec, username, password)` 分别传入 UTF-8 用户名和密码，不能将密码拼入服务 URL。可用 `basicRealm` 限定 challenge 的精确 realm；为空时只接受首次唯一可辨的 realm 并绑定，不把相同域名当作同一认证域。仅声明同一作用范围还不够：每个逻辑资源先等待实际 401，不能把 407 或 Digest 当成 Basic。没有声明 charset 时，`basicDefaultCharset` 默认为 Utf8、可显式设 Latin1；已声明 UTF-8 优先，无法表示时不以问号替换或尝试其他组合。独立 SDK 输入应为 NFC；Windows 在声明 UTF-8 的挑战下还会做 NFC 规范化。
+
+查询密钥使用 `ResourceAuthMethod::ApiKeyQuery` 及 `queryName`，配合 `CreateConnectionAuthentication(spec, secret)`。支持 key、api_key、api-key、apikey、tk、access_key、subscription-key，按给出的实际拼写生成请求；配额与撤销和头部方法相同。密钥作为一个单独的值编码，不能用它覆盖 SERVICE、REQUEST、LAYERS 等协议控制字段。查询密钥必然出现在最终资源服务器所见的请求目标中，经过 TLS 终止的代理或服务端日志仍可能看见；产品不承诺第三方服务不记录它。
+
+### ArcGIS 用户 OAuth：SDK 自带回环监听
+
+部署者填写 `ArcGisOAuthRegistration` 的 issuer、授权和换码端点、公开 client ID、回环主机/路径/端口以及资源根与操作范围。固定登记端口不能使用时明确失败；只有登记允许临时端口时才设 `allowEphemeralPort=true` 和端口 0。`MapSession::BeginArcGisOAuth()` 成功表示本机已监听，**不表示已登录**。
+
+保留返回的 `ArcGisOAuthLogin`，将 `GetAuthorizationUrl()` 交给宿主的系统浏览器。无 Qt 核心不打开浏览器，不接收用户密码或浏览器 Cookie。通过 `GetTask()->GetOutcome()` 等待终态：只在成功后用 `GetAuthentication()` 取得身份，赋给实际连接再发现、出图或点查。任务取消、释放登录对象、关闭会话或超过浏览器时限，都不能通过迟到回调产生可用身份。授权 URL 内的临时 state、回调、表单及原始令牌不应写入日志。桌面接入、自动刷新与实测边界以[项目状态](STATUS.md)为准。
+
+已经打开的图层可以继续使用原先的 `ConnectionAuthentication`。宿主在需要时调用 `MapSession::RefreshArcGisOAuth(identity)`；成功受理不代表成功续期，仍须核验任务终态及 `GetAuthentication()`。同一会话对同一身份的在途续期共享任务，只向登记的换码端点发送一次；成功时在**同一句柄**更新到期信息，地图来源及实例 ID 不变。`HasOAuthRefreshGrant()` 只表示当前有可用的刷新材料，不保证发行方接受。原授权从未给出刷新令牌、已撤销、被拒或发送后回复未知时，不会凭空取得新授权；过期后重新调用浏览器登录。核心不读写持久存储。
+
+### ArcGIS 资源令牌、签发和联邦交换
+
+手工令牌走 `Runtime::ImportArcGisToken(info, scopes, token)`：明确 `resourceRoot`、`ArcGisTokenPlacement`（Authorization、X-Esri-Authorization 或 token 查询参数）和已知到期/绑定。导入的资料不会冒充真正由 Portal 签发的交换凭据。若令牌已知仅限 HTTPS，即使某资源范围允许明文也不向 HTTP 发送它。授权同时匹配资源服务器、路径/角色，公开的导出图像地址不自动获得 token。
+
+要签发，给 `ArcGisTokenRequest` 填精确的 `issuerUrl`、Server 或 Portal 种类、资源根、操作范围及客户端绑定；调用 `MapSession::AcquireArcGisToken(request, username, password)`，等待任务终态，再取 `TaskOutcome::GetAuthentication()`。以 `GetArcGisTokenInfo()` 看非秘密属性：签发方用 UTC epoch 毫秒表达有效期，申请时长单位为分钟，不能混用。HTTP 成功但业务 JSON 拒绝、错误类型、缺失/已过期的 expires 均不会返回可用身份。所有签发/交换都是一次 POST，不从服务目录自动找站点提交密码，且不跟随 3xx、不因 503 重放请求。
+
+联邦服务先用 Portal 签发身份，再调用 `ExchangeArcGisToken(exchange, portal)`；`exchange.portalIssuerUrl` 必须匹配原签发端点，`serverUrl` 是登记服务器的 URL，**不是**接收 Portal 凭据的目标。兑换的 server-token 可用于相应资源，不能再充作 Portal 票据。撤销父身份会停用派生身份，单独导入的身份不受影响。将成功句柄放入 `ArcGisConnectionSpec::authentication` 后正常发现服务、创建图层、刷新与点查，整个过程不需读取令牌原文。该流程不是浏览器 OAuth 授权码流程。
+
+## ArcGIS ImageServer 压缩质量
+
+ImageServer 动态 `exportImage` 才接受 `ArcGisLayerSelection::compressionQuality`：-1 表示省略，0–100 表示显式值。JPEG/JPGPNG 可用；TIFF 必须还明确指定 `tiffCompression=ArcGisTiffCompression::Jpeg`，可用 `CanUseCompressionQuality(format, compression)` 检查。TIFF 的服务默认、不压缩、LZ77 各自不接 JPEG 质量；不往缓存瓦片、MapServer、图像 href 或 Identify 添加这些参数。JPGPNG 回透明 PNG 属正常，并不证明所见像元用了 JPEG 压缩。
+
+## 服务端制图 DPI
+
+- WMS：`WmsConnectionSpec::defaultGeoServerDpi` 缺省 0，不注入厂商参数。已明确是 GeoServer 的服务可设正整数；`WmsLayerSelection::geoServerDpi` 的 -1 继承、0 停用、正值覆盖。已绑定来源返回实际非负值。正常 GetMap 与基于该原片的 GetFeatureInfo 使用同一份 `FORMAT_OPTIONS=dpi:<值>`。固定操作 URL 里的同值不重复；有冲突则明确失败，不替用户覆盖或任意拼接其他厂商子键。
+- ArcGIS：`ArcGisConnectionSpec::defaultMapDpi` 缺省 96。`ArcGisLayerSelection::mapDpi` 在未绑定的输入上 0 表示继承、正值覆盖；在已绑定 MapServer 来源上是实际值。动态 MapServer 导出带 `dpi`，其点查的 `imageDisplay` 是原图宽、高、实际 DPI。ImageServer 不使用 MapServer 的制图 DPI；缓存 tile 地址不因此改变。保存连接属于官方 GUI 或自定义宿主的责任，核心不写连接配置文件。
+- 两个 DPI 相异的同名图层可同时存在。换屏或改变 `ViewSpec::displayPixelRatio` 不把这两个服务参数自动乘以屏幕倍率，也不改变已选服务的矩阵级别。
+
+## WMS 时间、高程与自定义单值
+
+`WmsLayerSelection::dimensions` 只填写显式选择的 **声明名 → 请求单值**；例如 `time`、`Elevation`、`Scenario`，不写 `DIM_` 前缀。省略某一维度表示使用该层可验证的声明默认值；没有可用默认且未选值时，创建来源失败，不向服务器猜取第一项。保留原格式、单位和自定义参数拼写。1.1.1 的 Dimension/Extent 与 1.3.0 的 Dimension 分别读取，GetMap、刷新及 GetFeatureInfo 都沿同一实例复用相同选择。新字段位于原聚合尾部；更新静态 SDK 后，调用者需重编译，不能混用旧头文件与新静态库。
+
+`WmsDimension::AcceptsSingleValue()` 可在构建 UI 时校验枚举、十进制及固定日/时/分/秒步长的 UTC 时刻。没有展开区间、动画、月份步长或通用日期编辑器。服务声明 nearest 时可发送合法的数值/时刻让服务选择，不在客户端舍入；`current` 也不替换成本机日期。选中服务声明的默认值与用户显式填写同一个值是两种意图，在 `GetWmsSelection()->dimensions` 中仍可分辨。
+
+`LayerProcessingSnapshot::requests[i].wmsReportedDimensions` 是**该成功原片**收到并能解释的服务报告：只保留已声明维度且单位匹配的 OGC 默认/最近值提示。未返回、矛盾或不完整时不推断，不把一片的报告推广到全图。图层详情将请求值与服务报告分开展示；同一请求参数也不保证动态服务最晚一代的数据内容不变。
+
+## WMS 地图点选
+
+公开入口为 [IdentifySpec 与 IdentifySnapshot](../include/mapweaver/Identify.h)、`MapSession::Identify` 和 `TaskOutcome::GetIdentify`。对本会话当前帧传入**物理像素**列/行，左上是 (0,0)。不要提交控件逻辑坐标、地图坐标、底图瓦片行列或自行拼装的查询 URL。下面以已经取得的当前帧、已加入的来源实例和有效点击为输入；任务仍异步完成：
+
+```cpp
+mapweaver::IdentifySpec identify;
+identify.frame = currentFrame;
+identify.mode = mapweaver::IdentifyMode::CurrentLayer;
+identify.instanceId = layerSource->GetInstanceId();
+identify.column = pixelColumn;
+identify.row = pixelRow;
+const auto started = session->Identify(identify);
+```
+
+准入成功仅表示开始。沿用正常通知/非阻塞查询，通过任务的 `GetOutcome()` 取得终态后先检查 `GetCompletionStatus()`，再取 `GetIdentify()`。有逐层诊断时，即使整体失败或部分成功也可读此快照；无有效结果（如取消或过期）不造空列表。层顺序是**自顶向下**：
+
+- `CurrentLayer` 要求指定当前帧中的可见实例；`FirstHit` 遇结构化记录或正常文本即停，已识别的空集合继续。非结构化文本不证明记录数。
+- `AllLayers` 和 `LayerSelection` 返回各可查询实例；后者供宿主先查后选，选择仅在这份快照上进行。按场景图层顺序、实例身份及逐层状态处理，不按服务名合并。新点选取代前一个，不改变地图代；刷新、导航换代或关闭后旧结果不具备当前发布资格。
+- `IdentifyLayerResult` 分开表达记录、已识别的正常空集合、未解释文本及错误。记录中的空串、空值、缺失字段、数值文本、嵌套 JSON 各有不同含义；HTML 只能作为原文展示，不能交给富文本解释器。快照可在会话关闭后继续只读。
+- 本批限匿名 WMS 1.1.1/1.3.0 KVP GET、明确可用的原图上下文和当前支持的格式。默认从服务实际声明中依次选 GeoJSON/JSON、简单 GML/XML、纯文本、HTML；`infoFormat` 可指定完整声明。按 UTF-8（可带 BOM）和明确的 ASCII 检查，不推断未知编码。默认单次点选总期限为 30 秒，不自动换格式重试、不保存属性到连接配置。
 
 ## 轴、像素与所有权
 
@@ -141,7 +270,9 @@ GUI的命名自定义库属于应用配置，不进入CoreSdk，也不改写`pro
 
 ## 能力与交付限制
 
-已实现切片为匿名WMS1.1.1/1.3.0 KVP GET、受控通用二维定义（含保留完整底座参考的二维派生投影）、无损直通以及已接入场景的最近邻及Automatic重投影、静态PNG（8位RGB/RGBA、1/2/4/8位调色板/灰度、8位灰度加alpha及tRNS）及可解释sRGB。`SceneLayer`末尾的`samplingPolicy`默认`Automatic`，旧两字段聚合初始化保持有效；调用者可显式选择`SamplingPolicy::NearestNeighbor`。Automatic按目标局部缩小使用目标面积数值积分，否则使用双线性；实际算法可局部混用，不能把策略名当实际单一算法。实际Direct/Warp、自动采样、处理/范围信息与正式GUI完成范围以[项目状态](STATUS.md)为准，不将有限受测组合当完整B。WMS声明的`image/png; mode=...`可选并原文请求，不擅自替换为未声明的纯`image/png`；这不表示16位或未知颜色配置已支持。JPEG等其他图像格式后端、WMTS/XYZ/ArcGIS REST图像后端、点选、认证及业务缓存仍未实现，四类服务、七类格式和双平台目标保留。
+四类协议的具体入口、格式、认证与窗口证据见本指南对应小节和[项目状态](STATUS.md)。WMS 保留实际声明的 `image/png; mode=…`、`image/png8` 等原文；GeoServer 混合 JPEG/PNG 和 JPEG/PNG8 只允许 PNG/JPEG 正文，点选沿用出图所选格式而非最近下载的编码。WMTS 与其他协议不会因 WMS 厂商别名放宽校验。
+
+`SceneLayer::samplingPolicy` 默认 Automatic；可选 NearestNeighbor。Automatic 在局部缩小时按目标像元面积加权，其他情况双线性；实际策略、源 CRS、编码尺寸、状态以当前帧的处理快照为准。没有通用离线下载、矢量编辑、任意 IdP/图像编解码认证，也不把 Windows Release 验证外推到 Linux。
 
 初始HTTP入口由明确`allowHttp`控制；能力操作地址与普通匿名HTTP/HTTPS跳转默认兼容互转，不静默改写协议。固定CA正常验证链/主机名/有效期，无系统信任搜索和自动吊销/补链。错误诊断有界，不应记录用户URL、原始响应或秘密。
 

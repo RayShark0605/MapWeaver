@@ -1,4 +1,5 @@
 #pragma once
+#include <mapweaver/ConnectionAuthentication.h>
 
 #include <mapweaver/CrsDefinition.h>
 #include <vector>
@@ -30,5 +31,7 @@ struct WmsConnectionSpec
     WmsVersion preferredVersion = WmsVersion::V130; ///< 无显式URL版本时的协商起点；完整能力链接中的版本自动采用。
     bool allowHttp = false; ///< 是否允许直接提供HTTP入口；服务声明地址及HTTP(S)跳转默认兼容混用。
     std::vector<CrsAliasBinding> crsAliases;
+    std::shared_ptr<ConnectionAuthentication> authentication; ///< 为空仍匿名；同一运行时签发，按操作和实际目标独立检查。
+    std::int32_t defaultGeoServerDpi = 0; ///< WMS 图层的 GeoServer 制图 DPI 建议值。0 表示不添加厂商参数；仅用于出图及其点查，不随设备缩放。
 };
 } // namespace mapweaver

@@ -384,8 +384,8 @@ private slots:
         QVERIFY(drop.isAccepted());
         QVERIFY(WaitFrame(controller));
         QCOMPARE(controller.GetScene()->layers.size(), std::size_t(1));
-        QCOMPARE(controller.GetScene()->layers[0].source->GetSelection().source, source);
-        QCOMPARE(controller.GetScene()->layers[0].source->GetSelection().layerId, std::uint64_t(2));
+        QCOMPARE(controller.GetScene()->layers[0].source->GetWmsSelection()->source, source);
+        QCOMPARE(controller.GetScene()->layers[0].source->GetWmsSelection()->layerId, std::uint64_t(2));
         const auto count = fixture.RequestCount(QStringLiteral("/gui/single/map"));
         QVERIFY(browser.BeginDiscovery(connection.id).IsSuccess());
         QDragEnterEvent staleEnter(QPointF(80.0, 40.0), Qt::CopyAction, mime.get(), Qt::LeftButton, Qt::NoModifier);

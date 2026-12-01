@@ -6,6 +6,9 @@
 #include <QUuid>
 #include <QVector>
 #include <memory>
+#include <optional>
+#include "ConnectionAuthProfile.h"
+#include "XyzConnectionProfile.h"
 
 class QLockFile;
 
@@ -38,9 +41,17 @@ struct ConnectionRecord
     WmsVersion preferredVersion = WmsVersion::V130;
     bool allowHttp = true; ///< 兼容旧目录字段；正式应用始终接受HTTP/HTTPS入口。
     std::vector<CrsAliasBinding> crsAliases;
+    int xyzMinZoom = 0; ///< XYZ 预设可请求的最小级别。
+    int xyzMaxZoom = 18; ///< XYZ 预设可请求的最大级别；旧连接使用预设缺省值。
+    std::optional<ConnectionAuthProfile> authProfile; ///< 不包含密码/密钥；无此项为匿名。
+    std::optional<XyzConnectionProfile> xyzProfile; ///< 缺省沿用旧 3857 配置；不存在时不在连接文件写入额外字段。
+    int defaultServiceDpi = 0; ///< 0 使用协议缺省；正数仅作 WMS GeoServer 或 ArcGIS MapServer 新图层的制图 DPI。
+    std::vector<std::string> signedImageTargetRoots; ///< 仅保存 ArcGIS 当次签名图像的附加非秘密目标范围，不保存签名引用。
 
     /** @brief 在调用者已确认WMS类别后复制为核心输入，不联网或验证后端可用性。 */
     WmsConnectionSpec ToWmsConnection() const;
+    CrsDefinition GetXyzCrsDefinition() const;
+    XyzSourceSpec ToXyzSource(std::shared_ptr<const CrsSnapshot> crs, std::shared_ptr<ConnectionAuthentication> identity = {}) const;
 };
 
 enum class StoreCode

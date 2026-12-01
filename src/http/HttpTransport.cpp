@@ -2,9 +2,11 @@
 #define NOMINMAX
 #endif
 #include "HttpTransport.h"
+#include "ConnectionAuth.h"
 #include "HttpDeadline.h"
 #include "NativeMemory.h"
 #include "UrlPolicy.h"
+#include "SignedImageReference.h"
 #include "ProxyState.h"
 #include "SystemProxy.h"
 #include "../runtime/RuntimeState.h"
@@ -27,6 +29,14 @@ namespace
 {
 Status HttpFailure(const StatusCode code, const long httpStatus = 0)
 {
+    if (code == StatusCode::CredentialExpired)
+    {
+        return Status::Error(code, OperationStage::Processing, "资源令牌已到期，请重新登录");
+    }
+    if (code == StatusCode::OriginAuthenticationFailed || code == StatusCode::CredentialTargetRejected || code == StatusCode::CredentialRevoked)
+    {
+        return Status::Error(code, OperationStage::Processing, code == StatusCode::OriginAuthenticationFailed ? "源站未接受此连接的身份或操作权限" : code == StatusCode::CredentialTargetRejected ? "此连接未授权向当前操作地址发送凭据" : "此连接身份已撤销");
+    }
     if (code == StatusCode::ProxyAuthenticationFailed)
     {
         return Status::Error(code, OperationStage::Processing, "Proxy authentication was rejected; check the proxy username and password");
@@ -39,7 +49,7 @@ Status HttpFailure(const StatusCode code, const long httpStatus = 0)
     {
         return Status::Error(code, OperationStage::Processing, "HTTP response status " + std::to_string(httpStatus));
     }
-    return Status::Error(code, OperationStage::Processing, "Bounded anonymous HTTP operation did not complete successfully");
+    return Status::Error(code, OperationStage::Processing, "Bounded HTTP operation did not complete successfully");
 }
 std::string Trim(std::string text)
 {
@@ -72,7 +82,7 @@ struct HttpTransport::Impl
     struct Transfer
     {
         Transfer(BudgetLedger ledger, AllocationLease lease, HttpRequest request, HttpCompletion completion, ValidatedUrl url, const TransferId id)
-            : lease(std::move(lease)), request(std::move(request)), completion(std::move(completion)), url(std::move(url)), id(id), body(std::make_shared<HttpBody>(ledger, this->lease)), nativeTag{this, std::make_shared<NativeDnsCounter>(this->lease)}
+            : lease(std::move(lease)), request(std::move(request)), completion(std::move(completion)), url(std::move(url)), id(id), body(std::make_shared<HttpBody>(ledger, this->lease, this->request.form || this->request.sensitiveResponseBody)), nativeTag{this, std::make_shared<NativeDnsCounter>(this->lease)}
         {
             visited.push_back(this->url.value);
         }
@@ -96,6 +106,13 @@ struct HttpTransport::Impl
         std::shared_ptr<HttpBody> body;
         NativeTransferTag nativeTag;
         CURL* easy = nullptr;
+        std::string resourceHeader;
+        curl_slist resourceHeaderNode{};
+        BasicOffer basicOffer;
+        bool basicAnswered = false, needsBasic = false;
+        bool resourceIdentitySent = false;
+        std::vector<std::string> challenges;
+        bool challengeOverflow = false;
         std::uint64_t numEncodedBytes = 0;
         std::uint64_t numEncodedLimit = 0;
         std::uint64_t numHeaderBytes = 0;
@@ -106,6 +123,8 @@ struct HttpTransport::Impl
         std::string location;
         std::string encoding;
         std::string contentType;
+        std::vector<std::string> wmsDimensionWarnings;
+        bool incompleteDimensionWarnings = false;
         std::string retryAfter;
         std::shared_ptr<const ProxyConfiguration> proxyConfiguration;
         SystemProxyConfig systemConfig;
@@ -151,6 +170,8 @@ struct HttpTransport::Impl
             curl_easy_cleanup(transfer.easy);
             transfer.easy = nullptr;
         }
+        transfer.resourceHeaderNode = {};
+        ClearSecret(transfer.resourceHeader);
         if (transfer.inflaterInitialized)
         {
             inflateEnd(&transfer.inflater);
@@ -160,6 +181,14 @@ struct HttpTransport::Impl
     static int Progress(void* pointer, curl_off_t, curl_off_t, curl_off_t, curl_off_t) noexcept
     {
         auto& transfer = *static_cast<Transfer*>(pointer);
+        if (transfer.request.issueParent && (transfer.request.issueParent->IsRevoked() || (!transfer.request.usesOAuthRefreshGrant && transfer.request.issueParent->IsExpired())))
+        {
+            transfer.failure = transfer.request.issueParent->IsRevoked() ? StatusCode::CredentialRevoked : StatusCode::CredentialExpired;
+        }
+        if (transfer.request.authentication && transfer.request.authentication->IsRevoked())
+        {
+            transfer.failure = StatusCode::CredentialRevoked;
+        }
         if (transfer.request.stop && transfer.request.stop->reason.load() != StatusCode::Ok)
         {
             transfer.failure = transfer.request.stop->reason.load();
@@ -175,6 +204,10 @@ struct HttpTransport::Impl
         transfer.location.clear();
         transfer.encoding.clear();
         transfer.contentType.clear();
+        transfer.challenges.clear();
+        transfer.challengeOverflow = false;
+        transfer.wmsDimensionWarnings.clear();
+        transfer.incompleteDimensionWarnings = false;
         transfer.retryAfter.clear();
         transfer.retryAfterSeen = false;
         transfer.invalidRetryAfter = false;
@@ -226,7 +259,7 @@ struct HttpTransport::Impl
             }
             const auto name = Lower(line.substr(0, colon));
             const auto value = Trim(line.substr(colon + 1));
-            if (name == "location")
+            if (name == "location" && !transfer.request.signedImage)
             {
                 if (!transfer.location.empty())
                 {
@@ -252,6 +285,33 @@ struct HttpTransport::Impl
                     return 0;
                 }
                 transfer.contentType = value;
+            }
+            else if (name == "www-authenticate" && transfer.needsBasic && transfer.statusCode == 401)
+            {
+                if (transfer.challenges.size() >= 16 || value.size() > 4096)
+                {
+                    transfer.challengeOverflow = true;
+                }
+                else
+                {
+                    transfer.challenges.push_back(value);
+                }
+            }
+            else if (name == "warning" && transfer.request.collectWmsDimensionWarnings && !transfer.incompleteDimensionWarnings)
+            {
+                if (value.compare(0, 22, "99 Default value used:") == 0 || value.compare(0, 22, "99 Nearest value used:") == 0)
+                {
+                    if (transfer.wmsDimensionWarnings.size() >= 64 || value.size() > 4096)
+                    {
+                        // 不能丢了后续矛盾提示却仍宣称前面的一条是可确定的结果。
+                        transfer.wmsDimensionWarnings.clear();
+                        transfer.incompleteDimensionWarnings = true;
+                    }
+                    else
+                    {
+                        transfer.wmsDimensionWarnings.push_back(value);
+                    }
+                }
             }
             else if (name == "retry-after")
             {
@@ -461,7 +521,51 @@ struct HttpTransport::Impl
         {
             return curl_easy_setopt(transfer.easy, option, value) == CURLE_OK;
         };
-        if (!set(CURLOPT_URL, transfer.url.value.c_str()) || !set(CURLOPT_PROTOCOLS_STR, "http,https") || !set(CURLOPT_FOLLOWLOCATION, 0L) || !set(CURLOPT_HTTPGET, 1L) || !set(CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_1_1) || !set(CURLOPT_NOSIGNAL, 1L) || !set(CURLOPT_FRESH_CONNECT, 1L) || !set(CURLOPT_FORBID_REUSE, 1L) || !set(CURLOPT_DNS_CACHE_TIMEOUT, 0L) || !set(CURLOPT_CA_CACHE_TIMEOUT, 0L) || !set(CURLOPT_SSL_SESSIONID_CACHE, 0L) || !set(CURLOPT_HTTP_CONTENT_DECODING, 0L) || !set(CURLOPT_ACCEPT_ENCODING, "gzip, deflate") || !set(CURLOPT_WRITEFUNCTION, Write) || !set(CURLOPT_WRITEDATA, &transfer) || !set(CURLOPT_HEADERFUNCTION, Header) || !set(CURLOPT_HEADERDATA, &transfer) || !set(CURLOPT_XFERINFOFUNCTION, Progress) || !set(CURLOPT_XFERINFODATA, &transfer) || !set(CURLOPT_NOPROGRESS, 0L) || !set(CURLOPT_PRIVATE, &transfer.nativeTag) || !set(CURLOPT_CONNECTTIMEOUT_MS, static_cast<long>(std::min<std::int64_t>(remaining, limits.connectTimeout.count()))) || !set(CURLOPT_TIMEOUT_MS, static_cast<long>(std::min<std::int64_t>(remaining, limits.transferTimeout.count()))) || !set(CURLOPT_MAXFILESIZE_LARGE, static_cast<curl_off_t>(limits.numEncodedBodyBytes)) || !set(CURLOPT_SSL_VERIFYPEER, 1L) || !set(CURLOPT_SSL_VERIFYHOST, 2L) || !set(CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2) || !set(CURLOPT_CAINFO, static_cast<const char*>(nullptr)) || !set(CURLOPT_CAPATH, static_cast<const char*>(nullptr)) || !set(CURLOPT_SSL_CTX_FUNCTION, ConfigureTls) || !set(CURLOPT_SSL_CTX_DATA, &transfer))
+        std::string wireUrl;
+        transfer.resourceIdentitySent = false;
+        if (transfer.request.authentication)
+        {
+            std::string userPass, referer;
+            const auto authorized = ConnectionAuthAccess::Prepare(*transfer.request.authentication, transfer.url, transfer.request.role, transfer.basicAnswered ? &transfer.basicOffer : nullptr, transfer.resourceHeader, userPass, transfer.needsBasic, wireUrl, referer);
+            if (!authorized.IsSuccess())
+            {
+                return authorized;
+            }
+            transfer.resourceIdentitySent = !userPass.empty() || !wireUrl.empty() || !transfer.resourceHeader.empty();
+            if (!referer.empty() && !set(CURLOPT_REFERER, referer.c_str()))
+            {
+                ClearSecret(wireUrl);
+                return HttpFailure(StatusCode::UnsupportedInput);
+            }
+            if (!userPass.empty())
+            {
+                // libcurl 复制 CURLOPT_USERPWD；此临时副本不进入 URL、代理配置或下一跳。
+                const bool configured = set(CURLOPT_HTTPAUTH, static_cast<long>(CURLAUTH_BASIC)) && set(CURLOPT_USERPWD, userPass.c_str());
+                ClearSecret(userPass);
+                if (!configured)
+                {
+                    return HttpFailure(StatusCode::UnsupportedInput);
+                }
+            }
+            if (!transfer.resourceHeader.empty())
+            {
+                // CURLOPT_HTTPHEADER 借用公开 curl_slist，不接管。单个资源头与节点均在同一 Transfer 内，
+                // 不放栈上的临时地址；只在 easy_cleanup 之后清除，代理 CONNECT 不复用该节点。
+                transfer.resourceHeaderNode = {&transfer.resourceHeader[0], nullptr};
+                if (!set(CURLOPT_HEADEROPT, CURLHEADER_SEPARATE) || !set(CURLOPT_HTTPHEADER, &transfer.resourceHeaderNode))
+                {
+                    return HttpFailure(StatusCode::ResourceExhausted);
+                }
+            }
+        }
+        // 实际 URL 只交给本次 easy，随后清除。代理/PAC、重定向基址和公开元数据都使用无密钥地址。
+        const bool configuredUrl = transfer.request.signedImage ? set(CURLOPT_PATH_AS_IS, 1L) && set(CURLOPT_URL, transfer.request.signedImage->GetWireUrl().c_str()) : set(CURLOPT_URL, wireUrl.empty() ? transfer.url.value.c_str() : wireUrl.c_str());
+        ClearSecret(wireUrl);
+        if (!configuredUrl || !set(CURLOPT_PROTOCOLS_STR, "http,https") || !set(CURLOPT_FOLLOWLOCATION, 0L) || (!transfer.request.form && !set(CURLOPT_HTTPGET, 1L)) || !set(CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_1_1) || !set(CURLOPT_NOSIGNAL, 1L) || !set(CURLOPT_FRESH_CONNECT, 1L) || !set(CURLOPT_FORBID_REUSE, 1L) || !set(CURLOPT_DNS_CACHE_TIMEOUT, 0L) || !set(CURLOPT_CA_CACHE_TIMEOUT, 0L) || !set(CURLOPT_SSL_SESSIONID_CACHE, 0L) || !set(CURLOPT_HTTP_CONTENT_DECODING, 0L) || !set(CURLOPT_ACCEPT_ENCODING, "gzip, deflate") || !set(CURLOPT_WRITEFUNCTION, Write) || !set(CURLOPT_WRITEDATA, &transfer) || !set(CURLOPT_HEADERFUNCTION, Header) || !set(CURLOPT_HEADERDATA, &transfer) || !set(CURLOPT_XFERINFOFUNCTION, Progress) || !set(CURLOPT_XFERINFODATA, &transfer) || !set(CURLOPT_NOPROGRESS, 0L) || !set(CURLOPT_PRIVATE, &transfer.nativeTag) || !set(CURLOPT_CONNECTTIMEOUT_MS, static_cast<long>(std::min<std::int64_t>(remaining, limits.connectTimeout.count()))) || !set(CURLOPT_TIMEOUT_MS, static_cast<long>(std::min<std::int64_t>(remaining, limits.transferTimeout.count()))) || !set(CURLOPT_MAXFILESIZE_LARGE, static_cast<curl_off_t>(limits.numEncodedBodyBytes)) || !set(CURLOPT_SSL_VERIFYPEER, 1L) || !set(CURLOPT_SSL_VERIFYHOST, 2L) || !set(CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2) || !set(CURLOPT_CAINFO, static_cast<const char*>(nullptr)) || !set(CURLOPT_CAPATH, static_cast<const char*>(nullptr)) || !set(CURLOPT_SSL_CTX_FUNCTION, ConfigureTls) || !set(CURLOPT_SSL_CTX_DATA, &transfer))
+        {
+            return HttpFailure(StatusCode::UnsupportedInput);
+        }
+        if (transfer.request.form && (!set(CURLOPT_POST, 1L) || !set(CURLOPT_POSTFIELDSIZE_LARGE, static_cast<curl_off_t>(transfer.request.form->encoded.size())) || !set(CURLOPT_POSTFIELDS, transfer.request.form->encoded.c_str())))
         {
             return HttpFailure(StatusCode::UnsupportedInput);
         }
@@ -493,7 +597,7 @@ struct HttpTransport::Impl
     }
     bool CanRetry(Transfer& transfer, const CURLcode code)
     {
-        if (transfer.failure != StatusCode::Ok || transfer.numAttempts > limits.numAutomaticRetries || transfer.invalidRetryAfter)
+        if (transfer.request.form || !transfer.request.allowTransportRetry || transfer.failure != StatusCode::Ok || transfer.numAttempts > limits.numAutomaticRetries || transfer.invalidRetryAfter)
         {
             return false;
         }
@@ -551,7 +655,7 @@ struct HttpTransport::Impl
     }
     void ResetResponse(Transfer& transfer)
     {
-        transfer.body = std::make_shared<HttpBody>(ledger, transfer.lease);
+        transfer.body = std::make_shared<HttpBody>(ledger, transfer.lease, transfer.request.form || transfer.request.sensitiveResponseBody);
         transfer.numEncodedBytes = 0;
         transfer.numHeaderBytes = 0;
         transfer.statusCode = 0;
@@ -576,21 +680,36 @@ struct HttpTransport::Impl
         {
             transfer.failure = StatusCode::ProxyAuthenticationFailed;
         }
+        if (transfer.failure == StatusCode::Ok && code == CURLE_OK && transfer.statusCode == 401 && transfer.needsBasic && !transfer.basicAnswered && !transfer.challengeOverflow && ConnectionAuthAccess::ChooseOffer(*transfer.request.authentication, transfer.challenges, transfer.basicOffer))
+        {
+            transfer.basicAnswered = true;
+            transfer.readyAt = std::chrono::steady_clock::now();
+            transfer.queueDeadline = std::min(transfer.request.deadline, transfer.readyAt + limits.queueTimeout);
+            ResetResponse(transfer);
+            return;
+        }
         if (CanRetry(transfer, code))
         {
             ResetResponse(transfer);
             return;
         }
+        if (transfer.failure == StatusCode::Ok && code == CURLE_OK && transfer.request.signedImage && transfer.statusCode >= 300 && transfer.statusCode < 400)
+        {
+            // 这一份权限只对应当次精确 GET；重定向不能承袭签名或转入普通匿名/附父凭据流程。
+            transfer.failure = StatusCode::RedirectRejected;
+        }
         if (transfer.failure == StatusCode::Ok && code == CURLE_OK && (transfer.statusCode == 301 || transfer.statusCode == 302 || transfer.statusCode == 303 || transfer.statusCode == 307 || transfer.statusCode == 308))
         {
             const auto redirected = ResolveRedirect(transfer.url, transfer.location);
-            if (!redirected.IsSuccess() || transfer.numRedirects == 5 || std::find(transfer.visited.begin(), transfer.visited.end(), redirected.IsSuccess() ? redirected.GetValue()->value : std::string()) != transfer.visited.end())
+            if (transfer.request.form || !redirected.IsSuccess() || transfer.numRedirects == 5 || std::find(transfer.visited.begin(), transfer.visited.end(), redirected.IsSuccess() ? redirected.GetValue()->value : std::string()) != transfer.visited.end())
             {
                 transfer.failure = StatusCode::RedirectRejected;
             }
             else
             {
                 transfer.url = *redirected.GetValue();
+                transfer.basicAnswered = false;
+                transfer.basicOffer = {};
                 transfer.visited.push_back(transfer.url.value);
                 transfer.numRedirects++;
                 transfer.readyAt = std::chrono::steady_clock::now();
@@ -607,7 +726,7 @@ struct HttpTransport::Impl
             }
             else if (transfer.statusCode < 200 || transfer.statusCode >= 300)
             {
-                transfer.failure = StatusCode::HttpError;
+                transfer.failure = transfer.request.authentication && (transfer.statusCode == 401 || transfer.statusCode == 403) ? StatusCode::OriginAuthenticationFailed : StatusCode::HttpError;
             }
             else if (!transfer.encoding.empty() && transfer.encoding != "identity" && !transfer.streamEnded)
             {
@@ -749,10 +868,12 @@ struct HttpTransport::Impl
                 HttpResponse response;
                 response.metadataLease = transfer->lease;
                 response.statusCode = transfer->statusCode;
+                response.resourceIdentitySent = transfer->resourceIdentitySent;
                 response.body = transfer->body;
                 response.contentType = transfer->contentType;
+                response.wmsDimensionWarnings = std::move(transfer->wmsDimensionWarnings);
                 response.effectiveUrl = transfer->url.value;
-                response.noStore = transfer->noStore;
+                response.noStore = transfer->noStore || transfer->request.sensitiveResponseBody || static_cast<bool>(transfer->request.signedImage);
                 response.numAttempts = transfer->numAttempts;
                 response.numRedirects = transfer->numRedirects;
                 completion(Result<HttpResponse>::Success(std::move(response)));
@@ -816,7 +937,7 @@ Result<TransferId> HttpTransport::Start(HttpRequest request, HttpCompletion comp
     {
         return Result<TransferId>::Failure(HttpFailure(StatusCode::Closed));
     }
-    if (!completion || request.sourceId == 0 || request.numBodyBytes == 0 || request.numBodyBytes > state.limits.numTotalBytes || request.deadline <= std::chrono::steady_clock::now())
+    if (!completion || request.sourceId == 0 || request.numBodyBytes == 0 || request.numBodyBytes > state.limits.numTotalBytes || request.deadline <= std::chrono::steady_clock::now() || (request.signedImage && (request.role != ServiceRequestRole::ImageReference || request.authentication || request.form || request.issueParent || request.allowTransportRetry)))
     {
         return Result<TransferId>::Failure(HttpFailure(StatusCode::InvalidArgument));
     }

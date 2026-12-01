@@ -1,9 +1,18 @@
 #include "SceneExecution.h"
-#include "../image/PngFormat.h"
+#include "../image/RasterFormat.h"
+#include "../image/JpegDecoder.h"
+#include "../image/WebpDecoder.h"
+#include "../image/GifBmpDecoder.h"
+#include "../image/TiffDecoder.h"
 #include "../crs/CrsResolver.h"
 #include "../http/HttpTransport.h"
 #include "../wms/WmsSource.h"
 #include "../wms/GetMapRequest.h"
+#include "../wms/WmsRasterFormat.h"
+#include "../xyz/XyzSource.h"
+#include "../wmts/WmtsProvider.h"
+#include "../arcgis/ArcGisProvider.h"
+#include "../service/CatalogDiscovery.h"
 #include "../resources/Sha256.h"
 #include <algorithm>
 #include <cmath>
@@ -41,6 +50,51 @@ bool IsGlobalFailure(const Status& status)
     return status.GetCode() == StatusCode::Canceled || status.GetCode() == StatusCode::InternalError;
 }
 WorkResult NextSceneItem(const std::shared_ptr<SceneJob>& job, const WorkContext& context);
+WorkResult ReceiveExport(const std::shared_ptr<SceneJob>& job, const Result<HttpResponse>& response, const WorkContext& context)
+{
+    if (context.IsStopRequested())
+    {
+        return WorkResult::Failure(TaskOutcomeKind::Frame, context.GetStopStatus());
+    }
+    const auto index = job->scene->items[job->nextItem].metadataIndex;
+    const auto& source = *job->scene->spec.layers[index].source;
+    const auto answer = response.IsSuccess() ? ArcGisProvider::ReadExport(source, *response.GetValue(), job->resources, job->ledger, context) : Result<ArcGisExportAnswer>::Failure(response.GetStatus());
+    auto status = answer.GetStatus();
+    if (answer.IsSuccess())
+    {
+        const auto& actual = *answer.GetValue();
+        if (actual.actualCrs->GetCanonicalWkt() != source.GetCrs()->GetCanonicalWkt())
+        {
+            const auto operation = ProjectionOperation::Create(*actual.actualCrs, *job->scene->spec.view.crs, job->resources, job->ledger, context, job->coordinateOperationPolicy);
+            const auto mapping = actual.actualCrs->GetDefaultDisplayMapping();
+            status = operation.IsSuccess() ? mapping.GetStatus() : operation.GetStatus();
+            if (status.IsSuccess())
+            {
+                job->warpPlan->operation = *operation.GetValue();
+                job->warpPlan->sourceMapping = *mapping.GetValue();
+            }
+        }
+        if (status.IsSuccess())
+        {
+            job->exportCrs = actual.actualCrs;
+            job->explicitExportCrs = actual.hasResponseCrs;
+            job->exportImage = actual.image;
+            job->rasterRequests = actual.sourcePlan;
+            job->warpPlan->request = actual.sourcePlan->mosaic;
+        }
+    }
+    if (!status.IsSuccess())
+    {
+        if (context.IsStopRequested() || IsGlobalFailure(status) || status.GetCode() == StatusCode::ResourceExhausted)
+        {
+            return WorkResult::Failure(TaskOutcomeKind::Frame, context.IsStopRequested() ? context.GetStopStatus() : status);
+        }
+        job->metadata.layers[index].status = status;
+        job->warpPlan.reset();
+        job->nextItem++;
+    }
+    return NextSceneItem(job, context);
+}
 WorkResult ConsumeResponse(const std::shared_ptr<SceneJob>& job, const Result<HttpResponse>& response, const WorkContext& context)
 {
     if (context.IsStopRequested())
@@ -69,9 +123,67 @@ WorkResult ConsumeResponse(const std::shared_ptr<SceneJob>& job, const Result<Ht
         }
         else
         {
-            decoded = !IsPngMediaType(http.contentType)
-                ? Result<std::shared_ptr<const RgbaImage>>::Failure(Status::Error(contentType == "text/xml" || contentType == "application/xml" || contentType == "application/vnd.ogc.se_xml" ? StatusCode::ServiceException : StatusCode::UnexpectedResponse, OperationStage::Processing, "The map response does not contain the selected PNG representation"))
-                : DecodePng(http.body->GetData(), http.body->GetNumBytes(), grid.requestGrid.numColumns, grid.requestGrid.numRows, job->ledger, context, job->limits);
+            const auto& format = job->scene->spec.layers[item.metadataIndex].source->GetFormat();
+            const auto actual = GetRasterEncoding(http.contentType);
+            const auto expected = GetRasterEncoding(format);
+            const bool formatMismatch = layerResult.source->GetKind() == LayerSourceKind::Wms ? !GetWmsRasterFormat(format).Accepts(actual) : !format.empty() && actual != expected && !(IsPngFamily(actual) && IsPngFamily(expected));
+            // ArcGIS 的 JPGPNG / MIXED 仅授权 PNG 或 JPEG；增加其他解码器不能扩张这两个操作配置。
+            const bool unexpectedArcGisMixed = format.empty() && layerResult.source->GetKind() == LayerSourceKind::ArcGisRest && actual != RasterEncoding::Png && actual != RasterEncoding::Jpeg;
+            if (job->scene->spec.layers[item.metadataIndex].source->GetKind() == LayerSourceKind::ArcGisRest && (contentType == "application/json" || contentType == "text/plain" || contentType == "text/json"))
+            {
+                servicejson::Tree body;
+                const auto reason = ArcReadJson(http, body, job->ledger, context, job->limits);
+                decoded = Result<std::shared_ptr<const RgbaImage>>::Failure(reason.IsSuccess() ? ArcGisError(StatusCode::UnexpectedResponse, "ArcGIS 图像操作返回了 JSON 而非图像") : reason);
+            }
+            else if (actual == RasterEncoding::Unknown || unexpectedArcGisMixed || formatMismatch)
+            {
+                decoded = Result<std::shared_ptr<const RgbaImage>>::Failure(Status::Error(contentType == "text/xml" || contentType == "application/xml" || contentType == "application/vnd.ogc.se_xml" ? StatusCode::ServiceException : StatusCode::UnexpectedResponse, OperationStage::Processing, "地图正文类型与已选择的图像配置不符"));
+            }
+            else
+            {
+                switch (actual)
+                {
+                case RasterEncoding::Png:
+                case RasterEncoding::Apng:
+                    decoded = DecodePng(http.body->GetData(), http.body->GetNumBytes(), grid.requestGrid.numColumns, grid.requestGrid.numRows, job->ledger, context, job->limits);
+                    if (decoded.IsSuccess() && (actual == RasterEncoding::Apng || expected == RasterEncoding::Apng) && !(*decoded.GetValue())->isStaticPreview)
+                    {
+                        decoded = Result<std::shared_ptr<const RgbaImage>>::Failure(Status::Error(StatusCode::UnexpectedResponse, OperationStage::Processing, "请求或服务明确声明 APNG，但正文只是普通静态 PNG"));
+                    }
+                    break;
+                case RasterEncoding::Jpeg:
+                    decoded = DecodeJpeg(http.body->GetData(), http.body->GetNumBytes(), grid.requestGrid.numColumns, grid.requestGrid.numRows, job->ledger, context, job->limits);
+                    break;
+                case RasterEncoding::Webp:
+                    decoded = DecodeWebp(http.body->GetData(), http.body->GetNumBytes(), grid.requestGrid.numColumns, grid.requestGrid.numRows, job->ledger, context, job->limits);
+                    break;
+                case RasterEncoding::Gif:
+                    decoded = DecodeGif(http.body->GetData(), http.body->GetNumBytes(), grid.requestGrid.numColumns, grid.requestGrid.numRows, job->ledger, context, job->limits);
+                    break;
+                case RasterEncoding::Bmp:
+                    decoded = DecodeBmp(http.body->GetData(), http.body->GetNumBytes(), grid.requestGrid.numColumns, grid.requestGrid.numRows, job->ledger, context, job->limits);
+                    break;
+                case RasterEncoding::Tiff:
+                {
+                    if (!job->resources)
+                    {
+                        const auto opened = ResourceBundle::Open(job->resourceLocations, job->ledger, &context);
+                        if (!opened.IsSuccess())
+                        {
+                            decoded = Result<std::shared_ptr<const RgbaImage>>::Failure(opened.GetStatus());
+                            break;
+                        }
+                        job->resources = *opened.GetValue();
+                    }
+                    const auto operationCrs = job->exportCrs ? job->exportCrs : layerResult.source->GetCrs();
+                    decoded = DecodeTiff(http.body->GetData(), http.body->GetNumBytes(), grid.requestGrid, *operationCrs, job->resources, job->ledger, context, job->limits);
+                    break;
+                }
+                default:
+                    decoded = Result<std::shared_ptr<const RgbaImage>>::Failure(Status::Error(StatusCode::UnsupportedInput, OperationStage::Processing, "尚未接入所选响应编码"));
+                    break;
+                }
+            }
         }
     }
     requestResult.status = decoded.GetStatus();
@@ -79,6 +191,20 @@ WorkResult ConsumeResponse(const std::shared_ptr<SceneJob>& job, const Result<Ht
     {
         requestResult.encodedWidth = (*decoded.GetValue())->width;
         requestResult.encodedHeight = (*decoded.GetValue())->height;
+        requestResult.exifOrientation = (*decoded.GetValue())->exifOrientation;
+        requestResult.isStaticPreview = (*decoded.GetValue())->isStaticPreview;
+        requestResult.usedIccProfile = (*decoded.GetValue())->usedIccProfile;
+        requestResult.tiff = (*decoded.GetValue())->tiff;
+        const auto* selection = layerResult.source->GetWmsSelection();
+        if (selection && !response.GetValue()->wmsDimensionWarnings.empty())
+        {
+            const auto reports = ReadWmsReportedDimensions(selection->source->GetLayers()[static_cast<std::size_t>(selection->layerId - 1)].dimensions, response.GetValue()->wmsDimensionWarnings, job->ledger);
+            if (!reports.IsSuccess())
+            {
+                return WorkResult::Failure(TaskOutcomeKind::Frame, reports.GetStatus());
+            }
+            requestResult.wmsReportedDimensions = *reports.GetValue();
+        }
     }
     else if (job->sourceFailure.IsSuccess())
     {
@@ -94,6 +220,31 @@ WorkResult ConsumeResponse(const std::shared_ptr<SceneJob>& job, const Result<Ht
         if (image)
         {
             const auto& tile = job->rasterRequests->tiles[job->nextTile];
+            if (!HasSourcePixelPlane(*image) || (!image->validity.empty() && image->validity.size() != static_cast<std::uint64_t>(image->width) * image->height))
+            {
+                return WorkResult::Failure(TaskOutcomeKind::Frame, Status::Error(StatusCode::InvalidImage, OperationStage::Processing, "源片的颜色平面与声明尺寸不一致"));
+            }
+            if (image->linear && !job->linearMosaic)
+            {
+                const auto created = MakeLinearImage(job->mosaic->width, job->mosaic->height, job->ledger, job->limits);
+                if (!created.IsSuccess())
+                {
+                    return WorkResult::Failure(TaskOutcomeKind::Frame, created.GetStatus());
+                }
+                job->linearMosaic = *created.GetValue();
+                for (std::size_t index = 0; index < job->mosaic->validity.size(); index++)
+                {
+                    if ((index & 4095) == 0 && context.IsStopRequested())
+                    {
+                        return WorkResult::Failure(TaskOutcomeKind::Frame, context.GetStopStatus());
+                    }
+                    if (job->mosaic->validity[index])
+                    {
+                        ReadSourceLinearPixel(*job->mosaic, index * 4, job->linearMosaic->pixels.data() + index * 4);
+                    }
+                }
+                job->mosaic->linear = job->linearMosaic;
+            }
             for (std::uint32_t row = 0; row < image->height; row++)
             {
                 if (context.IsStopRequested())
@@ -101,10 +252,33 @@ WorkResult ConsumeResponse(const std::shared_ptr<SceneJob>& job, const Result<Ht
                     return WorkResult::Failure(TaskOutcomeKind::Frame, context.GetStopStatus());
                 }
                 const auto destination = static_cast<std::size_t>(row + tile.rowOffset) * job->mosaic->width + tile.columnOffset;
-                std::copy_n(image->pixels.data() + static_cast<std::size_t>(row) * image->width * 4, static_cast<std::size_t>(image->width) * 4, job->mosaic->pixels.data() + destination * 4);
-                std::fill_n(job->mosaic->validity.data() + destination, image->width, static_cast<std::uint8_t>(1));
+                const auto start = static_cast<std::size_t>(row) * image->width;
+                if (job->linearMosaic && image->linear)
+                {
+                    std::copy_n(image->linear->pixels.data() + start * 4, static_cast<std::size_t>(image->width) * 4, job->linearMosaic->pixels.data() + destination * 4);
+                }
+                else if (job->linearMosaic)
+                {
+                    for (std::size_t col = 0; col < image->width; col++)
+                    {
+                        ReadSourceLinearPixel(*image, (start + col) * 4, job->linearMosaic->pixels.data() + (destination + col) * 4);
+                    }
+                }
+                else
+                {
+                    std::copy_n(image->pixels.data() + start * 4, static_cast<std::size_t>(image->width) * 4, job->mosaic->pixels.data() + destination * 4);
+                }
+                if (image->validity.empty())
+                {
+                    std::fill_n(job->mosaic->validity.data() + destination, image->width, static_cast<std::uint8_t>(1));
+                }
+                else
+                {
+                    std::copy_n(image->validity.data() + start, image->width, job->mosaic->validity.data() + destination);
+                }
             }
             job->mosaic->assumedSrgb = job->mosaic->assumedSrgb || image->assumedSrgb;
+            job->mosaic->isStaticPreview = job->mosaic->isStaticPreview || image->isStaticPreview;
             job->numAcquiredTiles++;
         }
         job->nextTile++;
@@ -143,6 +317,11 @@ WorkResult ConsumeResponse(const std::shared_ptr<SceneJob>& job, const Result<Ht
             processed = CompositeImage(*job->image, *image, item.grid, context);
             job->processing->hasCoverage = processed.IsSuccess();
             job->processing->coverageKind = CoverageKind::FullCoverage;
+            if (processed.IsSuccess() && !image->validity.empty())
+            {
+                const auto valid = std::count_if(image->validity.begin(), image->validity.end(), [](std::uint8_t value) { return value != 0; });
+                job->processing->coverageKind = valid == 0 ? CoverageKind::NoCoverage : static_cast<std::size_t>(valid) == image->validity.size() ? CoverageKind::FullCoverage : CoverageKind::PartialCoverage;
+            }
         }
         if (!processed.IsSuccess())
         {
@@ -158,8 +337,10 @@ WorkResult ConsumeResponse(const std::shared_ptr<SceneJob>& job, const Result<Ht
                 layerResult.encodedHeight = image->height;
             }
             job->metadata.numSucceededLayers += layerResult.acquired ? 1 : 0;
-            job->metadata.numContributingLayers += job->processing->hasCoverage && job->processing->coverageKind != CoverageKind::NoCoverage ? 1 : 0;
-            if (!item.requiresWarp && job->scene->items.size() == 1 && job->scene->spec.outputs.rgba8)
+            const bool contributed = job->processing->hasCoverage && job->processing->coverageKind != CoverageKind::NoCoverage;
+            layerResult.containsStaticPreview = contributed && image->isStaticPreview;
+            job->metadata.numContributingLayers += contributed ? 1 : 0;
+            if (!image->linear && image->validity.empty() && !item.requiresWarp && job->scene->items.size() == 1 && job->scene->spec.outputs.rgba8)
             {
                 if (item.grid.swapDimensions || item.grid.reverseColumns || item.grid.reverseRows)
                 {
@@ -185,7 +366,11 @@ WorkResult ConsumeResponse(const std::shared_ptr<SceneJob>& job, const Result<Ht
     job->warpPlan.reset();
     job->rasterRequests.reset();
     job->mosaic.reset();
+    job->linearMosaic.reset();
     job->warpRequest = {};
+    job->exportImage = {};
+    job->exportCrs.reset();
+    job->explicitExportCrs = false;
     job->nextTile = 0;
     job->numAcquiredTiles = 0;
     job->sourceFailure = Status::Ok();
@@ -230,7 +415,25 @@ WorkResult NextSceneItem(const std::shared_ptr<SceneJob>& job, const WorkContext
             job->nextItem++;
             continue;
         }
-        const auto requests = PlanWmsRaster(*layer.source, (*planned.GetValue())->request, job->ledger, context, job->limits);
+        const bool tiled = layer.source->GetKind() != LayerSourceKind::Wms;
+        const auto* arcGis = layer.source->GetArcGisSelection();
+        if (arcGis && arcGis->mode == ArcGisRenderMode::DynamicExport)
+        {
+            // 同 CRS 的常规视图按真实视口请求；跨 CRS 时保留已选操作给出的源需求。
+            job->exportIntent = item.grid.requestGrid.numColumns ? item.grid : (*planned.GetValue())->request;
+            const auto request = ArcGisProvider::ExportRequest(*layer.source, job->exportIntent);
+            if (!request.IsSuccess())
+            {
+                layerResult.status = request.GetStatus();
+                job->nextItem++;
+                continue;
+            }
+            job->warpPlan = *planned.GetValue();
+            return FetchThen(TaskOutcomeKind::Frame, *request.GetValue(), [job](const Result<HttpResponse>& response, const WorkContext& cpu) { return ReceiveExport(job, response, cpu); });
+        }
+        // 同 CRS 且明确最近邻时不需要插值邻域，视口恰好结束在片界就不读取下一列。
+        const auto& desired = item.grid.requestGrid.numColumns && layer.samplingPolicy == SamplingPolicy::NearestNeighbor ? item.grid : (*planned.GetValue())->request;
+        const auto requests = tiled ? PlanMatrixTiles(LayerSourceAccess::Read(*layer.source).levels, desired, job->ledger, context, job->limits, job->scene->spec.view.displayPixelRatio) : PlanWmsRaster(*layer.source, (*planned.GetValue())->request, job->ledger, context, job->limits);
         if (!requests.IsSuccess())
         {
             if (context.IsStopRequested() || IsGlobalFailure(requests.GetStatus()) || requests.GetStatus().GetCode() == StatusCode::ResourceExhausted)
@@ -240,6 +443,37 @@ WorkResult NextSceneItem(const std::shared_ptr<SceneJob>& job, const WorkContext
             layerResult.status = requests.GetStatus();
             job->nextItem++;
             continue;
+        }
+        if ((*requests.GetValue())->tiles.empty())
+        {
+            const auto created = ProcessingFactory::Create(job->ledger, 0);
+            if (!created.IsSuccess())
+            {
+                return WorkResult::Failure(TaskOutcomeKind::Frame, created.GetStatus());
+            }
+            const auto& processing = *created.GetValue();
+            processing->path = LayerProcessingPath::Warp;
+            processing->requestedPolicy = layer.samplingPolicy;
+            processing->hasCoverage = true;
+            processing->coverageKind = CoverageKind::NoCoverage;
+            processing->operation.sourceCrs = layer.source->GetCrs();
+            processing->operation.targetCrs = job->scene->spec.view.crs;
+            processing->operation.sourceDisplayMapping = (*planned.GetValue())->sourceMapping;
+            processing->operation.targetDisplayMapping = job->scene->spec.view.displayMapping;
+            (*planned.GetValue())->operation->FillDescription(processing->operation);
+            layerResult.processing = processing;
+            job->metadata.numSucceededLayers++;
+            job->nextItem++;
+            continue;
+        }
+        if (layer.source->GetKind() == LayerSourceKind::Xyz && !job->tileTrust)
+        {
+            const auto trust = HttpTrustStore::Open(job->resourceLocations, job->ledger);
+            if (!trust.IsSuccess())
+            {
+                return WorkResult::Failure(TaskOutcomeKind::Frame, trust.GetStatus());
+            }
+            job->tileTrust = *trust.GetValue();
         }
         job->warpPlan = *planned.GetValue();
         job->rasterRequests = *requests.GetValue();
@@ -272,12 +506,31 @@ WorkResult NextSceneItem(const std::shared_ptr<SceneJob>& job, const WorkContext
         }
         job->processing = *created.GetValue();
         job->metadata.layers[item.metadataIndex].processing = job->processing;
+        const auto* selection = layer.source->GetWmsSelection();
+        if ((selection && selection->source->HasFeatureInfoGet() && selection->source->GetLayers()[selection->layerId - 1].queryable) || (layer.source->GetKind() == LayerSourceKind::Wmts && WmtsProvider::HasInfoBinding(*layer.source)) || (layer.source->GetArcGisSelection() && layer.source->GetArcGisSelection()->source->CanIdentify()))
+        {
+            const auto geometry = std::make_shared<IdentifyGeometry>();
+            geometry->direct = item.grid;
+            if (item.requiresWarp)
+            {
+                const auto& pipeline = job->warpPlan->operation->GetPipeline();
+                const auto reservedGeometry = job->ledger.TryReserve(1024 + pipeline.size());
+                if (!reservedGeometry.IsSuccess())
+                {
+                    return WorkResult::Failure(TaskOutcomeKind::Frame, reservedGeometry.GetStatus());
+                }
+                geometry->lease = *reservedGeometry.GetValue();
+                geometry->pipeline = pipeline;
+                geometry->raster = job->rasterRequests;
+            }
+            job->geometries[item.metadataIndex] = geometry;
+        }
         auto& processing = *job->processing;
         processing.requestedPolicy = layer.samplingPolicy;
         processing.path = item.requiresWarp ? LayerProcessingPath::Warp : LayerProcessingPath::Direct;
-        processing.operation.sourceCrs = layer.source->GetCrs();
+        processing.operation.sourceCrs = job->exportCrs ? job->exportCrs : layer.source->GetCrs();
         processing.operation.targetCrs = job->scene->spec.view.crs;
-        processing.operation.sourceDisplayMapping = *layer.source->GetCrs()->GetDefaultDisplayMapping().GetValue();
+        processing.operation.sourceDisplayMapping = *processing.operation.sourceCrs->GetDefaultDisplayMapping().GetValue();
         processing.operation.targetDisplayMapping = job->scene->spec.view.displayMapping;
         processing.operation.databaseHash = layer.source->GetCrs()->GetDatabaseHash();
         if (item.requiresWarp)
@@ -301,6 +554,19 @@ WorkResult NextSceneItem(const std::shared_ptr<SceneJob>& job, const WorkContext
             {
                 SourceRequestResult requestResult;
                 requestResult.grid = tile.grid.requestGrid;
+                if (layer.source->GetXyzSpec())
+                {
+                    requestResult.hasXyzAddress = true;
+                    requestResult.xyzZoom = LayerSourceAccess::Read(*layer.source).levels[tile.matrixIndex].xyzZoom;
+                    requestResult.xyzColumn = tile.column;
+                    requestResult.xyzRowFromTop = tile.row;
+                }
+                if (job->exportCrs)
+                {
+                    requestResult.hasExportIntent = true;
+                    requestResult.exportIntent = job->exportIntent.requestGrid;
+                    requestResult.hasExplicitResponseCrs = job->explicitExportCrs;
+                }
                 processing.requests.push_back(std::move(requestResult));
             }
         }
@@ -316,7 +582,11 @@ WorkResult NextSceneItem(const std::shared_ptr<SceneJob>& job, const WorkContext
         result.continueNetwork = [job](HttpTransport& transport, const WorkContext& networkContext, std::function<void(WorkResult)> completion)
         {
             const auto& item = job->scene->items[job->nextItem];
-            const auto built = item.requiresWarp ? BuildGetMapRequest(*job->scene->spec.layers[item.metadataIndex].source, job->rasterRequests->tiles[job->nextTile].grid) : Result<HttpRequest>::Success(item.request);
+            const auto& source = *job->scene->spec.layers[item.metadataIndex].source;
+            const auto built = source.GetKind() == LayerSourceKind::Xyz ? BuildXyzRequest(source, job->rasterRequests->tiles[job->nextTile], job->tileTrust, job->ledger, job->limits)
+                : source.GetKind() == LayerSourceKind::Wmts ? WmtsProvider::Request(source, job->rasterRequests->tiles[job->nextTile])
+                : source.GetKind() == LayerSourceKind::ArcGisRest ? (job->exportCrs ? Result<HttpRequest>::Success(job->exportImage) : ArcGisProvider::TileRequest(source, job->rasterRequests->tiles[job->nextTile]))
+                : item.requiresWarp ? BuildGetMapRequest(source, job->rasterRequests->tiles[job->nextTile].grid) : Result<HttpRequest>::Success(item.request);
             if (!built.IsSuccess())
             {
                 return built.GetStatus();
@@ -355,7 +625,7 @@ WorkResult NextSceneItem(const std::shared_ptr<SceneJob>& job, const WorkContext
     }
     job->metadata.colorClipped = (*planes.GetValue())->colorClipped;
     const bool partial = job->metadata.completeness == FrameCompleteness::Partial;
-    result.frame = FrameFactory::Create(std::move(job->metadata), job->metadataLease, *planes.GetValue());
+    result.frame = FrameFactory::Create(std::move(job->metadata), job->metadataLease, *planes.GetValue(), std::move(job->geometries));
     result.completionStatus = partial ? Status::Error(StatusCode::PartialResult, OperationStage::Processing, "The new frame contains independent source failures") : Status::Ok();
     job->image.reset();
     job->exact.reset();
@@ -375,6 +645,7 @@ WorkResult ExecuteScene(const std::shared_ptr<SceneJob>& job, const WorkContext&
     job->metadata.view = scene.view;
     job->metadata.numVisibleLayers = static_cast<std::uint32_t>(job->scene->items.size());
     job->metadata.layers.reserve(scene.layers.size());
+    job->geometries.resize(scene.layers.size());
     for (const auto& layer : scene.layers)
     {
         FrameLayerResult metadata;
@@ -420,7 +691,7 @@ Result<std::shared_ptr<TaskHandle>> RuntimeState::ApplyScene(const std::uint64_t
     job->isRefresh = refresh;
     if (!refresh)
     {
-        if (!sceneSpec.view.crs || sceneSpec.view.crs->record->ownerIdentity != ownerIdentity || !ValidatePixelGrid(sceneSpec.view.grid).IsSuccess() || (!sceneSpec.outputs.rgba8 && !sceneSpec.outputs.rgbaFloat32 && !sceneSpec.outputs.whiteBackground))
+        if (!sceneSpec.view.crs || sceneSpec.view.crs->record->ownerIdentity != ownerIdentity || !std::isfinite(sceneSpec.view.displayPixelRatio) || sceneSpec.view.displayPixelRatio <= 0 || !ValidatePixelGrid(sceneSpec.view.grid).IsSuccess() || (!sceneSpec.outputs.rgba8 && !sceneSpec.outputs.rgbaFloat32 && !sceneSpec.outputs.whiteBackground))
         {
             return Output::Failure(SceneError(StatusCode::InvalidArgument));
         }
@@ -447,7 +718,7 @@ Result<std::shared_ptr<TaskHandle>> RuntimeState::ApplyScene(const std::uint64_t
         for (std::size_t index = 0; index < sceneSpec.layers.size(); index++)
         {
             const auto& layer = sceneSpec.layers[index];
-            if (!layer.source || !layer.source->GetSelection().source || WmsSourceFactory::Read(*layer.source->GetSelection().source).ownerIdentity != ownerIdentity || !instances.insert(layer.source->GetInstanceId()).second)
+            if (!layer.source || LayerSourceAccess::Read(*layer.source).ownerIdentity != ownerIdentity || !instances.insert(layer.source->GetInstanceId()).second)
             {
                 return Output::Failure(SceneError(StatusCode::InvalidArgument));
             }
@@ -470,6 +741,12 @@ Result<std::shared_ptr<TaskHandle>> RuntimeState::ApplyScene(const std::uint64_t
                     continue;
                 }
                 return Output::Failure(plan.GetStatus());
+            }
+            if (layer.source->GetKind() != LayerSourceKind::Wms)
+            {
+                // 即使 CRS 相同，服务固定瓦片网格也不一定等于视图网格。
+                prepared->items.push_back({index, *plan.GetValue(), {}, true});
+                continue;
             }
             const auto request = BuildGetMapRequest(*layer.source, *plan.GetValue());
             if (!request.IsSuccess())

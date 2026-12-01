@@ -1,4 +1,5 @@
 #include "HttpRequest.h"
+#include "ConnectionAuth.h"
 #include "../resources/Sha256.h"
 
 #include <algorithm>
@@ -124,9 +125,28 @@ Result<std::shared_ptr<const HttpTrustStore>> HttpTrustStore::Open(const Resourc
     return Result<std::shared_ptr<const HttpTrustStore>>::Success(std::shared_ptr<const HttpTrustStore>(new HttpTrustStore(*reservation.GetValue(), std::move(pem))));
 }
 
-HttpBody::HttpBody(BudgetLedger ledger, AllocationLease recordLease)
-    : ledger(std::move(ledger)), recordLease(std::move(recordLease))
+SensitiveHttpForm::~SensitiveHttpForm()
 {
+    ClearSecret(encoded);
+}
+static void WipeBody(unsigned char* data, const std::size_t size) noexcept
+{
+    volatile unsigned char* bytes = data;
+    for (std::size_t index = 0; index < size; index++)
+    {
+        bytes[index] = 0;
+    }
+}
+HttpBody::HttpBody(BudgetLedger ledger, AllocationLease recordLease, const bool sensitive)
+    : ledger(std::move(ledger)), recordLease(std::move(recordLease)), sensitive(sensitive)
+{
+}
+HttpBody::~HttpBody()
+{
+    if (sensitive)
+    {
+        WipeBody(storage.get(), numBytes);
+    }
 }
 Status HttpBody::Append(const unsigned char* bytes, const std::size_t count, const std::uint64_t limit)
 {
@@ -149,6 +169,10 @@ Status HttpBody::Append(const unsigned char* bytes, const std::size_t count, con
             std::memcpy(next.get(), storage.get(), numBytes);
         }
         storage.swap(next);
+        if (sensitive)
+        {
+            WipeBody(next.get(), numBytes);
+        }
         next.reset();
         storageLease = *reserved.GetValue();
         capacity = nextCapacity;

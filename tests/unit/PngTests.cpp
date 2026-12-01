@@ -1,11 +1,13 @@
 #include "../support/ImageFixture.h"
 #include "image/PngDecoder.h"
+#include "image/LinearImage.h"
 #include "http/NativeMemory.h"
 #include <csetjmp>
 #include "image/PngRead.h"
 #include "../support/FailingAllocation.h"
 #include <cstdlib>
 #include <array>
+#include <cmath>
 
 using namespace mapweaver;
 using namespace mapweaver::detail;
@@ -99,10 +101,76 @@ TEST_CASE("PngStaticRgbRgbaAndColorPriority")
     CHECK((*expanded.GetValue())->pixels == expectedGrayAlpha);
 }
 
+TEST_CASE("PngIccSourcePrecisionPriorityAndBudget")
+{
+    ImageFixture fixture;
+    for (const auto& name : {"png-red", "png-primary-icc-srgb", "png-preview", "png-gray-16", "png-rgb-16", "png-index-icc", "sixteen", "png-priority"})
+    {
+        const auto bytes = ReadPng(name);
+        INFO(name);
+        REQUIRE(!bytes.empty());
+        {
+            const auto result = DecodePng(bytes.data(), bytes.size(), 3, 2, fixture.ledger, fixture.context, fixture.limits);
+            REQUIRE(result.IsSuccess());
+            const auto& image = **result.GetValue();
+            const std::string kind = name;
+            CHECK(image.isStaticPreview == (kind == "png-preview"));
+            CHECK(image.usedIccProfile == (kind != "sixteen" && kind != "png-priority"));
+            CHECK(image.assumedSrgb == (kind == "sixteen"));
+            if (kind == "png-priority")
+            {
+                CHECK_FALSE(image.linear);
+                CHECK(image.pixels[0] == 255);
+                CHECK(image.pixels[3] == 128);
+            }
+            else
+            {
+                REQUIRE(image.linear);
+                const auto& samples = image.linear->pixels;
+                REQUIRE(samples.size() == 24);
+                if (kind == "sixteen")
+                {
+                    const auto reference = [](const unsigned value) { return std::pow((value / 65535.0 + 0.055) / 1.055, 2.4) * (32768.0 / 65535); };
+                    CHECK(std::abs(samples[0] - reference(32768)) < 0.0000002);
+                    CHECK(std::abs(samples[4] - reference(32769)) < 0.0000002);
+                    CHECK(samples[4] > samples[0]);
+                    CHECK(std::abs(samples[3] - 32768.0 / 65535) < 0.000001);
+                }
+                else if (kind == "png-gray-16")
+                {
+                    CHECK(std::abs(samples[0] - 32768.0 / 65535) < 0.0003);
+                    CHECK(std::abs(samples[4] - samples[0] - 1.0 / 65535) < 0.0000002);
+                    CHECK(samples[3] == 1.0f);
+                }
+                else
+                {
+                    const auto alpha = kind == "png-rgb-16" ? 1.0 : 128.0 / 255;
+                    CHECK(std::abs(samples[0] - 1.22494 * alpha) < 0.0005);
+                    CHECK(samples[0] > samples[3]);
+                    CHECK(samples[1] < 0.0f);
+                    CHECK(samples[2] < 0.0f);
+                    CHECK(std::abs(samples[3] - alpha) < 0.000001);
+                    if (kind == "png-index-icc")
+                    {
+                        CHECK(samples[4] < 0.0f);
+                        CHECK(samples[5] > samples[7]);
+                    }
+                }
+            }
+        }
+        CHECK(fixture.ledger.GetUsedBytes() == 0);
+    }
+    const auto input = ReadPng("png-gray-16");
+    auto limits = fixture.limits;
+    limits.numIccBytes = 132;
+    CHECK(DecodePng(input.data(), input.size(), 3, 2, fixture.ledger, fixture.context, limits).GetStatus().GetCode() == StatusCode::ResourceExhausted);
+    CHECK(fixture.ledger.GetUsedBytes() == 0);
+}
+
 TEST_CASE("PngRejectsDamageDimensionsAndUnsupportedPrimaryWithoutFallback")
 {
     ImageFixture fixture;
-    for (const auto& name : {"unsupported_cicp", "icc", "gamma", "sixteen", "apng"})
+    for (const auto& name : {"unsupported_cicp", "gamma", "png-hdr-priority"})
     {
         const auto bytes = ReadPng(name);
         const auto decoded = DecodePng(bytes.data(), bytes.size(), 3, 2, fixture.ledger, fixture.context, fixture.limits);
@@ -110,7 +178,7 @@ TEST_CASE("PngRejectsDamageDimensionsAndUnsupportedPrimaryWithoutFallback")
         REQUIRE_FALSE(decoded.IsSuccess());
         CHECK(decoded.GetStatus().GetCode() == StatusCode::UnsupportedInput);
     }
-    for (const auto& name : {"truncated", "bad_crc", "late_color", "duplicate_color"})
+    for (const auto& name : {"truncated", "bad_crc", "late_color", "duplicate_color", "apng", "icc", "png-bad-primary", "png-wrong-model", "png-trailing-profile", "png-two-profiles"})
     {
         const auto bytes = ReadPng(name);
         const auto decoded = DecodePng(bytes.data(), bytes.size(), 3, 2, fixture.ledger, fixture.context, fixture.limits);
@@ -120,6 +188,98 @@ TEST_CASE("PngRejectsDamageDimensionsAndUnsupportedPrimaryWithoutFallback")
     }
     const auto bytes = ReadPng("rgba");
     CHECK_FALSE(DecodePng(bytes.data(), bytes.size(), 2, 3, fixture.ledger, fixture.context, fixture.limits).IsSuccess());
+}
+
+TEST_CASE("ApngPreviewUsesTheIdatDefaultEvenWhenExcludedFromAnimation")
+{
+    ImageFixture fixture;
+    for (const std::string name : {"apng_included", "apng_control_after_frame", "apng_poster", "apng_large"})
+    {
+        const auto bytes = ReadPng(name);
+        REQUIRE(!bytes.empty());
+        auto limits = fixture.limits;
+        limits.numIccBytes = 8;
+        BudgetLedger budget(131072);
+        {
+            const auto decoded = DecodePng(bytes.data(), bytes.size(), 3, 2, budget, fixture.context, limits);
+            INFO(name);
+            REQUIRE(decoded.IsSuccess());
+            const auto& image = **decoded.GetValue();
+            REQUIRE(image.isStaticPreview);
+            REQUIRE(image.width == 3);
+            REQUIRE(image.height == 2);
+            const bool included = name == "apng_included" || name == "apng_control_after_frame";
+            const std::array<std::uint8_t, 4> expected = included ? std::array<std::uint8_t, 4>{{203, 39, 62, 255}} : std::array<std::uint8_t, 4>{{22, 88, 194, 128}};
+            REQUIRE(image.pixels.size() == 24);
+            for (std::size_t pixel = 0; pixel < image.pixels.size(); pixel++)
+            {
+                CHECK(image.pixels[pixel] == expected[pixel % 4]);
+            }
+        }
+        CHECK(budget.GetUsedBytes() == 0);
+        CHECK(DecodePng(bytes.data(), bytes.size(), 2, 2, budget, fixture.context, limits).GetStatus().GetCode() == StatusCode::InvalidImage);
+    }
+    const auto regular = ReadPng("rgba");
+    const auto decoded = DecodePng(regular.data(), regular.size(), 3, 2, fixture.ledger, fixture.context, fixture.limits);
+    REQUIRE(decoded.IsSuccess());
+    CHECK_FALSE((*decoded.GetValue())->isStaticPreview);
+}
+TEST_CASE("ApngPreviewValidatesCountsRectanglesOrderingAndEveryAnimationCrc")
+{
+    ImageFixture fixture;
+    for (const std::string detail : {"frame_count", "zero_frames", "duplicate_control", "late_control", "missing_control", "invalid_fc_length", "gap", "duplicate_seq", "orphan_data", "default_extra_data", "missing_frame_data", "empty_frame_data", "invalid_zlib_header", "outside_canvas", "huge_offset", "zero_width", "bad_default_extent", "bad_blend", "bad_disposal", "extra_idat", "crc_acTL", "crc_fcTL", "crc_fdAT", "crc_IDAT"})
+    {
+        const auto bytes = ReadPng("apng_bad_" + detail);
+        REQUIRE(!bytes.empty());
+        const auto result = DecodePng(bytes.data(), bytes.size(), 3, 2, fixture.ledger, fixture.context, fixture.limits);
+        INFO(detail);
+        REQUIRE_FALSE(result.IsSuccess());
+        CHECK(result.GetStatus().GetCode() == StatusCode::InvalidImage);
+        CHECK(fixture.ledger.GetUsedBytes() == 0);
+    }
+}
+TEST_CASE("ApngFrameInspectionIsCancelableAndHonorsInputBudget")
+{
+    ImageFixture fixture;
+    const auto bytes = ReadPng("apng_large");
+    REQUIRE(bytes.size() > 140000);
+    auto limits = fixture.limits;
+    limits.numImageBodyBytes = bytes.size() - 1;
+    CHECK(DecodePng(bytes.data(), bytes.size(), 3, 2, fixture.ledger, fixture.context, limits).GetStatus().GetCode() == StatusCode::ResourceExhausted);
+    CHECK(fixture.ledger.GetUsedBytes() == 0);
+    limits = fixture.limits;
+    const auto poster = ReadPng("apng_poster");
+    for (const unsigned nodes : {1U, 2U, 7U})
+    {
+        limits.numTraversalNodes = nodes;
+        CHECK(DecodePng(poster.data(), poster.size(), 3, 2, fixture.ledger, fixture.context, limits).GetStatus().GetCode() == StatusCode::ResourceExhausted);
+        CHECK(fixture.ledger.GetUsedBytes() == 0);
+    }
+    limits.numTraversalNodes = 8;
+    CHECK(DecodePng(poster.data(), poster.size(), 3, 2, fixture.ledger, fixture.context, limits).IsSuccess());
+    limits.numTraversalNodes = 1;
+    const auto plain = ReadPng("srgb");
+    CHECK(DecodePng(plain.data(), plain.size(), 3, 2, fixture.ledger, fixture.context, limits).IsSuccess());
+    unsigned checks = 0;
+    PngReadState state{};
+    state.bytes = bytes.data();
+    state.numBytes = bytes.size();
+    state.width = 3;
+    state.height = 2;
+    state.numTraversalNodes = fixture.limits.numTraversalNodes;
+    state.context = &checks;
+    state.IsStopped = [](void* counter) -> int
+    {
+        auto& calls = *static_cast<unsigned*>(counter);
+        calls++;
+        return calls >= 9;
+    };
+    state.Allocate = std::malloc;
+    state.Free = std::free;
+    CHECK(ReadPngLeaf(&state, 8) == 4);
+    CHECK(checks == 9);
+    CHECK(state.png == nullptr);
+    CHECK_FALSE(state.isStaticPreview);
 }
 
 TEST_CASE("PngBudgetStopAndNativeFailureReturnAllLeases")

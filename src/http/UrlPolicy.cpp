@@ -128,7 +128,23 @@ std::string DecodeKey(const std::string& key)
     }
     return LowerAscii(std::move(decoded));
 }
-bool HasSafeQuery(const std::string& query, const bool normalizeWmsParameters)
+bool IsImageMarker(const std::string& key)
+{
+    return key == "sig" || key == "signature" || key == "token" || key == "accesstoken" || key == "xamzsignature" || key == "xgoogsignature";
+}
+bool IsImageCompanion(const std::string& key)
+{
+    return key == "xamzsecuritytoken" || key == "xamzcredential" || key == "xgoogcredential";
+}
+std::string CredentialKey(std::string key)
+{
+    key.erase(std::remove_if(key.begin(), key.end(), [](const char value)
+    {
+        return value == '_' || value == '-';
+    }), key.end());
+    return key;
+}
+bool HasSafeQuery(const std::string& query, const bool normalizeWmsParameters, const bool allowImageSignature = false)
 {
     const std::set<std::string> secretKeys{"token", "accesstoken", "refreshtoken", "idtoken", "apikey", "apiaccesskey", "key", "password", "passwd", "authorization", "auth", "credential", "credentials", "signature", "sig", "cookie", "sessionid", "clientsecret"};
     const std::set<std::string> criticalKeys{"service", "request", "version", "wmtver", "layers", "styles", "format", "crs", "srs", "bbox", "width", "height", "transparent", "bgcolor", "exceptions", "time", "elevation"};
@@ -138,24 +154,42 @@ bool HasSafeQuery(const std::string& query, const bool normalizeWmsParameters)
     {
         const auto delimiter = query.find_first_of("&;", start);
         const auto end = delimiter == std::string::npos ? query.size() : delimiter;
-        const auto equal = query.find('=', start);
-        const auto key = DecodeKey(query.substr(start, equal != std::string::npos && equal < end ? equal - start : end - start));
+        const auto equal = std::find(query.begin() + start, query.begin() + end, '=');
+        const auto key = DecodeKey(query.substr(start, static_cast<std::size_t>(equal - query.begin()) - start));
         if (key.empty() || key.find_first_of("%; ") != std::string::npos)
         {
             return false;
         }
-        auto secretKey = key;
-        secretKey.erase(std::remove_if(secretKey.begin(), secretKey.end(), [](const char character)
-                                      {
-                                          return character == '_' || character == '-';
-                                      }), secretKey.end());
-        if (secretKeys.count(secretKey) != 0 || (!normalizeWmsParameters && criticalKeys.count(key) != 0 && !present.insert(key).second))
+        const auto secretKey = CredentialKey(key);
+        const bool imageCredential = IsImageMarker(secretKey) || IsImageCompanion(secretKey);
+        if ((imageCredential && !allowImageSignature) || (secretKeys.count(secretKey) != 0 && !IsImageMarker(secretKey)) || (!allowImageSignature && !normalizeWmsParameters && criticalKeys.count(key) != 0 && !present.insert(key).second))
         {
             return false;
         }
         start = end + 1;
     }
     return true;
+}
+bool ScanImageKeys(const std::string& address, const bool includeCompanions)
+{
+    const auto question = address.find('?');
+    for (auto start = question == std::string::npos ? address.size() : question + 1; start < address.size();)
+    {
+        const auto delimiter = address.find_first_of("&;", start);
+        const auto end = delimiter == std::string::npos ? address.size() : delimiter;
+        const auto equals = std::find(address.begin() + start, address.begin() + end, '=');
+        const auto encoded = address.substr(start, static_cast<std::size_t>(equals - address.begin()) - start);
+        if (HasSafeCharacters(encoded))
+        {
+            const auto key = CredentialKey(DecodeKey(encoded));
+            if (IsImageMarker(key) || (includeCompanions && IsImageCompanion(key)))
+            {
+                return true;
+            }
+        }
+        start = end + 1;
+    }
+    return false;
 }
 bool HasValidAuthority(const std::string& authority)
 {
@@ -233,6 +267,81 @@ bool HasValidAuthority(const std::string& authority)
 }
 } // namespace
 
+bool IsUriComponentText(const std::string& text) noexcept
+{
+    return IsValidUtf8(text) && std::none_of(text.begin(), text.end(), [](const unsigned char value) { return value < 32 || value == 127; });
+}
+bool HasImageCredentialKey(const std::string& address)
+{
+    return address.size() <= 65536 && ScanImageKeys(address, true);
+}
+Result<bool> ClassifySignedImageQuery(const std::string& reference)
+{
+    using Output = Result<bool>;
+    const auto invalid = []
+    {
+        return Status::Error(StatusCode::InvalidArgument, OperationStage::Validation, "ArcGIS 导出图像引用格式无效，或包含不能随图像请求发送的身份字段");
+    };
+    if (reference.empty() || reference.size() > 65536 || !HasSafeCharacters(reference))
+    {
+        return Output::Failure(invalid());
+    }
+    const bool marked = ScanImageKeys(reference, false);
+    if (marked && !HasSafeQuery(reference.substr(reference.find('?') + 1), false, true))
+    {
+        return Output::Failure(invalid());
+    }
+    return Output::Success(marked);
+}
+std::string GetCanonicalHttpOrigin(const ValidatedUrl& url)
+{
+    const auto start = url.origin.find("://") + 3;
+    const auto authority = url.origin.substr(start);
+    const auto hostEnd = authority.front() == '[' ? authority.find(']') + 1 : authority.find(':');
+    std::string host = authority.substr(0, hostEnd);
+    if (host.front() == '[')
+    {
+        in6_addr address{};
+        char canonical[INET6_ADDRSTRLEN]{};
+        const auto literal = host.substr(1, host.size() - 2);
+#ifdef _WIN32
+        if (InetPtonA(AF_INET6, literal.c_str(), &address) == 1 && InetNtopA(AF_INET6, &address, canonical, sizeof(canonical)))
+#else
+        if (inet_pton(AF_INET6, literal.c_str(), &address) == 1 && inet_ntop(AF_INET6, &address, canonical, sizeof(canonical)))
+#endif
+        {
+            host = "[" + LowerAscii(canonical) + "]";
+        }
+    }
+    const auto defaultPort = url.isHttps ? 443U : 80U;
+    unsigned port = defaultPort;
+    if (hostEnd != std::string::npos && hostEnd < authority.size())
+    {
+        port = 0;
+        for (auto index = hostEnd + 1; index < authority.size(); index++)
+        {
+            port = port * 10 + static_cast<unsigned>(authority[index] - '0');
+        }
+    }
+    return (url.isHttps ? "https://" : "http://") + host + (port == defaultPort ? std::string() : ":" + std::to_string(port));
+}
+void AppendUriComponent(std::string& output, const std::string& value)
+{
+    const char* digits = "0123456789ABCDEF";
+    for (const unsigned char character : value)
+    {
+        if ((character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z') || (character >= '0' && character <= '9') || character == '-' || character == '_' || character == '.' || character == '~')
+        {
+            output.push_back(static_cast<char>(character));
+        }
+        else
+        {
+            output.push_back('%');
+            output.push_back(digits[character >> 4]);
+            output.push_back(digits[character & 15]);
+        }
+    }
+}
 Result<ValidatedUrl> ValidateUrl(const std::string& url, const bool allowHttp, const bool normalizeWmsParameters)
 {
     if (url.empty() || url.size() > 65536 || !HasSafeCharacters(url))
@@ -269,6 +378,24 @@ Result<ValidatedUrl> ValidateUrl(const std::string& url, const bool allowHttp, c
     return Result<ValidatedUrl>::Success(std::move(result));
 }
 
+bool HasReservedQueryKey(const ValidatedUrl& url, const std::initializer_list<const char*> lowerCaseNames)
+{
+    const auto& value = url.pathAndQuery;
+    const auto question = value.find('?');
+    for (auto start = question == std::string::npos ? value.size() : question + 1; start < value.size();)
+    {
+        const auto next = value.find_first_of(";&", start);
+        const auto end = next == std::string::npos ? value.size() : next;
+        const auto equal = std::min(value.find('=', start), end);
+        const auto key = DecodeKey(value.substr(start, equal - start));
+        if (std::find(lowerCaseNames.begin(), lowerCaseNames.end(), key) != lowerCaseNames.end())
+        {
+            return true;
+        }
+        start = end + 1;
+    }
+    return false;
+}
 Result<ValidatedUrl> ResolveRedirect(const ValidatedUrl& source, const std::string& location)
 {
     if (location.empty() || location.size() > 65536 || !HasSafeCharacters(location))

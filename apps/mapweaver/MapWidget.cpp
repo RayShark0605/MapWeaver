@@ -1,4 +1,7 @@
 #include "MapWidget.h"
+#include <QKeyEvent>
+#include <QApplication>
+#include <optional>
 #include "MapController.h"
 #include "ServiceBrowserModel.h"
 #include "ViewGeometry.h"
@@ -6,6 +9,10 @@
 #include <QDragEnterEvent>
 #include <QDropEvent>
 #include <QMouseEvent>
+#include <QHelpEvent>
+#include <QLabel>
+#include <QSet>
+#include <QToolTip>
 #include <QPainter>
 #include <QPointer>
 #include <QResizeEvent>
@@ -51,17 +58,23 @@ struct MapWidget::Private
     QPointer<ServiceBrowserModel> browser;
     std::shared_ptr<const FrameSnapshot> frame;
     QImage image;
+    QLabel* attribution = nullptr;
+    QString attributionText;
     QString imageDiagnostic;
     bool dragging = false;
     bool dragMoved = false;
+    Qt::MouseButton identifyButton = Qt::NoButton;
+    std::weak_ptr<const FrameSnapshot> pressFrame;
     bool zoomGesture = false;
+    bool spacePan = false;
+    std::optional<QPointF> pointer;
     Qt::MouseButton dragButton = Qt::NoButton;
     MapNavigationTool tool = MapNavigationTool::Pan;
     QPointF currentPosition;
     QPointF pressPosition;
     ViewSpec pressView;
     double pressDevicePixelRatio = 1.0;
-    std::function<Status(const WmsLayerSelection&)> addHandler;
+    std::function<Status(const BrowserLayerInput&)> addHandler;
 };
 MapWidget::MapWidget(MapController* controller, ServiceBrowserModel* browser, QWidget* parent)
     : QWidget(parent), state(new Private())
@@ -73,8 +86,21 @@ MapWidget::MapWidget(MapController* controller, ServiceBrowserModel* browser, QW
     setFocusPolicy(Qt::StrongFocus);
     setMouseTracking(true);
     setCursor(Qt::OpenHandCursor);
+    state->attribution = new QLabel(this);
+    state->attribution->setObjectName(QStringLiteral("mapAttribution"));
+    state->attribution->setAccessibleName(QStringLiteral("地图来源署名"));
+    state->attribution->setTextFormat(Qt::PlainText);
+    state->attribution->setWordWrap(true);
+    state->attribution->setAttribute(Qt::WA_TransparentForMouseEvents);
+    state->attribution->setFocusPolicy(Qt::NoFocus);
+    state->attribution->setContentsMargins(6, 2, 6, 2);
+    state->attribution->setAutoFillBackground(true);
+    state->attribution->setBackgroundRole(QPalette::Base);
+    state->attribution->setForegroundRole(QPalette::Text);
+    state->attribution->hide();
     if (controller)
     {
+        connect(controller, &MapController::SceneChanged, this, &MapWidget::SynchronizeAttribution);
         connect(controller, &MapController::StateChanged, this, [this]
                 {
                     SynchronizeFrame();
@@ -83,6 +109,7 @@ MapWidget::MapWidget(MapController* controller, ServiceBrowserModel* browser, QW
         connect(controller, &MapController::NavigationCanceled, this, [this]
                 {
                     state->dragging = false;
+                    state->spacePan = false;
                     state->dragButton = Qt::NoButton;
                     UpdateCursor();
                     update();
@@ -90,6 +117,67 @@ MapWidget::MapWidget(MapController* controller, ServiceBrowserModel* browser, QW
     }
 }
 MapWidget::~MapWidget() = default;
+void MapWidget::SynchronizeAttribution()
+{
+    const auto scene = state->controller ? state->controller->GetScene() : nullptr;
+    QStringList labels;
+    QSet<QString> seen;
+    if (scene)
+    {
+        for (const auto& layer : scene->layers)
+        {
+            const auto spec = layer.isVisible && layer.source ? layer.source->GetXyzSpec() : nullptr;
+            if (!spec || spec->attribution.empty())
+            {
+                continue;
+            }
+            const auto label = QString::fromStdString(spec->attribution);
+            if (!seen.contains(label))
+            {
+                seen.insert(label);
+                labels.push_back(label);
+            }
+        }
+    }
+    const auto text = labels.join(QStringLiteral("  ·  "));
+    if (state->attributionText == text)
+    {
+        return;
+    }
+    state->attributionText = text;
+    // Windows UI Automation 对 QLabel 可靠公开 Name，不能只靠可选的 HelpText 传达来源原文。
+    state->attribution->setAccessibleName(text.isEmpty() ? QStringLiteral("地图来源署名") : QStringLiteral("地图来源署名：%1").arg(text));
+    PositionAttribution();
+}
+void MapWidget::PositionAttribution()
+{
+    const int margin = 6;
+    const int available = std::min(width() - 2 * margin, std::max(120, static_cast<int>(width() * 0.72)));
+    if (state->attributionText.isEmpty() || available <= 12 || height() <= 2 * margin + 4)
+    {
+        state->attribution->hide();
+        return;
+    }
+    const auto metrics = state->attribution->fontMetrics();
+    const int textWidth = available - 12;
+    QString visible = state->attributionText.left(4096);
+    const int maxTextHeight = std::min(height() - 2 * margin - 4, 3 * metrics.lineSpacing());
+    if (visible.size() != state->attributionText.size() || metrics.boundingRect(QRect(0, 0, textWidth, 4096), Qt::TextWordWrap, visible).height() > maxTextHeight)
+    {
+        visible = metrics.elidedText(visible, Qt::ElideRight, textWidth);
+    }
+    const int labelWidth = std::min(available, metrics.horizontalAdvance(visible) + 12);
+    state->attribution->setText(visible);
+    const int labelHeight = std::min(height() - 2 * margin, std::max(metrics.height(), metrics.boundingRect(QRect(0, 0, std::max(1, labelWidth - 12), 4096), Qt::TextWordWrap, visible).height()) + 4);
+    auto colors = palette();
+    auto base = colors.color(QPalette::Base);
+    base.setAlpha(218);
+    colors.setColor(QPalette::Base, base);
+    state->attribution->setPalette(colors);
+    state->attribution->setGeometry(width() - margin - labelWidth, height() - margin - labelHeight, labelWidth, labelHeight);
+    state->attribution->show();
+    state->attribution->raise();
+}
 void MapWidget::SynchronizeFrame()
 {
     const auto frame = state->controller ? state->controller->GetFrame() : nullptr;
@@ -195,11 +283,6 @@ void MapWidget::paintEvent(QPaintEvent*)
         painter.setPen(palette().text().color());
         painter.drawText(rect().adjusted(12, 12, -12, -12), Qt::AlignTop | Qt::TextWordWrap, state->imageDiagnostic);
     }
-    if (presentation.image.isNull() && state->controller && !state->controller->GetTargetView())
-    {
-        painter.setPen(palette().placeholderText().color());
-        painter.drawText(rect().adjusted(12, 12, -12, -12), Qt::AlignCenter | Qt::TextWordWrap, QStringLiteral("在浏览器中连接服务，然后双击图层或将图层拖到这里"));
-    }
     if (state->dragging && state->zoomGesture)
     {
         painter.setPen(QPen(QColor(47, 118, 171), 1, Qt::DashLine));
@@ -217,6 +300,23 @@ void MapWidget::UpdateViewport()
 bool MapWidget::event(QEvent* event)
 {
     const auto type = event->type();
+    if (type == QEvent::ToolTip && state->attribution && !state->attribution->isHidden())
+    {
+        const auto help = static_cast<QHelpEvent*>(event);
+        if (state->attribution->geometry().contains(help->pos()))
+        {
+            QToolTip::showText(help->globalPos(), QStringLiteral("<qt>%1</qt>").arg(state->attributionText.toHtmlEscaped()), this, state->attribution->geometry());
+            return true;
+        }
+    }
+    if ((type == QEvent::FontChange || type == QEvent::PaletteChange) && state->attribution)
+    {
+        PositionAttribution();
+    }
+    if (type == QEvent::FocusOut || type == QEvent::WindowDeactivate || type == QEvent::Hide)
+    {
+        CancelGesture();
+    }
     const auto handled = QWidget::event(event);
     if (type == QEvent::DevicePixelRatioChange)
     {
@@ -224,6 +324,7 @@ bool MapWidget::event(QEvent* event)
     }
     if (type == QEvent::Leave)
     {
+        state->pointer.reset();
         emit PointerPositionChanged({}, false);
     }
     return handled;
@@ -236,6 +337,7 @@ void MapWidget::showEvent(QShowEvent* event)
 void MapWidget::resizeEvent(QResizeEvent* event)
 {
     QWidget::resizeEvent(event);
+    PositionAttribution();
     UpdateViewport();
 }
 QRectF MapWidget::GetTargetRect() const
@@ -251,6 +353,20 @@ QRectF MapWidget::GetTargetRect() const
 }
 void MapWidget::mousePressEvent(QMouseEvent* event)
 {
+    state->pointer = event->position();
+    if (event->button() == Qt::BackButton || event->button() == Qt::ForwardButton || state->spacePan)
+    {
+        event->accept();
+        return;
+    }
+    if (state->tool == MapNavigationTool::Identify && (event->button() == Qt::LeftButton || event->button() == Qt::RightButton) && state->controller)
+    {
+        state->identifyButton = event->button();
+        state->pressPosition = event->position();
+        state->pressFrame = state->frame;
+        event->accept();
+        return;
+    }
     if ((event->button() != Qt::LeftButton && event->button() != Qt::MiddleButton) || !state->controller || !InsideWidget(*this, event->position()) || !GetTargetRect().contains(event->position()) || state->controller->GetWorkState() == MapWorkState::Closing)
     {
         event->ignore();
@@ -288,6 +404,7 @@ void MapWidget::UpdatePan(const QPointF& logicalPosition)
 }
 void MapWidget::mouseMoveEvent(QMouseEvent* event)
 {
+    state->pointer = event->position();
     const auto target = state->controller ? state->controller->GetTargetView() : nullptr;
     const auto rectangle = GetTargetRect();
     if (target && rectangle.contains(event->position()))
@@ -300,6 +417,19 @@ void MapWidget::mouseMoveEvent(QMouseEvent* event)
     else
     {
         emit PointerPositionChanged({}, false);
+    }
+    if (state->spacePan)
+    {
+        if (!state->dragging)
+        {
+            BeginSpacePan(event->position());
+        }
+        else
+        {
+            UpdatePan(event->position());
+        }
+        event->accept();
+        return;
     }
     if (!state->dragging || !event->buttons().testFlag(state->dragButton))
     {
@@ -319,6 +449,30 @@ void MapWidget::mouseMoveEvent(QMouseEvent* event)
 }
 void MapWidget::mouseReleaseEvent(QMouseEvent* event)
 {
+    if (event->button() == Qt::BackButton || event->button() == Qt::ForwardButton)
+    {
+        if (!state->dragging && !state->spacePan && state->controller)
+        {
+            state->controller->VisitExtent(event->button() == Qt::BackButton ? -1 : 1);
+        }
+        event->accept();
+        return;
+    }
+    if (state->identifyButton != Qt::NoButton && event->button() == state->identifyButton)
+    {
+        state->identifyButton = Qt::NoButton;
+        if ((event->position() - state->pressPosition).manhattanLength() < QApplication::startDragDistance())
+        {
+            const auto presentation = GetPresentation();
+            bool invertible = false;
+            const auto inverse = presentation.imageToPhysical.inverted(&invertible);
+            const auto point = inverse.map(event->position() * devicePixelRatioF());
+            const bool valid = InsideWidget(*this, event->position()) && state->pressFrame.lock() == state->frame && presentation.isCurrent && invertible && point.x() >= 0 && point.y() >= 0 && point.x() < presentation.image.width() && point.y() < presentation.image.height();
+            emit IdentifyClicked(valid ? static_cast<int>(std::floor(point.x())) : -1, valid ? static_cast<int>(std::floor(point.y())) : -1, event->button() == Qt::RightButton || event->modifiers().testFlag(Qt::ShiftModifier), event->globalPosition().toPoint());
+        }
+        event->accept();
+        return;
+    }
     if (event->button() != state->dragButton || !state->dragging || !state->controller)
     {
         event->ignore();
@@ -371,15 +525,89 @@ void MapWidget::mouseReleaseEvent(QMouseEvent* event)
 }
 void MapWidget::SetNavigationTool(const MapNavigationTool tool)
 {
-    if (state->dragging && state->controller)
-    {
-        state->controller->Cancel();
-    }
-    state->dragging = false;
+    CancelGesture();
     state->tool = tool;
     UpdateCursor();
     setFocus();
     update();
+}
+bool MapWidget::CancelGesture()
+{
+    state->identifyButton = Qt::NoButton;
+    state->pressFrame.reset();
+    if (!state->dragging && !state->spacePan)
+    {
+        return false;
+    }
+    state->dragging = false;
+    state->spacePan = false;
+    state->dragButton = Qt::NoButton;
+    if (state->controller)
+    {
+        state->controller->CancelNavigationPreview();
+    }
+    UpdateCursor();
+    update();
+    return true;
+}
+void MapWidget::BeginSpacePan(const QPointF& logicalPosition)
+{
+    if (!state->controller || !GetTargetRect().contains(logicalPosition))
+    {
+        return;
+    }
+    state->controller->BeginNavigationGesture();
+    state->pressView = *state->controller->GetTargetView();
+    state->pressPosition = logicalPosition;
+    state->pressDevicePixelRatio = devicePixelRatioF();
+    state->dragButton = Qt::NoButton;
+    state->dragging = true;
+    state->dragMoved = false;
+    state->zoomGesture = false;
+    setCursor(Qt::ClosedHandCursor);
+}
+void MapWidget::keyPressEvent(QKeyEvent* event)
+{
+    if (event->key() == Qt::Key_Escape && CancelGesture())
+    {
+        event->accept();
+        return;
+    }
+    if (event->key() != Qt::Key_Space || event->modifiers() != Qt::NoModifier || !state->controller || !state->controller->CanNavigate())
+    {
+        QWidget::keyPressEvent(event);
+        return;
+    }
+    if (!event->isAutoRepeat() && !state->dragging && !state->spacePan)
+    {
+        state->spacePan = true;
+        setCursor(Qt::OpenHandCursor);
+        if (state->pointer)
+        {
+            BeginSpacePan(*state->pointer);
+        }
+    }
+    event->accept();
+}
+void MapWidget::keyReleaseEvent(QKeyEvent* event)
+{
+    if (event->key() != Qt::Key_Space || !state->spacePan)
+    {
+        QWidget::keyReleaseEvent(event);
+        return;
+    }
+    if (!event->isAutoRepeat())
+    {
+        state->spacePan = false;
+        state->dragging = false;
+        state->dragButton = Qt::NoButton;
+        UpdateCursor();
+        if (state->controller)
+        {
+            state->controller->CommitNavigation();
+        }
+    }
+    event->accept();
 }
 void MapWidget::UpdateCursor()
 {
@@ -445,13 +673,13 @@ void MapWidget::wheelEvent(QWheelEvent* event)
     ZoomAt(std::pow(2.0, -static_cast<double>(delta) / 120.0), event->position());
     event->accept();
 }
-void MapWidget::SetAddHandler(std::function<Status(const WmsLayerSelection&)> handler)
+void MapWidget::SetAddHandler(std::function<Status(const BrowserLayerInput&)> handler)
 {
     state->addHandler = std::move(handler);
 }
 void MapWidget::dragEnterEvent(QDragEnterEvent* event)
 {
-    if (state->browser && state->controller && state->controller->GetWorkState() != MapWorkState::Closing && !state->controller->GetPhysicalSize().isEmpty() && state->browser->DecodeMimeData(event->mimeData()).IsSuccess())
+    if (state->browser && state->controller && state->controller->GetWorkState() != MapWorkState::Closing && !state->controller->GetPhysicalSize().isEmpty() && state->browser->DecodeLayerInput(event->mimeData()).IsSuccess())
     {
         event->setDropAction(Qt::CopyAction);
         event->accept();
@@ -463,7 +691,7 @@ void MapWidget::dragEnterEvent(QDragEnterEvent* event)
 }
 void MapWidget::dragMoveEvent(QDragMoveEvent* event)
 {
-    if (state->browser && state->controller && state->controller->GetWorkState() != MapWorkState::Closing && state->browser->DecodeMimeData(event->mimeData()).IsSuccess())
+    if (state->browser && state->controller && state->controller->GetWorkState() != MapWorkState::Closing && state->browser->DecodeLayerInput(event->mimeData()).IsSuccess())
     {
         event->setDropAction(Qt::CopyAction);
         event->accept();
@@ -480,7 +708,7 @@ void MapWidget::dropEvent(QDropEvent* event)
         event->ignore();
         return;
     }
-    const auto selection = state->browser->DecodeMimeData(event->mimeData());
+    const auto selection = state->browser->DecodeLayerInput(event->mimeData());
     if (!selection.IsSuccess())
     {
         event->ignore();

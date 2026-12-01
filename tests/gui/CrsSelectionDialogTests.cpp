@@ -457,6 +457,11 @@ class CrsSelectionDialogTests final : public QObject
         const auto description = dialog.findChild<QPlainTextEdit*>(QStringLiteral("crsAreaDescription"));
         QVERIFY(description && description->height() >= 52);
         const QRect descriptionRect(description->mapTo(&dialog, QPoint()), description->size());
+        if (!dialog.rect().contains(descriptionRect))
+        {
+            qInfo() << "Compact selector:" << dialog.size() << "table:" << table->size() << "WKT:" << wkt->size() << "preview:" << preview->size() << "description:" << descriptionRect;
+            QVERIFY(dialog.grab().save(root.absoluteFilePath(QStringLiteral("../crs-compact-layout-%1.png").arg(dialog.devicePixelRatioF()))));
+        }
         QVERIFY(dialog.rect().contains(descriptionRect));
         const auto buttons = dialog.findChild<QDialogButtonBox*>(QStringLiteral("crsButtons"));
         QVERIFY(dialog.rect().contains(buttons->geometry()));

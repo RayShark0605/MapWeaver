@@ -47,7 +47,11 @@ enum class StatusCode
     AccuracyNotAchieved, ///< 数值积分或映射未达到本次声明的精度，不发布近似成功。
     ProxyResolutionFailed, ///< 系统代理配置/自动解析失败，不伪装为成功直连。
     ProxyAuthenticationFailed, ///< 代理认证被拒绝，不作为源站认证失败。
-    ProxyConnectionFailed ///< 无法建立所选代理连接，不静默回退直连。
+    ProxyConnectionFailed, ///< 无法建立所选代理连接，不静默回退直连。
+    OriginAuthenticationFailed, ///< 源站凭据未被接受；与代理认证分开。
+    CredentialTargetRejected, ///< 不在该身份授权的目标/请求角色内；未向此目标发送秘密。
+    CredentialRevoked, ///< 该连接身份已撤销；不会恢复为匿名成功或自动复用另一身份。
+    CredentialExpired ///< 签发方给出的资源令牌有效期已过，不向资源发送过期身份。
 };
 
 /** @brief 状态发生的操作阶段；None表示没有错误阶段。 */

@@ -1,4 +1,6 @@
 #include "CrsSelectionDialog.h"
+#include "WorkbenchChrome.h"
+#include <QScrollArea>
 #include "CrsAreaPreview.h"
 #include "CrsTableView.h"
 #include "CustomCrsDialog.h"
@@ -30,8 +32,9 @@ CrsSelectionDialog::CrsSelectionDialog(MapController* inputController, std::shar
 {
     setWindowTitle(QStringLiteral("画布坐标系"));
     resize(1160, 740);
-    setMinimumSize(760, 520);
-    const auto layout = new QVBoxLayout(this);
+    setMinimumSize(360, 260);
+    const auto page = CreateWorkbenchDialogPage(this, UiIcon::Crs, QStringLiteral("选择画布坐标系"), true);
+    const auto layout = page.body;
     const auto filters = new QHBoxLayout();
     authority = new QComboBox(this);
     authority->setObjectName(QStringLiteral("crsAuthorityFilter"));
@@ -46,12 +49,16 @@ CrsSelectionDialog::CrsSelectionDialog(MapController* inputController, std::shar
     search = new QLineEdit(this);
     search->setObjectName(QStringLiteral("crsSearch"));
     search->setClearButtonEnabled(true);
+    search->setAccessibleName(QStringLiteral("搜索坐标系"));
+    search->addAction(GetUiIcon(UiIcon::Search), QLineEdit::LeadingPosition);
+    authority->setAccessibleName(QStringLiteral("坐标系来源"));
+    type->setAccessibleName(QStringLiteral("坐标系类型"));
     search->setPlaceholderText(QStringLiteral("搜索名称、来源、代码；空格可组合，例如 EPSG 3857"));
     deprecated = new QCheckBox(QStringLiteral("显示已弃用"), this);
     deprecated->setObjectName(QStringLiteral("crsShowDeprecated"));
+    filters->addWidget(search, 1);
     filters->addWidget(authority);
     filters->addWidget(type);
-    filters->addWidget(search, 1);
     filters->addWidget(deprecated);
     layout->addLayout(filters);
     const auto shortcuts = new QHBoxLayout();
@@ -90,12 +97,19 @@ CrsSelectionDialog::CrsSelectionDialog(MapController* inputController, std::shar
     const auto information = new QWidget(right);
     const auto informationLayout = new QVBoxLayout(information);
     informationLayout->setContentsMargins(0, 0, 0, 0);
-    details = new QLabel(information);
+    const auto metadataScroll = new QScrollArea(information);
+    metadataScroll->setWidgetResizable(true);
+    metadataScroll->setFrameShape(QFrame::NoFrame);
+    metadataScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    metadataScroll->setAccessibleName(QStringLiteral("坐标系信息"));
+    details = new QLabel(metadataScroll);
     details->setObjectName(QStringLiteral("crsDetails"));
     details->setTextFormat(Qt::PlainText);
     details->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
     details->setWordWrap(true);
-    informationLayout->addWidget(details);
+    details->setAlignment(Qt::AlignTop | Qt::AlignLeft);
+    metadataScroll->setWidget(details);
+    informationLayout->addWidget(metadataScroll, 1);
     informationLayout->addWidget(new QLabel(QStringLiteral("完整 WKT"), information));
     wkt = new QPlainTextEdit(information);
     wkt->setObjectName(QStringLiteral("crsWkt"));
@@ -121,7 +135,7 @@ CrsSelectionDialog::CrsSelectionDialog(MapController* inputController, std::shar
     areaDescription->setMinimumHeight(52);
     areaDescription->setMaximumHeight(80);
     areaLayout->addWidget(areaDescription);
-    right->setSizes({330, 300});
+    right->setSizes({260, 370});
     splitter->setStretchFactor(0, 3);
     splitter->setStretchFactor(1, 2);
     splitter->setSizes({650, 480});
@@ -139,7 +153,12 @@ CrsSelectionDialog::CrsSelectionDialog(MapController* inputController, std::shar
     buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Apply | QDialogButtonBox::Cancel, this);
     buttons->setObjectName(QStringLiteral("crsButtons"));
     buttons->button(QDialogButtonBox::Apply)->setText(QStringLiteral("应用到画布"));
-    layout->addWidget(buttons);
+    buttons->button(QDialogButtonBox::Ok)->setText(QStringLiteral("确定"));
+    buttons->button(QDialogButtonBox::Cancel)->setText(QStringLiteral("取消"));
+    page.footer->addWidget(buttons);
+    setTabOrder(search, authority);
+    setTabOrder(authority, type);
+    search->setFocus();
     timer = new QTimer(this);
     timer->setInterval(20);
     connect(timer, &QTimer::timeout, this, &CrsSelectionDialog::Poll);

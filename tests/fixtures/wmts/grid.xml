@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Capabilities xmlns="http://www.opengis.net/wmts/1.0" xmlns:ows="http://www.opengis.net/ows/1.1" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.0.0">
+  <ows:OperationsMetadata>
+    <ows:Operation name="GetTile"><ows:DCP><ows:HTTP><ows:Get xlink:href="/wmts/tile"/></ows:HTTP></ows:DCP></ows:Operation>
+    <ows:Operation name="GetFeatureInfo"><ows:DCP><ows:HTTP><ows:Get xlink:href="/wmts/info"/></ows:HTTP></ows:DCP></ows:Operation>
+  </ows:OperationsMetadata>
+  <Contents>
+    <Layer><ows:Title>格网地图</ows:Title><ows:Identifier>grid</ows:Identifier>
+      <Style isDefault="true"><ows:Identifier>base</ows:Identifier></Style><Format>image/png</Format><InfoFormat>application/json</InfoFormat>
+      <Dimension><ows:Identifier>Time</ows:Identifier><Default>2020-07-04</Default><Value>2020-07-04</Value><Value>2020-09-05</Value></Dimension>
+      <TileMatrixSetLink><TileMatrixSet>geographic</TileMatrixSet><TileMatrixSetLimits><TileMatrixLimits><TileMatrix>level:A</TileMatrix><MinTileRow>0</MinTileRow><MaxTileRow>1</MaxTileRow><MinTileCol>0</MinTileCol><MaxTileCol>1</MaxTileCol></TileMatrixLimits></TileMatrixSetLimits></TileMatrixSetLink>
+      <ResourceURL format="image/png" resourceType="tile" template="/wmts/rest/{Time}/{TileMatrix}/{TileRow}/{TileCol}.png"/>
+      <ResourceURL format="application/json" resourceType="FeatureInfo" template="/wmts/pick/{Time}/{TileMatrix}/{TileRow}/{TileCol}/{I}/{J}"/>
+    </Layer>
+    <TileMatrixSet><ows:Identifier>geographic</ows:Identifier><ows:SupportedCRS>urn:ogc:def:crs:EPSG::4326</ows:SupportedCRS>
+      <TileMatrix><ows:Identifier>level:A</ows:Identifier><ScaleDenominator>397569609.975977</ScaleDenominator><TopLeftCorner>50 10</TopLeftCorner><TileWidth>4</TileWidth><TileHeight>3</TileHeight><MatrixWidth>3</MatrixWidth><MatrixHeight>2</MatrixHeight></TileMatrix>
+    </TileMatrixSet>
+  </Contents>
+</Capabilities>

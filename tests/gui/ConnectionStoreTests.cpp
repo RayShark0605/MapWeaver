@@ -1,5 +1,6 @@
 #include "ConnectionStore.h"
 #include "ConnectionStoreIo.h"
+#include "ProtectedCredentialStore.h"
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
@@ -34,7 +35,7 @@ bool Write(const QString& path, const QByteArray& bytes)
     QFile file(path);
     return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size();
 }
-class ShortWrite final : public detail::ConnectionFileOperations
+class ShortWrite final : public mapweaver::app::detail::ConnectionFileOperations
 {
 public:
     qint64 Write(QSaveFile& file, const QByteArray& bytes) override
@@ -42,7 +43,7 @@ public:
         return file.write(bytes.constData(), bytes.size() / 2);
     }
 };
-class RefuseOpen final : public detail::ConnectionFileOperations
+class RefuseOpen final : public mapweaver::app::detail::ConnectionFileOperations
 {
 public:
     bool Open(QSaveFile&) override
@@ -50,7 +51,7 @@ public:
         return false;
     }
 };
-class FailedCommit final : public detail::ConnectionFileOperations
+class FailedCommit final : public mapweaver::app::detail::ConnectionFileOperations
 {
 public:
     bool Commit(QSaveFile& file) override
@@ -65,6 +66,51 @@ class ConnectionStoreTests final : public QObject
 {
     Q_OBJECT
 private slots:
+    void RememberIsOptInBoundAndNeverPlaintext()
+    {
+        QTemporaryDir workspace;
+        QVERIFY(workspace.isValid());
+        const auto config = workspace.filePath(QStringLiteral("isolated/connections.json"));
+        ProtectedCredentialStore vault(config);
+        const auto id = QUuid::createUuid();
+        const auto other = QUuid::createUuid();
+        const QByteArray binding("fixture-WMS-grant");
+        const QByteArray secret = QByteArray(3000, 'S') + QByteArrayLiteral(" controlled example");
+        const auto dir = config + QStringLiteral(".credentials");
+        const auto path = QDir(dir).filePath(id.toString(QUuid::WithoutBraces) + QStringLiteral(".bin"));
+        QVERIFY(!vault.Recall(id, binding).IsSuccess());
+        QVERIFY(vault.Forget(id).IsSuccess());
+        QVERIFY(!QFileInfo::exists(dir));
+        if (!ProtectedCredentialStore::IsSupported())
+        {
+            QVERIFY(!vault.Remember(id, binding, secret).IsSuccess());
+            QVERIFY(!QFileInfo::exists(dir));
+            return;
+        }
+        QVERIFY(vault.Remember(id, binding, secret).IsSuccess());
+        const auto encrypted = Read(path);
+        QVERIFY(!encrypted.isEmpty());
+        QVERIFY(!encrypted.contains(secret));
+        QVERIFY(!encrypted.contains(QByteArray("controlled example")));
+        QVERIFY(!QFileInfo::exists(config));
+        ProtectedCredentialStore reopened(config);
+        const auto correct = reopened.Recall(id, binding);
+        QVERIFY(correct.IsSuccess());
+        QVERIFY(*correct.GetValue() == secret);
+        QVERIFY(!reopened.Recall(id, QByteArrayLiteral("different target")).IsSuccess());
+        const auto otherPath = QDir(dir).filePath(other.toString(QUuid::WithoutBraces) + QStringLiteral(".bin"));
+        QVERIFY(Write(otherPath, encrypted));
+        QVERIFY(!reopened.Recall(other, binding).IsSuccess());
+        auto corrupt = encrypted;
+        corrupt[corrupt.size() / 2] ^= 1;
+        QVERIFY(Write(path, corrupt));
+        QVERIFY(!reopened.Recall(id, binding).IsSuccess());
+        QCOMPARE(Read(path), corrupt);
+        QVERIFY(reopened.Forget(id).IsSuccess());
+        QVERIFY(!QFileInfo::exists(path));
+        QVERIFY(QFileInfo::exists(otherPath));
+        QVERIFY(reopened.Forget(other).IsSuccess());
+    }
     void ConnectionRoundTripAndLimits()
     {
         QTemporaryDir directory(QDir::tempPath() + QStringLiteral("/mapweaver-目录 space-XXXXXX"));
@@ -195,19 +241,19 @@ private slots:
         QCOMPARE(Read(path), original);
         record.name = QStringLiteral("修改后");
         QVERIFY(first.UpdateConnection(record).IsSuccess());
-        detail::ConnectionStoreAccess::SetFileOperations(first, std::make_shared<ShortWrite>());
+        mapweaver::app::detail::ConnectionStoreAccess::SetFileOperations(first, std::make_shared<ShortWrite>());
         QVERIFY(!first.Save().IsSuccess());
         QVERIFY(first.IsDirty());
         QCOMPARE(Read(path), original);
-        detail::ConnectionStoreAccess::SetFileOperations(first, std::make_shared<RefuseOpen>());
+        mapweaver::app::detail::ConnectionStoreAccess::SetFileOperations(first, std::make_shared<RefuseOpen>());
         QVERIFY(!first.Save().IsSuccess());
         QVERIFY(first.IsDirty());
         QCOMPARE(Read(path), original);
-        detail::ConnectionStoreAccess::SetFileOperations(first, std::make_shared<FailedCommit>());
+        mapweaver::app::detail::ConnectionStoreAccess::SetFileOperations(first, std::make_shared<FailedCommit>());
         QVERIFY(!first.Save().IsSuccess());
         QVERIFY(first.IsDirty());
         QCOMPARE(Read(path), original);
-        detail::ConnectionStoreAccess::SetFileOperations(first, {});
+        mapweaver::app::detail::ConnectionStoreAccess::SetFileOperations(first, {});
         QVERIFY(first.Save().persisted);
         QVERIFY(!first.IsDirty());
         auto externallyChanged = QJsonDocument::fromJson(Read(path)).object();

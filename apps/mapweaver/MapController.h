@@ -1,15 +1,19 @@
 #pragma once
 
 #include "ConnectionStore.h"
+#include "BrowserLayerInput.h"
 #include <mapweaver/Runtime.h>
 #include <mapweaver/FrameSnapshot.h>
 #include <QObject>
 #include <QSize>
+#include <optional>
+#include <functional>
 
 namespace mapweaver
 {
 namespace app
 {
+class ConnectionAccessManager;
 class ServiceBrowserModel;
 
 /**
@@ -28,6 +32,14 @@ enum class MapWorkState
     Closing
 };
 
+/** @brief 已显示帧里实际贡献过像素的图层的变换提示；无告警不表示测量精度已经认证。 */
+enum class MapDisplayQuality
+{
+    NoWarning,
+    Fallback,
+    Approximate
+};
+
 /**
  * @brief 正式GUI地图控制器；所有来源、场景计算、图像和刷新均调用同一公开核心。
  * @details 仅在所属GUI线程操作。先由核心原子准入，再替换已接收场景和地图列表；
@@ -38,13 +50,22 @@ class MapController final : public QObject
 {
     Q_OBJECT
 public:
+    void SetConnectionAccessManager(ConnectionAccessManager* manager);
+    void DropRevokedLayers();
     MapController(std::shared_ptr<Runtime> runtime, std::shared_ptr<MapSession> session, ServiceBrowserModel* browser = nullptr, QObject* parent = nullptr);
     ~MapController() override;
     /** @brief 设置实际逻辑尺寸及本窗口DPR；零尺寸只暂停提交，不发送图像任务。 */
     Status SetViewport(const QSize& logicalSize, double devicePixelRatio);
     /** @brief 将明确范围按像素比例拟合物理视口；必要时用较小网格居中留白，不扩地理域或裁掉输入范围。 */
     Result<ViewSpec> MakeView(std::shared_ptr<const CrsSnapshot> crs, const std::array<double, 4>& extent) const;
-    Status AddLayer(const WmsLayerSelection& selection);
+    /**
+     * @brief 一次准入独立来源及其最终顺序，不先在错误位置出图再重排。
+     * @param selection 服务浏览器或参数窗口确定的不可变来源选择。
+     * @param insertBelow 指定时插到该实例正下方；未指定加在最上层，失效锚点不改变场景。
+     * @param needsExplicitExtent 可空；只有首层的确缺少来源声明范围时写 true，忙碌/等待不要求用户手填。
+     * @return 已接纳或拒绝本次加入；首层可能还需异步求范围，成功不表示帧已生成。
+     */
+    Status AddLayer(const BrowserLayerInput& selection, std::optional<std::uint64_t> insertBelow = std::nullopt, bool* needsExplicitExtent = nullptr);
     Status ApplyView(const ViewSpec& view);
     /** @brief 独立于范围存在的画布CRS；空画布可预选，不虚构地理范围。 */
     std::shared_ptr<const CrsSnapshot> GetCanvasCrs() const;
@@ -66,9 +87,14 @@ public:
     Status QueueWheelNavigation(const ViewSpec& view);
     void BeginNavigationGesture();         ///< 暂停滚轮待提交计时，保留当前目标作为拖动起点。
     Status CommitNavigation();             ///< 拖动释放或75ms到期时提交完整目标，拒绝回退已接收场景。
+    void CancelNavigationPreview();        ///< 仅撤销临时导航预览；不取消已接收的地图任务、服务读取或关闭。
+    bool CanVisitExtent(int direction) const noexcept; ///< -1 为上一视野，1 为下一视野；其它值不可用。
+    Status VisitExtent(int direction);     ///< 回访本窗口当前 CRS 下的已准入范围；只有核心接受后游标才移动。
     bool CanPreviewFrame() const noexcept; ///< 仅同CRS/轴映射且来源身份一致的合法整帧。
     void UpdateConnections(const QVector<ConnectionRecord>& connections);
     Status DiscoverConnection(const QUuid& connectionId);
+    Status DiscoverArcResource(const QUuid& connectionId, const QString& resourceUrl); ///< 只读取已在树中定位的目录/服务，不枚举后代。
+    Status CancelArcResource(const QUuid& connectionId, const QString& resourceUrl);
     bool IsDiscovering(const QUuid& connectionId) const; ///< 此连接是否仍持有GUI可发布的读取，不表示整个Runtime忙碌。
     /** @brief 仅撤销此连接读取/发布；不影响地图，不把Cancel返回当作后台静止。 */
     Status CancelDiscovery(const QUuid& connectionId);
@@ -83,6 +109,7 @@ public:
     std::uint64_t GetTargetRevision() const noexcept;
     bool IsFrameCurrent() const noexcept;
     QString GetStatusText() const;                ///< 普通文本，包含旧图/失败/部分状态，不能当HTML。
+    MapDisplayQuality GetDisplayQuality() const noexcept;
     const Status& GetLastStatus() const noexcept; ///< 最近地图控制拒绝；独立发现错误由对应服务节点报告。
     const Status& GetWorkStatus() const noexcept; ///< 已查询到的任务完成状态；须结合工作终态读取，Loading不是成功。
     QSize GetPhysicalSize() const noexcept;
@@ -98,11 +125,18 @@ signals:
   private:
     struct Private;
     std::unique_ptr<Private> state;
-    Status Submit(SceneSpec scene, double viewDevicePixelRatio, bool navigation = false, bool acceptsViewport = false);
+    enum class ViewOrigin
+    {
+        Layers, Viewport, Initial, Explicit, Navigation, History
+    };
+    Status Submit(SceneSpec scene, double viewDevicePixelRatio, ViewOrigin origin = ViewOrigin::Layers, int visitedIndex = -1);
     void DiscardNavigation();
     void DiscardBounds();
     void DiscardCanvasCrs();
     Status Reject(const Status& status);
+    bool AwaitRenewal(const ConnectionRecord& record, const QString& intent, std::function<void()> resume);
+    bool CancelDeferred(const QUuid& revision, const QString& intent);
+    std::optional<Status> PrepareSceneAccess(const SceneSpec& scene, std::function<void()> resume);
     Status RequestBounds(const std::vector<std::shared_ptr<const LayerSource>>& sources);
     void PollOutcomes();
 };

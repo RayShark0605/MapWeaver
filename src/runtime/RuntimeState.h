@@ -18,7 +18,10 @@ namespace detail
 {
 class RuntimeReaper;
 class HttpTransport;
+class HttpTrustStore;
+struct HttpResponse;
 class ProxyState;
+struct SensitiveHttpForm;
 struct PreparedScene;
 struct SceneJob;
 
@@ -74,6 +77,7 @@ struct WorkContext
     Status GetStopStatus() const;
 };
 
+struct OAuthRenewal;
 struct WorkResult
 {
     using CpuContinuation = std::function<WorkResult(const WorkContext&)>;
@@ -84,8 +88,13 @@ struct WorkResult
     TaskOutcomeKind kind = TaskOutcomeKind::None;
     Status completionStatus = Status::Error(StatusCode::InternalError, OperationStage::Processing, std::string());
     std::shared_ptr<const WmsSourceSnapshot> wmsSource;
+    std::shared_ptr<const WmtsSourceSnapshot> wmtsSource;
+    std::shared_ptr<const ArcGisSourceSnapshot> arcGisSource;
+    std::shared_ptr<ConnectionAuthentication> authentication;
+    std::shared_ptr<OAuthRenewal> oauthRenewal; ///< 仅在当前任务仍可发布时把候选令牌装回原连接身份。
     std::shared_ptr<const CrsSnapshot> crs;
     std::shared_ptr<const FrameSnapshot> frame;
+    std::shared_ptr<const IdentifySnapshot> identify;
     std::shared_ptr<const BoundsSnapshot> bounds;
     std::shared_ptr<const ViewBoundsSnapshot> viewBounds;
     std::shared_ptr<const CrsCatalogSnapshot> crsCatalog;
@@ -100,9 +109,12 @@ struct WorkRequest
     WorkPriority priority = WorkPriority::CurrentView;
     WorkDomain domain = WorkDomain::Cpu;
     bool replacesMapIntent = false;
+    std::shared_ptr<const FrameSnapshot> identifyFrame; // 入场时与本会话实际发布帧校验，不凭相同数值 ID。
+    std::vector<std::shared_ptr<ConnectionAuthentication>> resourceIdentities; ///< 终态发布和身份撤销按同一把锁确定先后。
     std::function<WorkResult(const WorkContext&)> execute;
     NetworkStart startNetwork; // 仅控制域启动；完成先排入本域，捕获/原生清理后才退还节点。
     std::shared_ptr<SceneJob> sceneJob; // 仅入场期间绑定完整场景及真实任务/代身份。
+    std::chrono::milliseconds browserWait{0}; ///< 仅 OAuth 登录在既有元数据总期限外额外预留明确的人机交互时间。
 };
 
 struct EventRecord
@@ -112,6 +124,7 @@ struct EventRecord
     std::uint64_t sequence = 0;
     std::shared_ptr<PublicationGate> gate;
     bool belongsToMap = false;
+    bool belongsToIdentify = false;
 };
 
 struct SessionRecord
@@ -125,6 +138,8 @@ struct SessionRecord
     std::shared_ptr<CloseHandle> close;
     std::shared_ptr<CloseRecord> closeRecord;
     std::shared_ptr<const PreparedScene> scene;
+    std::weak_ptr<const FrameSnapshot> publishedFrame;
+    std::uint64_t currentIdentifyId = 0;
 };
 
 struct TaskRecord
@@ -195,6 +210,12 @@ class RuntimeState : public std::enable_shared_from_this<RuntimeState>
 public:
     static Result<std::shared_ptr<RuntimeState>> Create(const RuntimeOptions& options);
     Result<std::shared_ptr<MapSession>> CreateMapSession();
+    Result<std::shared_ptr<ArcGisOAuthLogin>> BeginArcGisOAuth(std::uint64_t sessionId, const ArcGisOAuthRegistration& registration);
+    Result<std::shared_ptr<TaskHandle>> RefreshArcGisOAuth(std::uint64_t sessionId, const std::shared_ptr<ConnectionAuthentication>& identity);
+    Result<std::shared_ptr<ConnectionAuthentication>> CreateConnectionAuthentication(const ConnectionAuthSpec& spec, const std::string& secret, std::shared_ptr<const ArcGisTokenInfo> token = {}, std::shared_ptr<ConnectionAuthentication> issueParent = {});
+    Result<std::shared_ptr<TaskHandle>> AcquireArcGisToken(std::uint64_t sessionId, const ArcGisTokenRequest& request, const std::string& username, const std::string& password);
+    Result<std::shared_ptr<TaskHandle>> ExchangeArcGisToken(std::uint64_t sessionId, const ArcGisFederationRequest& request, const std::shared_ptr<ConnectionAuthentication>& portal);
+    Result<std::shared_ptr<ConnectionAuthentication>> CreateBasicConnectionAuthentication(const ConnectionAuthSpec& spec, const std::string& username, const std::string& password);
     Result<std::shared_ptr<TaskHandle>> Submit(std::uint64_t sessionId, WorkRequest request);
     Result<std::shared_ptr<TaskHandle>> ResolveCrs(std::uint64_t sessionId, const CrsDefinition& definition);
     Result<std::shared_ptr<TaskHandle>> ListCrs(std::uint64_t sessionId, const CrsCatalogQuery& query);
@@ -204,6 +225,12 @@ public:
     Result<std::shared_ptr<TaskHandle>> DiscoverWms(std::uint64_t sessionId, const WmsConnectionSpec& connection);
     Result<std::shared_ptr<TaskHandle>> ApplyScene(std::uint64_t sessionId, const SceneSpec& sceneSpec, bool refresh = false);
     Result<std::shared_ptr<const LayerSource>> CreateLayerSource(const WmsLayerSelection& selection);
+    Result<std::shared_ptr<const LayerSource>> CreateLayerSource(const XyzSourceSpec& spec);
+    Result<std::shared_ptr<const LayerSource>> CreateLayerSource(const WmtsLayerSelection& selection);
+    Result<std::shared_ptr<TaskHandle>> DiscoverWmts(std::uint64_t sessionId, const WmtsConnectionSpec& connection);
+    Result<std::shared_ptr<const LayerSource>> CreateLayerSource(const ArcGisLayerSelection& selection);
+    Result<std::shared_ptr<TaskHandle>> DiscoverArcGis(std::uint64_t sessionId, const ArcGisConnectionSpec& connection);
+    Result<std::shared_ptr<TaskHandle>> Identify(std::uint64_t sessionId, const IdentifySpec& spec);
     Status SetProxyOptions(const ProxyOptions& proxyOptions);
     ProxyOptions GetProxyOptions() const;
     BudgetLedger GetBudgetLedger() const;
@@ -220,6 +247,8 @@ public:
     TicketResult DiscardTicket(const std::shared_ptr<TicketState>& ticket) noexcept;
 
 private:
+    using CatalogConsumer = std::function<WorkResult(const HttpResponse&, const std::shared_ptr<const HttpTrustStore>&, std::uint64_t, const WorkContext&)>;
+    Result<std::shared_ptr<TaskHandle>> ReadServiceCatalog(std::uint64_t sessionId, TaskOutcomeKind kind, const std::string& url, bool allowHttp, const std::shared_ptr<ConnectionAuthentication>& authentication, CatalogConsumer consume);
     friend class RuntimeReaper;
     RuntimeState(const RuntimeOptions& options, BudgetLedger ledger, AllocationLease lease);
     std::shared_ptr<CloseHandle> MakeCloseHandle(const AllocationLease& lease, std::shared_ptr<CloseRecord>& record);
@@ -254,6 +283,9 @@ private:
     AllocationLease lease;
     mutable std::mutex mutex;
     std::shared_ptr<const void> ownerIdentity = std::make_shared<const int>(0);
+    std::shared_ptr<std::mutex> authPublication = std::make_shared<std::mutex>();
+    Result<std::shared_ptr<TaskHandle>> SubmitArcGisTokenForm(std::uint64_t sessionId, const std::string& endpoint, bool allowHttp, ArcGisTokenInfo info, std::vector<ResourceAccessScope> scopes, std::shared_ptr<const SensitiveHttpForm> form, std::shared_ptr<ConnectionAuthentication> portal);
+    std::vector<std::weak_ptr<ConnectionAuthentication>> connectionIdentities; ///< 只为关闭时撤销，不作为共享账号库或秘密查找接口。
     std::condition_variable changed;
     WorkScheduler scheduler;
     std::shared_ptr<CounterPool> sessionQuota;
@@ -264,6 +296,8 @@ private:
     std::vector<std::shared_ptr<TaskRecord>> tasks;
     std::vector<std::thread> threads;
     std::shared_ptr<HttpTransport> httpTransport;
+    std::vector<std::function<bool()>> pendingBrowserReturns; ///< 仅控制线程访问，每项绑定一个已准入任务；完成、取消或超时后立即移除。
+    std::mutex oauthRefreshAdmission; ///< 仅串行化续期任务的受理及同一任务句柄的共享，不持跨 HTTP。
     std::shared_ptr<ProxyState> proxyState;
     std::shared_ptr<CloseRecord> closeRecord;
     std::shared_ptr<CloseHandle> close;

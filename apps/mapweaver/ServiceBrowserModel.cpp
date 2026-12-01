@@ -1,10 +1,12 @@
 #include "ServiceBrowserModel.h"
-#include "image/PngFormat.h"
+#include "image/RasterFormat.h"
+#include "wms/WmsRasterFormat.h"
 #include "UiIcons.h"
 #include <QColor>
 #include <QDataStream>
 #include <QIODevice>
 #include <QMimeData>
+#include <QHash>
 #include <QPersistentModelIndex>
 #include <algorithm>
 #include <limits>
@@ -22,6 +24,18 @@ Status BrowserError(const StatusCode code, const char* text)
 }
 bool SameRequest(const ConnectionRecord& first, const ConnectionRecord& second)
 {
+    if (first.signedImageTargetRoots != second.signedImageTargetRoots)
+    {
+        return false;
+    }
+    if (first.xyzMinZoom != second.xyzMinZoom || first.xyzMaxZoom != second.xyzMaxZoom || first.xyzProfile.has_value() != second.xyzProfile.has_value() || (first.xyzProfile && EncodeXyzProfile(*first.xyzProfile) != EncodeXyzProfile(*second.xyzProfile)))
+    {
+        return false;
+    }
+    if (first.authProfile.has_value() != second.authProfile.has_value() || (first.authProfile && EncodeAuthProfile(*first.authProfile) != EncodeAuthProfile(*second.authProfile)))
+    {
+        return false;
+    }
     if (first.protocol != second.protocol || first.url != second.url || first.preferredVersion != second.preferredVersion || first.crsAliases.size() != second.crsAliases.size())
     {
         return false;
@@ -37,10 +51,15 @@ bool SameRequest(const ConnectionRecord& first, const ConnectionRecord& second)
     }
     return true;
 }
-bool MatchesSource(const ConnectionRecord& connection, const WmsSourceSnapshot& source)
+bool MatchesSource(const ConnectionRecord& connection, const WmsSourceSnapshot& source, const std::shared_ptr<ConnectionAuthentication>& identity)
 {
     const auto& original = source.GetConnectionSpec();
     ConnectionRecord sourceConnection;
+    if (identity != original.authentication || connection.authProfile.has_value() != static_cast<bool>(identity) || (identity && identity->IsRevoked()))
+    {
+        return false;
+    }
+    sourceConnection.authProfile = connection.authProfile;
     sourceConnection.url = QString::fromUtf8(original.url.data(), static_cast<qsizetype>(original.url.size()));
     sourceConnection.preferredVersion = original.preferredVersion;
     sourceConnection.allowHttp = original.allowHttp;
@@ -65,14 +84,35 @@ struct ServiceBrowserModel::Private
         Failure,
         Loading,
         Layer,
+        WmsGroup,
+        WmtsGroup,
+        WmtsLayer,
+        ArcResource,
+        ArcWhole,
+        ArcLayer,
         Diagnostics,
         Diagnostic
+    };
+    struct ArcBranch
+    {
+        std::shared_ptr<ConnectionAuthentication> identity;
+        std::shared_ptr<const ArcGisSourceSnapshot> catalog;
+        std::uint64_t revision = 0;
+        bool pending = false;
+        Status status = BrowserError(StatusCode::NotReady, "尚未读取 ArcGIS 资源");
     };
     struct Connection
     {
         ConnectionRecord record;
+        std::shared_ptr<ConnectionAuthentication> identity;
         std::uint64_t revision = 0;
         bool loading = false;
+        bool wmsPending = false;
+        bool wmtsPending = false;
+        Status wmsFailure = Status::Ok();
+        Status wmtsFailure = Status::Ok();
+        std::shared_ptr<const WmtsSourceSnapshot> wmts;
+        QHash<QString, ArcBranch> arcBranches;
         std::shared_ptr<const WmsSourceSnapshot> source;
         Status status = BrowserError(StatusCode::NotReady, "尚未发现服务能力");
         std::unordered_map<std::uint64_t, std::vector<std::size_t>> childLayers;
@@ -86,6 +126,8 @@ struct ServiceBrowserModel::Private
         int row = 0;
         std::uint64_t token = 0;
         std::size_t layerIndex = 0;
+        QString arcUrl;
+        ArcGisResourceKind arcKind = ArcGisResourceKind::Other;
         int styleIndex = -1;
         int formatIndex = -1;
         int crsIndex = -1;
@@ -101,7 +143,8 @@ struct ServiceBrowserModel::Private
     std::uint64_t nextToken = 1;
     std::shared_ptr<const CrsSnapshot> preferredCrs;
     const QIcon serviceIcon = GetUiIcon(UiIcon::Crs);
-    const QIcon connectionIcon = GetUiIcon(UiIcon::Connection);
+    const QIcon tileIcon = GetUiIcon(UiIcon::Tiles);
+    const QIcon connectionIcon = GetUiIcon(UiIcon::Server);
     const QIcon folderIcon = GetUiIcon(UiIcon::Folder);
     const QIcon layerIcon = GetUiIcon(UiIcon::Raster);
     const QIcon informationIcon = GetUiIcon(UiIcon::Information);
@@ -162,6 +205,10 @@ struct ServiceBrowserModel::Private
         {
             png = std::find_if(formats.begin(), formats.end(), mapweaver::detail::IsPngMediaType);
         }
+        if (png == formats.end())
+        {
+            png = std::find_if(formats.begin(), formats.end(), mapweaver::detail::IsSupportedWmsRasterFormat);
+        }
         node.formatIndex = png == formats.end() ? -1 : static_cast<int>(png - formats.begin());
         int bestRank = 1000;
         const auto& identifiers = Layer(node).GetCrsIdentifiers();
@@ -187,6 +234,35 @@ struct ServiceBrowserModel::Private
     }
     int ChildCount(const Node& node) const
     {
+        if (node.connection && node.connection->record.protocol == ConnectionProtocol::ArcGisRest)
+        {
+            const auto branch = node.connection->arcBranches.constFind(node.arcUrl);
+            if (branch == node.connection->arcBranches.cend() || !branch->catalog)
+            {
+                return 0;
+            }
+            const bool resource = node.kind == Kind::Connection || node.kind == Kind::ArcResource;
+            const auto& catalog = *branch->catalog;
+            if (catalog.GetKind() == ArcGisResourceKind::Directory)
+            {
+                return resource ? static_cast<int>(catalog.GetEntries().size()) : 0;
+            }
+            if (!resource && node.kind != Kind::ArcLayer)
+            {
+                return 0;
+            }
+            const auto& layers = catalog.GetLayers();
+            const auto parent = resource ? -1 : layers[node.layerIndex].id;
+            return (resource ? 1 : 0) + static_cast<int>(std::count_if(layers.begin(), layers.end(), [&](const ArcGisMapLayerInfo& layer) { return layer.parentId == parent; }));
+        }
+        if (node.kind == Kind::Connection && node.connection && node.connection->source && node.connection->wmts)
+        {
+            return 2;
+        }
+        if (node.connection && node.connection->wmts && (node.kind == Kind::WmtsGroup || (node.kind == Kind::Connection && !node.connection->source)))
+        {
+            return static_cast<int>(node.connection->wmts->GetLayers().size());
+        }
         if (!node.connection || !node.connection->source)
         {
             return 0;
@@ -196,7 +272,7 @@ struct ServiceBrowserModel::Private
             return static_cast<int>(node.connection->source->GetDiagnostics().size());
         }
         int count = 0;
-        if (node.kind == Kind::Connection || node.kind == Kind::Layer)
+        if (node.kind == Kind::Connection || node.kind == Kind::WmsGroup || node.kind == Kind::Layer)
         {
             const auto parentId = node.kind == Kind::Layer ? Layer(node).layerId : 0;
             const auto found = node.connection->childLayers.find(parentId);
@@ -205,11 +281,103 @@ struct ServiceBrowserModel::Private
                 count += static_cast<int>(found->second.size());
             }
         }
-        if (node.kind == Kind::Connection && !node.connection->source->GetDiagnostics().empty())
+        if ((node.kind == Kind::Connection || node.kind == Kind::WmsGroup) && !node.connection->source->GetDiagnostics().empty())
         {
             count++;
         }
         return count;
+    }
+    Result<BrowserLayerInput> ArcInput(const Node& node) const
+    {
+        const auto branch = node.connection->arcBranches.constFind(node.arcUrl);
+        if (branch == node.connection->arcBranches.cend() || !branch->catalog || (node.kind != Kind::ArcWhole && node.kind != Kind::ArcLayer))
+        {
+            return Result<BrowserLayerInput>::Failure(BrowserError(StatusCode::NotReady, "请选择已读取的 ArcGIS 地图、影像或子层"));
+        }
+        ArcGisLayerSelection result;
+        result.source = branch->catalog;
+        if (result.source->GetKind() == ArcGisResourceKind::MapServer)
+        {
+            result.mapDpi = node.connection->record.defaultServiceDpi > 0 ? static_cast<std::uint32_t>(node.connection->record.defaultServiceDpi) : 96;
+        }
+        if (node.kind == Kind::ArcLayer)
+        {
+            result.layerIds.push_back(result.source->GetLayers()[node.layerIndex].id);
+        }
+        if (!result.source->CanExport() && !(result.layerIds.empty() && result.source->GetTileInfo().rendered))
+        {
+            return Result<BrowserLayerInput>::Failure(BrowserError(StatusCode::UnsupportedInput, "这项选择没有可用的栅格渲染方式"));
+        }
+        return Result<BrowserLayerInput>::Success(std::move(result));
+    }
+    Result<BrowserLayerInput> WmtsInput(const Node& node, const int fixedLink = -2) const
+    {
+        const auto& source = node.connection->wmts;
+        const auto& layer = source->GetLayers()[node.layerIndex];
+        if (!layer.status.IsSuccess())
+        {
+            return Result<BrowserLayerInput>::Failure(layer.status);
+        }
+        WmtsLayerSelection selection;
+        selection.source = source;
+        selection.layer = layer.identifier;
+        for (const auto& format : layer.formats)
+        {
+            if (mapweaver::detail::IsRenderedImageType(format) && (selection.format.empty() || mapweaver::detail::IsPngMediaType(format)))
+            {
+                selection.format = format;
+            }
+        }
+        if (selection.format.empty())
+        {
+            return Result<BrowserLayerInput>::Failure(BrowserError(StatusCode::UnsupportedInput, "图层没有当前可显示的 WMTS 图像格式"));
+        }
+        std::size_t numDefaults = 0;
+        for (const auto& style : layer.styles)
+        {
+            if (style.isDefault)
+            {
+                selection.style = style.identifier;
+                numDefaults++;
+            }
+        }
+        if (layer.styles.size() == 1)
+        {
+            selection.style = layer.styles.front().identifier;
+        }
+        else if (numDefaults != 1)
+        {
+            selection.style.clear();
+        }
+        int only = -1, preferred = -1;
+        int numUsable = 0, numPreferred = 0;
+        for (std::size_t index = 0; index < layer.links.size(); index++)
+        {
+            const auto& link = layer.links[index];
+            const auto& sets = source->GetMatrixSets();
+            const auto set = std::find_if(sets.begin(), sets.end(), [&](const WmtsMatrixSetInfo& candidate) { return candidate.identifier == link.matrixSet; });
+            if (!link.status.IsSuccess() || set == sets.end() || !set->crs || !set->status.IsSuccess())
+            {
+                continue;
+            }
+            only = static_cast<int>(index);
+            numUsable++;
+            if (preferredCrs && set->crs->GetCanonicalWkt() == preferredCrs->GetCanonicalWkt())
+            {
+                preferred = only;
+                numPreferred++;
+            }
+        }
+        if (numUsable == 0)
+        {
+            return Result<BrowserLayerInput>::Failure(BrowserError(StatusCode::UnsupportedInput, "此图层没有可用的 WMTS 矩阵集"));
+        }
+        const auto chosen = fixedLink != -2 ? fixedLink : numPreferred == 1 ? preferred : numUsable == 1 ? only : -1;
+        if (chosen >= 0 && static_cast<std::size_t>(chosen) < layer.links.size())
+        {
+            selection.matrixSet = layer.links[chosen].matrixSet;
+        }
+        return Result<BrowserLayerInput>::Success(std::move(selection));
     }
     Result<WmsLayerSelection> Selection(const Node* node, const int fixedCrsIndex = -1) const
     {
@@ -232,7 +400,7 @@ struct ServiceBrowserModel::Private
         }
         if (node->formatIndex < 0)
         {
-            return failed(StatusCode::UnsupportedInput, "服务没有提供当前可读取的PNG地图格式");
+            return failed(StatusCode::UnsupportedInput, "服务没有提供当前可读取的地图图像格式");
         }
         const auto crsIndex = fixedCrsIndex >= 0 ? fixedCrsIndex : node->crsIndex;
         if (crsIndex < 0 || static_cast<std::size_t>(crsIndex) >= layer.GetCrsIdentifiers().size())
@@ -245,12 +413,13 @@ struct ServiceBrowserModel::Private
         }
         WmsLayerSelection selection;
         selection.source = node->connection->source;
+        selection.geoServerDpi = node->connection->record.defaultServiceDpi;
         selection.layerId = layer.layerId;
         selection.styleKind = node->styleIndex == 0 ? WmsStyleKind::ServiceDefault : WmsStyleKind::Named;
         selection.styleName = node->styleIndex == 0 ? std::string() : layer.styles[static_cast<std::size_t>(node->styleIndex - 1)].name;
         selection.format = selection.source->GetFormats()[static_cast<std::size_t>(node->formatIndex)];
         selection.crsIdentifier = layer.GetCrsIdentifiers()[static_cast<std::size_t>(crsIndex)];
-        if (!mapweaver::detail::IsPngMediaType(selection.format))
+        if (!mapweaver::detail::IsSupportedWmsRasterFormat(selection.format))
         {
             return failed(StatusCode::UnsupportedInput, "当前批次尚未支持此真实图像格式");
         }
@@ -274,9 +443,22 @@ struct ServiceBrowserModel::Private
             {
                 return {};
             }
-            return node->row == 0 ? QStringLiteral("WMS当前可发现/选择；WMTS仅保存配置，后续批次接入。两种协议只在展示合根。") : node->label + QStringLiteral("后端由后续批次接入；当前只保存连接配置，不伪造地图功能。");
+            return node->row == 0 ? QStringLiteral("分别读取 WMS 和 WMTS 的真实能力。") : node->row == 1 ? QStringLiteral("保存瓦片模板，双击连接或拖入画布加入地图。") : QStringLiteral("连接到 ArcGIS REST 目录、MapServer 或 ImageServer，按需展开和加载。");
         }
         const auto& connection = *node->connection;
+        if (connection.record.protocol == ConnectionProtocol::ArcGisRest)
+        {
+            const auto branch = connection.arcBranches.constFind(node->arcUrl);
+            if (node->kind == Kind::ArcWhole || node->kind == Kind::ArcLayer)
+            {
+                return node->label + (node->kind == Kind::ArcWhole ? QStringLiteral("\n整图优先使用可显示的融合缓存，也可选择动态出图。") : QStringLiteral("\n只加载所选的 MapServer 子层，不使用整图融合缓存。"));
+            }
+            if (node->kind == Kind::ArcResource && node->arcKind == ArcGisResourceKind::Other)
+            {
+                return node->label + QStringLiteral("\n该资源类型不属于在线栅格地图。");
+            }
+            return branch == connection.arcBranches.cend() ? QStringLiteral("展开以读取这个目录或服务，不扫描其他分支。") : branch->pending ? QStringLiteral("正在读取 ArcGIS 资源…") : !branch->status.IsSuccess() ? QString::fromStdString(branch->status.GetDiagnostic()) : QStringLiteral("已读取该资源，展开可查看其实际内容。");
+        }
         if (node->kind == Kind::Failure)
         {
             return node->label + QStringLiteral("\n可重新双击连接或使用“连接 / 刷新”重试。\n") + QString::fromStdString(connection.status.GetDiagnostic());
@@ -287,7 +469,15 @@ struct ServiceBrowserModel::Private
         }
         if (node->kind == Kind::Connection || node->kind == Kind::Loading)
         {
-            if (connection.record.protocol != ConnectionProtocol::Wms)
+            if (connection.wmts)
+            {
+                return QStringLiteral("%1 · %2 个 WMTS 图层。双击或拖入地图；矩阵集、样式及维度可在添加时选择。").arg(connection.source ? QStringLiteral("WMS / WMTS") : QStringLiteral("WMTS")).arg(connection.wmts->GetLayers().size());
+            }
+            if (connection.record.protocol == ConnectionProtocol::Xyz)
+            {
+                return QStringLiteral("XYZ 瓦片 · EPSG:3857 · 256 × 256 像素\n双击连接或拖入地图添加。仅保存连接不会请求瓦片。");
+            }
+            if (connection.record.protocol != ConnectionProtocol::Wms && connection.record.protocol != ConnectionProtocol::Wmts)
             {
                 return GetConnectionProtocolName(connection.record.protocol) + QStringLiteral("：后续批次支持；当前仅保存连接配置。");
             }
@@ -300,6 +490,15 @@ struct ServiceBrowserModel::Private
                 return QString::fromStdString(connection.status.GetDiagnostic());
             }
             return QStringLiteral("双击图层或将图层拖入地图即可添加。格式和坐标系自动适配；需要时可选择参数后添加。处理记录：%1项。").arg(connection.source ? connection.source->GetDiagnostics().size() : 0);
+        }
+        if (node->kind == Kind::WmtsGroup || node->kind == Kind::WmsGroup)
+        {
+            return node->label + QStringLiteral(" 服务图层");
+        }
+        if (node->kind == Kind::WmtsLayer)
+        {
+            const auto& layer = connection.wmts->GetLayers()[node->layerIndex];
+            return QStringLiteral("WMTS 图层：%1\n标识：%2\n已声明的矩阵集链接：%3").arg(node->label, QString::fromStdString(layer.identifier)).arg(layer.links.size());
         }
         const auto& layer = Layer(*node);
         QString text = QStringLiteral("图层：%1\n请求Name：%2").arg(QString::fromStdString(layer.title), QString::fromStdString(layer.name));
@@ -369,9 +568,22 @@ QVariant ServiceBrowserModel::data(const QModelIndex& index, const int role) con
     const auto node = static_cast<Private::Node*>(index.internalPointer());
     if (role == Qt::DisplayRole)
     {
+        if (node->connection && node->connection->record.protocol == ConnectionProtocol::ArcGisRest)
+        {
+            const auto branch = node->connection->arcBranches.constFind(node->arcUrl);
+            if ((node->kind == Private::Kind::Connection || node->kind == Private::Kind::ArcResource) && branch != node->connection->arcBranches.cend())
+            {
+                return node->label + (branch->pending ? QStringLiteral("（正在读取）") : branch->status.GetCode() == StatusCode::Canceled ? QStringLiteral("（已停止）") : !branch->status.IsSuccess() ? QStringLiteral("（读取失败）") : QString());
+            }
+            return node->label;
+        }
         if (node->kind == Private::Kind::Connection)
         {
-            if (node->connection->record.protocol != ConnectionProtocol::Wms)
+            if (node->connection->record.protocol == ConnectionProtocol::Xyz)
+            {
+                return node->label;
+            }
+            if (node->connection->record.protocol != ConnectionProtocol::Wms && node->connection->record.protocol != ConnectionProtocol::Wmts)
             {
                 return node->label + QStringLiteral("（后端尚未支持）");
             }
@@ -398,11 +610,19 @@ QVariant ServiceBrowserModel::data(const QModelIndex& index, const int role) con
     {
         if (node->kind == Private::Kind::Root)
         {
-            return state->serviceIcon;
+            return node->row == 1 ? state->tileIcon : node->row == 2 ? state->connectionIcon : state->serviceIcon;
         }
         if (node->kind == Private::Kind::Connection)
         {
             return state->connectionIcon;
+        }
+        if (node->kind == Private::Kind::WmtsLayer)
+        {
+            return state->tileIcon;
+        }
+        if (node->kind == Private::Kind::WmsGroup || node->kind == Private::Kind::WmtsGroup)
+        {
+            return state->folderIcon;
         }
         if (node->kind == Private::Kind::Layer)
         {
@@ -427,7 +647,7 @@ Qt::ItemFlags ServiceBrowserModel::flags(const QModelIndex& index) const
         return Qt::NoItemFlags;
     }
     auto result = Qt::ItemIsEnabled | Qt::ItemIsSelectable;
-    if (GetSelection(index).IsSuccess())
+    if (GetLayerInput(index).IsSuccess())
     {
         result |= Qt::ItemIsDragEnabled;
     }
@@ -438,7 +658,15 @@ bool ServiceBrowserModel::hasChildren(const QModelIndex& parent) const
     if (parent.isValid() && parent.model() == this)
     {
         const auto node = static_cast<Private::Node*>(parent.internalPointer());
-        if (node->kind == Private::Kind::Connection && node->connection->record.protocol == ConnectionProtocol::Wms && !node->connection->source && node->connection->status.GetCode() == StatusCode::NotReady)
+        if (node->connection && node->connection->record.protocol == ConnectionProtocol::ArcGisRest && (node->kind == Private::Kind::Connection || (node->kind == Private::Kind::ArcResource && node->arcKind != ArcGisResourceKind::Other)))
+        {
+            const auto branch = node->connection->arcBranches.constFind(node->arcUrl);
+            if (branch == node->connection->arcBranches.cend() || branch->pending)
+            {
+                return true;
+            }
+        }
+        if (node->kind == Private::Kind::Connection && (node->connection->record.protocol == ConnectionProtocol::Wms || node->connection->record.protocol == ConnectionProtocol::Wmts) && !node->connection->source && !node->connection->wmts && node->connection->status.GetCode() == StatusCode::NotReady)
         {
             return true;
         }
@@ -464,6 +692,63 @@ void ServiceBrowserModel::fetchMore(const QModelIndex& parent)
     const auto count = state->ChildCount(*node);
     beginInsertRows(parent, 0, count - 1);
     node->fetched = true;
+    if (node->connection && node->connection->record.protocol == ConnectionProtocol::ArcGisRest)
+    {
+        const auto& catalog = *node->connection->arcBranches.constFind(node->arcUrl)->catalog;
+        if (catalog.GetKind() == ArcGisResourceKind::Directory)
+        {
+            for (const auto& entry : catalog.GetEntries())
+            {
+                const auto name = QString::fromStdString(entry.name) + (entry.kind == ArcGisResourceKind::Other ? QStringLiteral("（%1，不支持出图）").arg(QString::fromStdString(entry.serviceType)) : QString());
+                const auto child = state->MakeNode(node->children, node, Private::Kind::ArcResource, node->connection, name);
+                child->arcUrl = QString::fromStdString(entry.url);
+                child->arcKind = entry.kind;
+            }
+        }
+        else
+        {
+            const auto& layers = catalog.GetLayers();
+            const bool service = node->kind != Private::Kind::ArcLayer;
+            const auto parentId = service ? -1 : layers[node->layerIndex].id;
+            if (service)
+            {
+                const auto whole = state->MakeNode(node->children, node, Private::Kind::ArcWhole, node->connection, catalog.GetKind() == ArcGisResourceKind::MapServer ? QStringLiteral("整张地图") : QStringLiteral("整幅影像"));
+                whole->arcUrl = node->arcUrl;
+            }
+            for (std::size_t index = 0; index < layers.size(); index++)
+            {
+                if (layers[index].parentId != parentId)
+                {
+                    continue;
+                }
+                const auto child = state->MakeNode(node->children, node, Private::Kind::ArcLayer, node->connection, QString::fromStdString(layers[index].name));
+                child->arcUrl = node->arcUrl;
+                child->layerIndex = index;
+            }
+        }
+        endInsertRows();
+        return;
+    }
+    if (node->kind == Private::Kind::Connection && node->connection->source && node->connection->wmts)
+    {
+        state->MakeNode(node->children, node, Private::Kind::WmsGroup, node->connection, QStringLiteral("WMS"));
+        state->MakeNode(node->children, node, Private::Kind::WmtsGroup, node->connection, QStringLiteral("WMTS"));
+        endInsertRows();
+        return;
+    }
+    if (node->kind == Private::Kind::WmtsGroup || (node->kind == Private::Kind::Connection && node->connection->wmts))
+    {
+        const auto& layers = node->connection->wmts->GetLayers();
+        for (std::size_t index = 0; index < layers.size(); index++)
+        {
+            const auto& layer = layers[index];
+            const auto child = state->MakeNode(node->children, node, Private::Kind::WmtsLayer, node->connection, QString::fromStdString(layer.title.empty() ? layer.identifier : layer.title));
+            child->layerIndex = index;
+            child->fetched = true;
+        }
+        endInsertRows();
+        return;
+    }
     if (node->kind == Private::Kind::Diagnostics)
     {
         for (const auto& diagnostic : node->connection->source->GetDiagnostics())
@@ -471,9 +756,9 @@ void ServiceBrowserModel::fetchMore(const QModelIndex& parent)
             state->MakeNode(node->children, node, Private::Kind::Diagnostic, node->connection, DescribeDiagnostic(diagnostic))->fetched = true;
         }
     }
-    if (node->kind == Private::Kind::Connection || node->kind == Private::Kind::Layer)
+    if (node->kind == Private::Kind::Connection || node->kind == Private::Kind::WmsGroup || node->kind == Private::Kind::Layer)
     {
-        const auto parentId = node->kind == Private::Kind::Connection ? 0 : state->Layer(*node).layerId;
+        const auto parentId = node->kind == Private::Kind::Layer ? state->Layer(*node).layerId : 0;
         const auto found = node->connection->childLayers.find(parentId);
         if (found != node->connection->childLayers.end())
         {
@@ -487,7 +772,7 @@ void ServiceBrowserModel::fetchMore(const QModelIndex& parent)
             }
         }
     }
-    if (node->kind == Private::Kind::Connection && !node->connection->source->GetDiagnostics().empty())
+    if ((node->kind == Private::Kind::Connection || node->kind == Private::Kind::WmsGroup) && !node->connection->source->GetDiagnostics().empty())
     {
         state->MakeNode(node->children, node, Private::Kind::Diagnostics, node->connection, QStringLiteral("能力处理记录（%1项）").arg(node->connection->source->GetDiagnostics().size()));
     }
@@ -511,11 +796,15 @@ void ServiceBrowserModel::Rebuild()
         }
         const auto root = state->roots[static_cast<std::size_t>(rootIndex)].get();
         const auto node = state->MakeNode(root->children, root, Private::Kind::Connection, connection.get(), connection->record.name);
-        if (connection->loading)
+        if (connection->record.protocol == ConnectionProtocol::ArcGisRest)
+        {
+            node->arcUrl = connection->record.url;
+        }
+        if (connection->loading && !connection->source && !connection->wmts)
         {
             state->MakeNode(node->children, node, Private::Kind::Loading, connection.get(), QStringLiteral("正在读取服务图层…"))->fetched = true;
         }
-        if (connection->record.protocol == ConnectionProtocol::Wms && !connection->loading && !connection->status.IsSuccess() && connection->status.GetCode() != StatusCode::NotReady)
+        if ((connection->record.protocol == ConnectionProtocol::Wms || connection->record.protocol == ConnectionProtocol::Wmts) && !connection->loading && !connection->status.IsSuccess() && connection->status.GetCode() != StatusCode::NotReady)
         {
             state->MakeFailureNode(*node);
         }
@@ -534,6 +823,102 @@ QModelIndex ServiceBrowserModel::ConnectionIndex(const QUuid& connectionId) cons
         }
     }
     return {};
+}
+QModelIndex ServiceBrowserModel::ArcResourceIndex(const QUuid& id, const QString& url) const
+{
+    for (const auto& entry : state->nodes)
+    {
+        const auto node = entry.second;
+        if ((node->kind == Private::Kind::Connection || (node->kind == Private::Kind::ArcResource && node->arcKind != ArcGisResourceKind::Other)) && node->connection && node->connection->record.protocol == ConnectionProtocol::ArcGisRest && node->connection->record.id == id && node->arcUrl == url)
+        {
+            return createIndex(node->row, 0, node);
+        }
+    }
+    return {};
+}
+Result<std::uint64_t> ServiceBrowserModel::BeginArcDiscovery(const QUuid& id, const QString& url, std::shared_ptr<ConnectionAuthentication> identity)
+{
+    using Output = Result<std::uint64_t>;
+    const auto index = ArcResourceIndex(id, url);
+    if (!index.isValid() || state->nextRevision == std::numeric_limits<std::uint64_t>::max())
+    {
+        return Output::Failure(BrowserError(index.isValid() ? StatusCode::IdentityExhausted : StatusCode::InvalidArgument, "ArcGIS 资源已失效或无法开始新的读取"));
+    }
+    const auto node = static_cast<Private::Node*>(index.internalPointer());
+    auto& branches = node->connection->arcBranches;
+    // 刷新一个分支时丢弃其旧子目录，即使部分节点还未物化；其他连接/同级目录的读取继续独立有效。
+    QVector<QString> pending{url};
+    while (!pending.isEmpty())
+    {
+        const auto address = pending.takeLast();
+        const auto old = branches.take(address);
+        if (old.catalog)
+        {
+            for (const auto& entry : old.catalog->GetEntries())
+            {
+                const auto child = QString::fromStdString(entry.url);
+                if (branches.contains(child))
+                {
+                    pending.push_back(child);
+                }
+            }
+        }
+    }
+    ClearBranch(index);
+    const auto revision = state->nextRevision++;
+    auto& branch = branches[url];
+    branch.revision = revision;
+    branch.identity = std::move(identity);
+    branch.pending = true;
+    branch.status = BrowserError(StatusCode::NotReady, "正在读取 ArcGIS 资源");
+    if (node->kind == Private::Kind::Connection)
+    {
+        node->connection->revision = revision;
+        node->connection->status = branch.status;
+    }
+    emit dataChanged(index, index, {Qt::DisplayRole, Qt::ToolTipRole, Qt::StatusTipRole});
+    return Output::Success(revision);
+}
+bool ServiceBrowserModel::FinishArcDiscovery(const QUuid& id, const QString& url, const std::uint64_t revision, const Result<std::shared_ptr<const ArcGisSourceSnapshot>>& result)
+{
+    const auto connection = state->Find(id);
+    if (!connection || !revision)
+    {
+        return false;
+    }
+    auto found = connection->arcBranches.find(url);
+    if (found == connection->arcBranches.end() || found->revision != revision || !found->pending || (result.IsSuccess() && (!*result.GetValue() || (*result.GetValue())->GetConnectionSpec().url != url.toStdString() || (*result.GetValue())->GetConnectionSpec().authentication != found->identity || (found->identity && found->identity->IsRevoked()))))
+    {
+        return false;
+    }
+    found->pending = false;
+    found->status = result.GetStatus();
+    if (result.IsSuccess())
+    {
+        found->catalog = *result.GetValue();
+    }
+    if (url == connection->record.url)
+    {
+        connection->status = result.GetStatus();
+    }
+    const auto index = ArcResourceIndex(id, url);
+    if (index.isValid())
+    {
+        static_cast<Private::Node*>(index.internalPointer())->fetched = false;
+        fetchMore(index);
+        emit dataChanged(index, index, {Qt::DisplayRole, Qt::ToolTipRole, Qt::StatusTipRole});
+    }
+    return true;
+}
+std::shared_ptr<const ArcGisSourceSnapshot> ServiceBrowserModel::GetArcSource(const QUuid& id, const QString& url) const
+{
+    const auto connection = state->Find(id);
+    if (!connection)
+    {
+        return {};
+    }
+    const auto branch = connection->arcBranches.constFind(url);
+    return branch == connection->arcBranches.cend() ? nullptr : branch->catalog;
 }
 void ServiceBrowserModel::ClearBranch(const QModelIndex& index)
 {
@@ -583,12 +968,12 @@ void ServiceBrowserModel::SetConnections(const QVector<ConnectionRecord>& connec
     Rebuild();
     endResetModel();
 }
-Result<std::uint64_t> ServiceBrowserModel::BeginDiscovery(const QUuid& connectionId)
+Result<std::uint64_t> ServiceBrowserModel::BeginDiscovery(const QUuid& connectionId, const bool readWms, const bool readWmts, std::shared_ptr<ConnectionAuthentication> identity)
 {
     const auto connection = state->Find(connectionId);
-    if (!connection || connection->record.protocol != ConnectionProtocol::Wms)
+    if (!connection || (connection->record.protocol != ConnectionProtocol::Wms && connection->record.protocol != ConnectionProtocol::Wmts) || (!readWms && !readWmts))
     {
-        return Result<std::uint64_t>::Failure(BrowserError(StatusCode::UnsupportedInput, "当前批次只接入WMS能力发现"));
+        return Result<std::uint64_t>::Failure(BrowserError(StatusCode::UnsupportedInput, "该连接不能读取 WMS/WMTS 能力"));
     }
     if (state->nextRevision == std::numeric_limits<std::uint64_t>::max())
     {
@@ -598,8 +983,14 @@ Result<std::uint64_t> ServiceBrowserModel::BeginDiscovery(const QUuid& connectio
     ClearBranch(index);
     connection->revision = state->nextRevision++;
     connection->loading = true;
+    connection->wmsPending = readWms;
+    connection->identity = std::move(identity);
+    connection->wmtsPending = readWmts;
+    connection->wmsFailure = Status::Ok();
+    connection->wmtsFailure = Status::Ok();
     connection->status = BrowserError(StatusCode::NotReady, "正在发现服务能力");
     connection->source.reset();
+    connection->wmts.reset();
     connection->childLayers.clear();
     connection->crsCandidates.clear();
     const auto revision = connection->revision;
@@ -613,13 +1004,18 @@ Result<std::uint64_t> ServiceBrowserModel::BeginDiscovery(const QUuid& connectio
 bool ServiceBrowserModel::SetSource(const QUuid& connectionId, const std::uint64_t revision, std::shared_ptr<const WmsSourceSnapshot> source)
 {
     const auto connection = state->Find(connectionId);
-    if (!connection || !revision || connection->revision != revision || !connection->loading || !source || !MatchesSource(connection->record, *source))
+    if (!connection || !revision || connection->revision != revision || !connection->wmsPending || !source || !MatchesSource(connection->record, *source, connection->identity))
     {
         return false;
     }
-    ClearBranch(ConnectionIndex(connectionId));
+    const bool firstResult = !connection->wmts;
+    if (firstResult)
+    {
+        ClearBranch(ConnectionIndex(connectionId));
+    }
     connection->source = std::move(source);
-    connection->loading = false;
+    connection->wmsPending = false;
+    connection->loading = connection->wmtsPending;
     connection->status = Status::Ok();
     connection->childLayers.clear();
     connection->crsCandidates.clear();
@@ -633,25 +1029,94 @@ bool ServiceBrowserModel::SetSource(const QUuid& connectionId, const std::uint64
     {
         connection->crsCandidates.emplace(candidates[index].identifier, index);
     }
-    const auto index = ConnectionIndex(connectionId);
-    if (index.isValid())
-    {
-        static_cast<Private::Node*>(index.internalPointer())->fetched = false;
-        fetchMore(index); // 仅建立真实层级的首层，不物化任何参数组合积。
-        emit dataChanged(index, index, {Qt::DisplayRole, Qt::ToolTipRole, Qt::StatusTipRole});
-    }
+    CatalogArrived(connectionId, firstResult, false);
     return true;
 }
-bool ServiceBrowserModel::SetFailure(const QUuid& connectionId, const std::uint64_t revision, const Status& status)
+bool ServiceBrowserModel::SetWmtsSource(const QUuid& id, const std::uint64_t revision, std::shared_ptr<const WmtsSourceSnapshot> source)
 {
-    const auto connection = state->Find(connectionId);
-    if (!connection || !revision || connection->revision != revision || !connection->loading || status.IsSuccess())
+    const auto connection = state->Find(id);
+    if (!source || !connection || !revision || connection->revision != revision || !connection->wmtsPending || connection->record.url.toStdString() != source->GetConnectionSpec().url || connection->identity != source->GetConnectionSpec().authentication || (connection->identity && connection->identity->IsRevoked()))
     {
         return false;
     }
-    connection->loading = false;
-    connection->status = status;
+    const bool firstResult = !connection->source;
+    if (firstResult)
+    {
+        ClearBranch(ConnectionIndex(id));
+    }
+    connection->wmts = std::move(source);
+    connection->wmtsPending = false;
+    connection->loading = connection->wmsPending;
+    connection->status = Status::Ok();
+    CatalogArrived(id, firstResult, true);
+    return true;
+}
+void ServiceBrowserModel::CatalogArrived(const QUuid& id, const bool firstResult, const bool previousWasWms)
+{
+    const auto index = ConnectionIndex(id);
+    if (!index.isValid())
+    {
+        return;
+    }
+    const auto node = static_cast<Private::Node*>(index.internalPointer());
+    const int oldCount = static_cast<int>(node->children.size());
+    if (firstResult || oldCount == 0)
+    {
+        node->fetched = false;
+        fetchMore(index);
+    }
+    else
+    {
+        // 同一发现修订的第二份目录到达：移动已经存在的节点，不作重置或为旧拖放重新绑定身份。
+        node->fetched = true;
+        beginInsertRows(index, oldCount, oldCount + 1);
+        const auto wms = state->MakeNode(node->children, node, Private::Kind::WmsGroup, node->connection, QStringLiteral("WMS"));
+        const auto wmts = state->MakeNode(node->children, node, Private::Kind::WmtsGroup, node->connection, QStringLiteral("WMTS"));
+        const auto group = previousWasWms ? wms : wmts;
+        group->fetched = true;
+        endInsertRows();
+        const auto destination = createIndex(group->row, 0, group);
+        if (beginMoveRows(index, 0, oldCount - 1, destination, 0))
+        {
+            group->children.reserve(static_cast<std::size_t>(oldCount));
+            for (int row = 0; row < oldCount; row++)
+            {
+                node->children[row]->parent = group;
+                group->children.push_back(std::move(node->children[row]));
+            }
+            node->children.erase(node->children.begin(), node->children.begin() + oldCount);
+            wms->row = 0;
+            wmts->row = 1;
+            endMoveRows();
+        }
+    }
+    emit dataChanged(index, index, {Qt::DisplayRole, Qt::ToolTipRole, Qt::StatusTipRole});
+}
+bool ServiceBrowserModel::SetFailure(const QUuid& connectionId, const std::uint64_t revision, const Status& status)
+{
+    return FinishDiscoveryFailure(connectionId, revision, status, false);
+}
+bool ServiceBrowserModel::SetWmtsFailure(const QUuid& connectionId, const std::uint64_t revision, const Status& status)
+{
+    return FinishDiscoveryFailure(connectionId, revision, status, true);
+}
+bool ServiceBrowserModel::FinishDiscoveryFailure(const QUuid& connectionId, const std::uint64_t revision, const Status& status, const bool wmts)
+{
+    const auto connection = state->Find(connectionId);
+    if (!connection || !revision || connection->revision != revision || !(wmts ? connection->wmtsPending : connection->wmsPending) || status.IsSuccess())
+    {
+        return false;
+    }
+    (wmts ? connection->wmtsPending : connection->wmsPending) = false;
+    (wmts ? connection->wmtsFailure : connection->wmsFailure) = status;
+    connection->loading = connection->wmtsPending || connection->wmsPending;
     const auto index = ConnectionIndex(connectionId);
+    if (connection->loading || connection->source || connection->wmts)
+    {
+        emit dataChanged(index, index, {Qt::DisplayRole, Qt::ToolTipRole, Qt::StatusTipRole});
+        return true;
+    }
+    connection->status = connection->wmsFailure.IsSuccess() ? connection->wmtsFailure : connection->wmsFailure;
     ClearBranch(index);
     if (index.isValid())
     {
@@ -686,6 +1151,11 @@ Status ServiceBrowserModel::GetDiscoveryStatus(const QUuid& connectionId) const
 {
     const auto connection = state->Find(connectionId);
     return connection ? connection->status : BrowserError(StatusCode::InvalidArgument, "连接不存在");
+}
+std::shared_ptr<const WmtsSourceSnapshot> ServiceBrowserModel::GetWmtsSource(const QUuid& id) const
+{
+    const auto connection = state->Find(id);
+    return connection ? connection->wmts : nullptr;
 }
 Result<WmsLayerSelection> ServiceBrowserModel::GetSelection(const QModelIndex& index) const
 {
@@ -751,8 +1221,8 @@ BrowserItemContext ServiceBrowserModel::DescribeItem(const QModelIndex& index) c
         context.connectionId = node->connection->record.id;
         context.revision = node->connection->revision;
         context.isLoading = node->connection->loading;
-        context.hasSource = node->connection->source != nullptr;
-        context.backendSupported = node->connection->record.protocol == ConnectionProtocol::Wms;
+        context.hasSource = node->connection->source || node->connection->wmts;
+        context.backendSupported = node->connection->record.protocol == ConnectionProtocol::Wms || node->connection->record.protocol == ConnectionProtocol::Wmts;
         context.status = node->connection->status;
     }
     context.kind = node->kind == Private::Kind::Root ? BrowserNodeKind::Root : node->kind == Private::Kind::Connection ? BrowserNodeKind::Connection
@@ -767,6 +1237,36 @@ BrowserItemContext ServiceBrowserModel::DescribeItem(const QModelIndex& index) c
         context.layerId = layer.layerId;
         context.kind = layer.name.empty() ? BrowserNodeKind::Group : GetSelection(index).IsSuccess() ? BrowserNodeKind::Layer
                                                                                                      : BrowserNodeKind::UnavailableLayer;
+    }
+    if (node->kind == Private::Kind::WmtsLayer)
+    {
+        context.kind = node->connection->wmts->GetLayers()[node->layerIndex].status.IsSuccess() ? BrowserNodeKind::Layer : BrowserNodeKind::UnavailableLayer;
+        context.isWmts = true;
+        context.layerId = node->layerIndex + 1;
+    }
+    if (node->connection && node->connection->record.protocol == ConnectionProtocol::ArcGisRest)
+    {
+        context.arcUrl = node->arcUrl;
+        context.isArcResource = node->kind == Private::Kind::Connection || node->kind == Private::Kind::ArcResource;
+        context.isArcLayer = node->kind == Private::Kind::ArcWhole || node->kind == Private::Kind::ArcLayer;
+        const auto branch = node->connection->arcBranches.constFind(node->arcUrl);
+        context.backendSupported = node->kind != Private::Kind::ArcResource || node->arcKind != ArcGisResourceKind::Other;
+        context.hasSource = branch != node->connection->arcBranches.cend() && branch->catalog != nullptr;
+        context.isLoading = branch != node->connection->arcBranches.cend() && branch->pending;
+        if (branch != node->connection->arcBranches.cend())
+        {
+            context.revision = branch->revision;
+            context.status = branch->status;
+        }
+        else
+        {
+            context.status = BrowserError(StatusCode::NotReady, "尚未读取这个 ArcGIS 资源");
+        }
+        if (context.isArcLayer)
+        {
+            context.kind = state->ArcInput(*node).IsSuccess() ? BrowserNodeKind::Layer : BrowserNodeKind::UnavailableLayer;
+            context.layerId = node->kind == Private::Kind::ArcLayer ? node->layerIndex + 1 : 0;
+        }
     }
     return context;
 }
@@ -814,6 +1314,37 @@ bool ServiceBrowserModel::MatchesFilter(const QModelIndex& index, const QString&
     }
     const auto matchesConnection = [&](const Private::Connection& connection)
     {
+        for (const auto& branch : connection.arcBranches)
+        {
+            if (!branch.catalog)
+            {
+                continue;
+            }
+            for (const auto& entry : branch.catalog->GetEntries())
+            {
+                if (matches(QString::fromStdString(entry.name)))
+                {
+                    return true;
+                }
+            }
+            for (const auto& layer : branch.catalog->GetLayers())
+            {
+                if (matches(QString::fromStdString(layer.name)))
+                {
+                    return true;
+                }
+            }
+        }
+        if (connection.wmts)
+        {
+            for (const auto& layer : connection.wmts->GetLayers())
+            {
+                if (matches(QString::fromStdString(layer.identifier)) || matches(QString::fromStdString(layer.title)))
+                {
+                    return true;
+                }
+            }
+        }
         if (matches(connection.record.name))
         {
             return true;
@@ -877,6 +1408,11 @@ QModelIndex ServiceBrowserModel::FindLayerIndex(const QUuid& connectionId, const
     {
         return layerId ? QModelIndex() : result;
     }
+    if (connection->wmts)
+    {
+        fetchMore(result);
+        result = index(0, 0, result);
+    }
     std::vector<std::uint64_t> path;
     const auto& layers = connection->source->GetLayers();
     auto currentId = layerId;
@@ -918,14 +1454,22 @@ QModelIndex ServiceBrowserModel::FindLayerIndex(const QUuid& connectionId, const
 QMimeData* ServiceBrowserModel::mimeData(const QModelIndexList& indexes) const
 {
     auto result = std::make_unique<QMimeData>();
-    const auto selection = indexes.size() == 1 ? GetSelection(indexes.front()) : Result<WmsLayerSelection>::Failure(BrowserError(StatusCode::NotReady, "请选择一个图层"));
-    if (selection.IsSuccess())
+    if (indexes.size() == 1 && GetLayerInput(indexes.front()).IsSuccess())
     {
         const auto node = static_cast<Private::Node*>(indexes.front().internalPointer());
         QByteArray encoded;
         QDataStream stream(&encoded, QIODevice::WriteOnly);
         stream.setVersion(QDataStream::Qt_6_0);
-        stream << quint32(0x4d575332) << state->modelIdentity << quint64(node->token) << qint32(node->crsIndex);
+        int choice = node->crsIndex;
+        if (node->kind == Private::Kind::WmtsLayer)
+        {
+            const auto input = state->WmtsInput(*node);
+            const auto& selection = std::get<WmtsLayerSelection>(*input.GetValue());
+            const auto& links = selection.source->GetLayers()[node->layerIndex].links;
+            const auto link = std::find_if(links.begin(), links.end(), [&](const WmtsMatrixLink& candidate) { return candidate.matrixSet == selection.matrixSet; });
+            choice = link != links.end() ? static_cast<int>(link - links.begin()) : -1;
+        }
+        stream << quint32(0x4d575332) << state->modelIdentity << quint64(node->token) << qint32(choice);
         result->setData(mimeTypes().front(), encoded);
     }
     return result.release();
@@ -934,11 +1478,32 @@ Qt::DropActions ServiceBrowserModel::supportedDragActions() const
 {
     return Qt::CopyAction;
 }
-Result<WmsLayerSelection> ServiceBrowserModel::DecodeMimeData(const QMimeData* mime) const
+Result<BrowserLayerInput> ServiceBrowserModel::GetLayerInput(const QModelIndex& index) const
+{
+    if (index.isValid() && index.model() == this)
+    {
+        const auto node = static_cast<Private::Node*>(index.internalPointer());
+        if (node->kind == Private::Kind::Connection && node->connection->record.protocol == ConnectionProtocol::Xyz)
+        {
+            return Result<BrowserLayerInput>::Success(node->connection->record);
+        }
+        if (node->kind == Private::Kind::WmtsLayer)
+        {
+            return state->WmtsInput(*node);
+        }
+        if (node->kind == Private::Kind::ArcWhole || node->kind == Private::Kind::ArcLayer)
+        {
+            return state->ArcInput(*node);
+        }
+    }
+    const auto wms = GetSelection(index);
+    return wms.IsSuccess() ? Result<BrowserLayerInput>::Success(*wms.GetValue()) : Result<BrowserLayerInput>::Failure(wms.GetStatus());
+}
+Result<BrowserLayerInput> ServiceBrowserModel::DecodeLayerInput(const QMimeData* mime) const
 {
     const auto failure = []
     {
-        return Result<WmsLayerSelection>::Failure(BrowserError(StatusCode::InvalidArgument, "拖放来源已过期、不完整或不属于当前服务树，请重新选择"));
+        return Result<BrowserLayerInput>::Failure(BrowserError(StatusCode::InvalidArgument, "拖放来源已过期、不完整或不属于当前服务树，请重新选择"));
     };
     if (!mime || !mime->hasFormat(mimeTypes().front()))
     {
@@ -957,11 +1522,43 @@ Result<WmsLayerSelection> ServiceBrowserModel::DecodeMimeData(const QMimeData* m
     qint32 crsIndex = -1;
     stream >> magic >> identity >> token >> crsIndex;
     const auto found = state->nodes.find(token);
-    if (stream.status() != QDataStream::Ok || !stream.atEnd() || magic != 0x4d575332 || identity != state->modelIdentity || found == state->nodes.end() || crsIndex < 0)
+    if (stream.status() != QDataStream::Ok || !stream.atEnd() || magic != 0x4d575332 || identity != state->modelIdentity || found == state->nodes.end())
     {
         return failure();
     }
-    return state->Selection(found->second, crsIndex);
+    const auto node = found->second;
+    if ((node->kind == Private::Kind::ArcWhole || node->kind == Private::Kind::ArcLayer) && crsIndex == -1)
+    {
+        return state->ArcInput(*node);
+    }
+    if (node->kind == Private::Kind::WmtsLayer)
+    {
+        if (crsIndex < -1 || crsIndex >= static_cast<int>(node->connection->wmts->GetLayers()[node->layerIndex].links.size()))
+        {
+            return failure();
+        }
+        return state->WmtsInput(*node, crsIndex);
+    }
+    if (node->kind == Private::Kind::Connection && node->connection->record.protocol == ConnectionProtocol::Xyz && crsIndex == -1)
+    {
+        return Result<BrowserLayerInput>::Success(node->connection->record);
+    }
+    if (crsIndex < 0)
+    {
+        return failure();
+    }
+    const auto wms = state->Selection(node, crsIndex);
+    return wms.IsSuccess() ? Result<BrowserLayerInput>::Success(*wms.GetValue()) : Result<BrowserLayerInput>::Failure(wms.GetStatus());
+}
+Result<WmsLayerSelection> ServiceBrowserModel::DecodeMimeData(const QMimeData* mime) const
+{
+    const auto input = DecodeLayerInput(mime);
+    if (!input.IsSuccess())
+    {
+        return Result<WmsLayerSelection>::Failure(input.GetStatus());
+    }
+    const auto* wms = std::get_if<WmsLayerSelection>(input.GetValue());
+    return wms ? Result<WmsLayerSelection>::Success(*wms) : Result<WmsLayerSelection>::Failure(BrowserError(StatusCode::UnsupportedInput, "该来源不是 WMS"));
 }
 } // namespace app
 } // namespace mapweaver

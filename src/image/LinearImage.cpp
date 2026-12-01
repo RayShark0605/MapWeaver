@@ -47,6 +47,33 @@ double DecodeSrgb(const std::uint8_t sample)
     const auto encoded = static_cast<double>(sample) / 255.0;
     return encoded <= 0.04045 ? encoded / 12.92 : std::pow((encoded + 0.055) / 1.055, 2.4);
 }
+bool HasSourcePixelPlane(const RgbaImage& source) noexcept
+{
+    const auto count = static_cast<std::uint64_t>(source.width) * source.height;
+    if (!count || count > std::numeric_limits<std::size_t>::max() / 4)
+    {
+        return false;
+    }
+    if (source.linear)
+    {
+        return source.linear->width == source.width && source.linear->height == source.height && source.linear->pixels.size() == count * 4;
+    }
+    return source.pixels.size() == count * 4;
+}
+void ReadSourceLinearPixel(const RgbaImage& source, const std::size_t offset, float* output) noexcept
+{
+    if (source.linear)
+    {
+        std::copy_n(source.linear->pixels.data() + offset, 4, output);
+        return;
+    }
+    const double alpha = source.pixels[offset + 3] / 255.0;
+    for (std::size_t channel = 0; channel < 3; channel++)
+    {
+        output[channel] = static_cast<float>(DecodeSrgb(source.pixels[offset + channel]) * alpha);
+    }
+    output[3] = static_cast<float>(alpha);
+}
 std::uint8_t EncodeSrgb(const double linear)
 {
     const auto bounded = std::max(0.0, std::min(1.0, linear));

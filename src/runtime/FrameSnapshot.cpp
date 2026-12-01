@@ -51,11 +51,16 @@ Result<PixelBufferView> FrameSnapshot::GetWhiteBackgroundPixels() const
 }
 namespace detail
 {
-std::shared_ptr<const FrameSnapshot> FrameFactory::Create(FrameMetadata metadata, AllocationLease lease, std::shared_ptr<const PixelPlanes> planes)
+const FrameRecord& FrameFactory::Read(const FrameSnapshot& frame) noexcept
+{
+    return *frame.record;
+}
+std::shared_ptr<const FrameSnapshot> FrameFactory::Create(FrameMetadata metadata, AllocationLease lease, std::shared_ptr<const PixelPlanes> planes, std::vector<std::shared_ptr<const IdentifyGeometry>> geometries)
 {
     const auto record = std::make_shared<FrameRecord>();
     record->lease = std::move(lease);
     record->metadata = std::move(metadata);
+    record->geometries = std::move(geometries);
     record->planes = std::move(planes);
     return std::shared_ptr<const FrameSnapshot>(new FrameSnapshot(record));
 }

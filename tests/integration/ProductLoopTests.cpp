@@ -81,12 +81,16 @@ private slots:
                              dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
                              connectionId = dialog->GetConnection().id;
                          });
-      window->findChild<QAction*>(QStringLiteral("newConnection"))->trigger();
+      const auto firstConnection = window->findChild<QPushButton*>(QStringLiteral("emptyCreateConnection"));
+      QVERIFY(firstConnection && firstConnection->isVisible());
+      QTest::mouseClick(firstConnection, Qt::LeftButton);
       QVERIFY(!connectionId.isNull());
       const auto browser = window->findChild<ServiceBrowserModel*>();
       const auto controller = window->findChild<MapController*>();
       QTRY_VERIFY_WITH_TIMEOUT(browser->GetSource(connectionId), 5000);
-      QCOMPARE(fixture.RequestCount(QStringLiteral("/scene/red/capabilities")), 1u);
+      QTRY_COMPARE_WITH_TIMEOUT(fixture.RequestCount(QStringLiteral("/scene/red/capabilities"), QStringLiteral("WMS")), 1u, 5000);
+      QTRY_COMPARE_WITH_TIMEOUT(fixture.RequestCount(QStringLiteral("/scene/red/capabilities"), QStringLiteral("WMTS")), 1u, 5000);
+      QCOMPARE(fixture.RequestCount(QStringLiteral("/scene/red/capabilities")), 2u);
       QCOMPARE(fixture.RequestCount(QStringLiteral("/scene/red/map")), 0u);
       window->findChild<QLineEdit*>(QStringLiteral("browserFilter"))->setText(QStringLiteral("parent"));
       const auto tree = window->findChild<QTreeView*>(QStringLiteral("serviceBrowser"));
@@ -113,6 +117,7 @@ private slots:
       QContextMenuEvent context(QContextMenuEvent::Keyboard, {}, tree->viewport()->mapToGlobal(QPoint(20, 20)));
       QApplication::sendEvent(tree, &context);
       QVERIFY(WaitCurrent(*controller));
+      QVERIFY(!firstConnection->isVisible());
       const auto instance = controller->GetScene()->layers[0].source;
       const auto originalGeneration = controller->GetGeneration();
       bool accepted = false;

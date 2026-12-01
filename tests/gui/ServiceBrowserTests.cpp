@@ -69,7 +69,7 @@ private slots:
         const auto forwardedSelection = model.DecodeMimeData(&forwarded);
         QVERIFY(forwardedSelection.IsSuccess());
         QCOMPARE(forwardedSelection.GetValue()->crsIdentifier, std::string("CRS:84"));
-        QCOMPARE((*heldSource.GetValue())->GetSelection().crsIdentifier, std::string("CRS:84"));
+        QCOMPARE((*heldSource.GetValue())->GetWmsSelection()->crsIdentifier, std::string("CRS:84"));
         ServiceBrowserModel reversed;
         reversed.SetPreferredCrs(preferred);
         reversed.SetConnections({connection});
@@ -233,8 +233,8 @@ private slots:
         model.SetConnections({first, second});
         QVERIFY(!model.SetSource(first.id, *firstRevision.GetValue(), firstSource));
         QCOMPARE(model.GetSelection(GetNamedParent(model, 1)).GetValue()->source, secondSource);
-        QCOMPARE((*loaded.GetValue())->GetSelection().source, firstSource);
-        QCOMPARE((*loaded.GetValue())->GetSelection().crsIdentifier, std::string("CRS:84"));
+        QCOMPARE((*loaded.GetValue())->GetWmsSelection()->source, firstSource);
+        QCOMPARE((*loaded.GetValue())->GetWmsSelection()->crsIdentifier, std::string("CRS:84"));
         QVERIFY(fixture.Close());
     }
     void StaleAndForgedDragNeverRebindSelection()
@@ -358,8 +358,11 @@ private slots:
         ServiceBrowserModel model;
         model.SetConnections({connection});
         QVERIFY(model.GetSummary(model.index(0, 0)).contains(QStringLiteral("WMTS")));
-        QVERIFY(model.GetSummary(model.index(1, 0)).contains(QStringLiteral("后续")));
-        QVERIFY(model.GetSummary(model.index(2, 0)).contains(QStringLiteral("后续")));
+        QVERIFY(model.GetSummary(model.index(1, 0)).contains(QStringLiteral("瓦片模板")));
+        QVERIFY(model.GetSummary(model.index(2, 0)).contains(QStringLiteral("MapServer")));
+        QVERIFY(model.GetSummary(model.index(2, 0)).contains(QStringLiteral("ImageServer")));
+        QVERIFY(!model.GetLayerInput(model.index(1, 0)).IsSuccess());
+        QVERIFY(!model.GetLayerInput(model.index(2, 0)).IsSuccess());
         const auto revision = model.BeginDiscovery(connection.id);
         QVERIFY(revision.IsSuccess());
         QVERIFY(model.SetSource(connection.id, *revision.GetValue(), source));
