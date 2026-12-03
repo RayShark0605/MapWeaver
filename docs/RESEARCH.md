@@ -21,10 +21,10 @@
 | 对象 | 版本或位置 | 当前证据 | 可研究的问题与限制 |
 | --- | --- | --- | --- |
 | QGIS | `4.3.0 / Master`，提交 `35968c35f7e47eb1718465a21624bcf821e7348e` | 已定向阅读服务/坐标/影像；P07有raster block，P08-A有map renderer job片段；P08-B新增networkdiskcache头/实现，复查既有manager的Vary/请求头入口，未运行 | 借鉴分层与诊断；不继承Qt/QImage/QtConcurrent、全局状态、补高度0、fallback或并发默认，不称完整GUI发布路径审计 |
-| GDAL | 开发树固定提交，详见[专题来源表](superpowers/specs/2026-10-20-service-compatibility-design.md) | 已定向阅读服务、格式、网络与坐标；P06-B有warp片段，P07有gdalrasterband/rasterio；P08-B新增WMS缓存头/实现的条目状态、文件年龄和命名片段 | 不把任意average或同引擎输出当独立真值，不继承默认阈值、环境/旁车、nodata/alpha及单波段垂直值修正，不等于依赖/C++14验证 |
+| GDAL | 开发树固定提交，详见专题来源表 | 已定向阅读服务、格式、网络与坐标；P06-B有warp片段，P07有gdalrasterband/rasterio；P08-B新增WMS缓存头/实现的条目状态、文件年龄和命名片段 | 不把任意average或同引擎输出当独立真值，不继承默认阈值、环境/旁车、nodata/alpha及单波段垂直值修正，不等于依赖/C++14验证 |
 | OpenLayers | `v10.11.0`标签对应固定提交，详见专题来源表 | 已定向阅读服务/结果/重投影及P07图像/绘制；P08-A有Map/TileQueue/Composite；P08-B新增LRUCache/source Tile并复查旧TileLayer的分层/失效入口 | 不继承canvas、几何近似阈值、世界重复、EMPTY/ERROR、事件循环或并发默认；计数归零不证明成功，没有运行 |
 | GeoServer | 开发树固定提交，详见专题来源表 | 已定向阅读WMS格式/时间/厂商参数/设置、WMTS多维扩展、JSON模板及GetMap/GetFeatureInfo | 比较格式名/实际编码、DPI、可配置维度错误及域发现扩展；未部署服务端，不复制Java/GeoTools实现 |
-| PROJ | 9.9.0标签解引用提交`1df2be61c0e4732aa1326126113776b291ae7657` | 新增三份固定文档源码；GDAL另增ogrct与栅格转换定位，OpenLayers另增Triangulation/reproj对照；详见[坐标专题](superpowers/specs/2026-10-20-coordinate-reprojection-design.md) | 定向比较操作/轴/历元/资源与视觉近似，不代表依赖已选、引擎源码已全面审计或任何实现已运行；滚动文档的9.9.1条目不归入该标签能力 |
+| PROJ | 9.9.0标签解引用提交`1df2be61c0e4732aa1326126113776b291ae7657` | 新增三份固定文档源码；GDAL另增ogrct与栅格转换定位，OpenLayers另增Triangulation/reproj对照；详见坐标专题 | 定向比较操作/轴/历元/资源与视觉近似，不代表依赖已选、引擎源码已全面审计或任何实现已运行；滚动文档的9.9.1条目不归入该标签能力 |
 | ArcGISRestService Demo | `prototypes/ArcGISRestService` | 已做结构与关键文件静态摸底；历史 Git 资料与根解决方案缺失已被所有者接受 | 可研究现存服务、坐标、图层、缓存与界面代码；不依赖旧 Git 历史，不认为 Demo 可构建或运行 |
 | MapDownloader 及内部 MapWeaver、GlobalBase | `prototypes/MapDownloader` | 已定位 C++ 核心与 Qt 界面；完整工作树及既有变更在本地核验 | 可研究接口、重投影、地图数据处理及分层经验；旧 README、标准和依赖选择都不能直接变成新项目的实现结论 |
 
@@ -102,7 +102,7 @@ P08-E定向比较curl连接/流/排队超时、RFC9110重放/Retry-After与RFC65
 | [libcurl概述](https://curl.se/libcurl/)、[PROJ C API quick start](https://proj.org/en/stable/development/quickstart.html)，后者页面标9.9.0 | 两者提供C接口，可研究在内部隔离后接入核心；PROJ默认轴序/单位及线程上下文仍须显式控制 | 不以C接口存在证明所有传递依赖、C++14、分配/停止、部署或许可通过；不照搬quick start中的通用轴归一化/补分量示例 |
 | [Qt Test](https://doc.qt.io/qt-6.8/qtest-overview.html)、[CTest 3.31手册](https://cmake.org/cmake/help/v3.31/manual/ctest.1.html)，页面分别标6.8.9/3.31.12 | 框架内部键鼠事件与独立测试运行入口可组成分层候选；QtTest的非GUI测试仍需QtCore | 不把QtTest作为无Qt核心独立接入的唯一测试，不把内部事件当原生窗口或最终像素证明，不选择框架/工具版本 |
 
-Context7另以Qt6.8索引交叉核对QImage外部缓冲持有、显式步长和控件键鼠事件。查询摘录不是已批准的适配签名，最终仍须检查对应版本原文与真实接入。上述十三份HTML/固定源码响应另存于忽略的本地证据目录，独立记录字节/长度/SHA-256；WMS PDF本次仅在线定向核对，不新增PDF原件。来源留存不等于代码复用、依赖安装、产品测试或新的地图样例；已经明确确认的方向见[里程碑方案第2.1—2.2节](superpowers/specs/2026-10-21-first-product-milestone-outline.md)，来源不替所有者批准剩余选择。
+Context7另以Qt6.8索引交叉核对QImage外部缓冲持有、显式步长和控件键鼠事件。查询摘录不是已批准的适配签名，最终仍须检查对应版本原文与真实接入。上述十三份HTML/固定源码响应另存于忽略的本地证据目录，独立记录字节/长度/SHA-256；WMS PDF本次仅在线定向核对，不新增PDF原件。来源留存不等于代码复用、依赖安装、产品测试或新的地图样例；已经明确确认的方向见里程碑方案第2.1—2.2节，来源不替所有者批准剩余选择。
 
 ### 3.2 已选方向的版本、构建与TLS核对
 
@@ -210,7 +210,7 @@ V08使用真实产品退出、原日志、新关闭测试配置/构建与新轨�
 
 所有者已选择把受控多模块派生纳入B候选维护范围，并认可随后呈现的完整具体设计、免除实施计划再次审批；不是重新选择底座或批准未呈现的模块扩张。具名接缝、升级复核负担和退出条件继续约束实现，不预判最终文件数、不预签全部可维护。目标面积真值、真实计量及停止要求不降级，预算硬上界、任意OOM恢复和单次原生调用的可中断性仍须实际证据，不因设计认可而晋级。
 
-固定[GDALWarpKernel源码](https://github.com/OSGeo/gdal/blob/c8b4c45fca87d3e6fbf80e7a7898b8a661ad0edc/alg/gdalwarpkernel.cpp)进一步限定低级候选：第985—1008行构造/析构没有显式分配，`psThreadData`为空时第458—460行走单线程，但不能据此称整个调用零分配或链接闭包已去线程池。第699—720行按逐band连续平面访问，没有交错RGBA的外部stride；第1399—1456行带独立mask会改变Float32分派；第5861—5873、6567—6573、7710—7723行仍有坐标/scratch分配，部分工作结构分配后立即解引用。直接借自有平面调用实际核可避开MEM/上层WarpOperation运行路径，却仍需planar物化计量、带mask真实分支、NULL/部分构造回退和核内检查点。不能靠默认参数、最外层catch或空调用GDAL完成准入。该候选及固定网格/逐中心需求/目标域区间积分已写入[获认可的完整B设计](superpowers/specs/2026-10-24-first-reprojected-product-loop-design.md)，由[实施计划](superpowers/plans/2026-10-24-first-reprojected-product-loop.md)安排真实准入与接线；设计认可和实施前A回归不算新核通过。
+固定[GDALWarpKernel源码](https://github.com/OSGeo/gdal/blob/c8b4c45fca87d3e6fbf80e7a7898b8a661ad0edc/alg/gdalwarpkernel.cpp)进一步限定低级候选：第985—1008行构造/析构没有显式分配，`psThreadData`为空时第458—460行走单线程，但不能据此称整个调用零分配或链接闭包已去线程池。第699—720行按逐band连续平面访问，没有交错RGBA的外部stride；第1399—1456行带独立mask会改变Float32分派；第5861—5873、6567—6573、7710—7723行仍有坐标/scratch分配，部分工作结构分配后立即解引用。直接借自有平面调用实际核可避开MEM/上层WarpOperation运行路径，却仍需planar物化计量、带mask真实分支、NULL/部分构造回退和核内检查点。不能靠默认参数、最外层catch或空调用GDAL完成准入。该候选及固定网格/逐中心需求/目标域区间积分已写入获认可的完整B设计，由实施计划安排真实准入与接线；设计认可和实施前A回归不算新核通过。
 
 具名低级核取证将源码线索与真实行为分开：原单线程包装的`GWKThreadData`包含`std::map`，在固定构建的真实核窗口观察到一次48字节C++分配；去掉不需要的线程池拥有对象后像素不变，该窗口的C++ new为零。带mask最近邻仍有四个坐标数组，双线性实数路径另有工作结构及其数组；它们分别走局部受控分配和原账本，不把new为零误说成总内存零。原始CPLMalloc可fatal、部分结构立即解引用的事实，要求同时修改所选调用点和部分构造清理；不能只替换allocator。固定[官方核参考](https://gdal.org/en/stable/doxygen/classGDALWarpKernel.html)与[CPL参考](https://gdal.org/en/stable/api/cpl.html)只解释布局/错误语义，准入依赖实际原生故障进程。
 
@@ -220,7 +220,7 @@ V08使用真实产品退出、原日志、新关闭测试配置/构建与新轨�
 
 所选统一mask路径与旧调查的零贡献模式不能混为一谈：普通无效中心在新核已能拒绝，但源角点失败时默认边缘修补会再次借邻点；严格半开边界还受默认`1e-10`吸附影响，紧贴内部整数边界及源右边界的一个ulp输入可被判到另一像元或错误源外。修正仅作用活动的精确分支，保留非活动行为；四邻双线性保留GDAL比值/四项累加，以逐邻点安全读取替代夹边/行重排，并保留缺邻点的零贡献、不重归一、不再乘一遍coverage。单行/单列也不能走最近邻捷径。真实反例和资源回归分别判定，不把数学修正推断为目标面积通过。
 
-仿射面积的鲁棒构造不能只依赖一个精确谓词。Shewchuk的[方法原文入口](https://www.cs.cmu.edu/~quake/robust.html)解释接近零的行列式误判；[适用边界说明](https://www.cs.cmu.edu/~quake/triangle.exact.html)明确保留交点构造及上溢/下溢风险。因此有界精确/区间算术还须覆盖交点、面积和最终舍入，不能对未证明结果只外扩一ulp。保持现有依赖自研，或仅私有引入[Boost1.92.0整数/有理数后端](https://www.boost.org/doc/libs/1_92_0/libs/multiprecision/doc/html/boost_multiprecision/tut/ints/cpp_int.html)，是不同的维护边界；具体[候选补充](superpowers/specs/2026-10-24-affine-exact-arithmetic-addendum.md)不默认获准。BSL-1.0、上游C++14声明、自定义allocator接口均只作设计输入，不代替本项目真实预算/工具链或PROJ数值证书。
+仿射面积的鲁棒构造不能只依赖一个精确谓词。Shewchuk的[方法原文入口](https://www.cs.cmu.edu/~quake/robust.html)解释接近零的行列式误判；[适用边界说明](https://www.cs.cmu.edu/~quake/triangle.exact.html)明确保留交点构造及上溢/下溢风险。因此有界精确/区间算术还须覆盖交点、面积和最终舍入，不能对未证明结果只外扩一ulp。保持现有依赖自研，或仅私有引入[Boost1.92.0整数/有理数后端](https://www.boost.org/doc/libs/1_92_0/libs/multiprecision/doc/html/boost_multiprecision/tut/ints/cpp_int.html)，是不同的维护边界；具体候选补充不默认获准。BSL-1.0、上游C++14声明、自定义allocator接口均只作设计输入，不代替本项目真实预算/工具链或PROJ数值证书。
 
 ### 3.5 QGIS参数树、数据项与实际加入链路
 
@@ -229,7 +229,7 @@ V08使用真实产品退出、原日志、新关闭测试配置/构建与新轨�
 | 已定位的一手源码 | 核对结果与本项目边界 |
 | --- | --- |
 | 本地同提交的[WMS/WMTS数据项](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/providers/wms/qgswmsdataitems.cpp)，`QgsWMSConnectionItem::createChildren()`、`QgsWMTSLayerItem::createUri()` | WMTS在适用维度/值之后按Style→TileMatrixSetLink→Format构造分支/最终图层数据项；单值层级可能折叠，最终URI固定layers/styles/format/tileMatrixSet及矩阵集CRS。CRS不是矩阵集之外任意再选一项。组合树参考不等于批准其维度策略、预先展开规模、非法链接处理或全部默认行为 |
-| 同文件，`QgsWMSItemBase::createUri()`、`QgsWMSLayerItem`、`QgsWMSLayerCollectionItem` | 普通WMS Browser保留真实图层层级，可请求的命名父层与纯分组不同；并非所有加载参数逐级树选。该路径取首个样式/空缺省，CRS倾向项目CRS否则首个，格式按连接设置/能力候选；3.44的格式选择位置和策略不同，不能笼统称各版完全相同。此前MapWeaver的完整参数树已由[QGIS式默认浏览设计](superpowers/specs/2026-10-29-qgis-usability-wms-compatibility-design.md)替代，不能将旧选择继续当作当前用户要求 |
+| 同文件，`QgsWMSItemBase::createUri()`、`QgsWMSLayerItem`、`QgsWMSLayerCollectionItem` | 普通WMS Browser保留真实图层层级，可请求的命名父层与纯分组不同；并非所有加载参数逐级树选。该路径取首个样式/空缺省，CRS倾向项目CRS否则首个，格式按连接设置/能力候选；3.44的格式选择位置和策略不同，不能笼统称各版完全相同。此前MapWeaver的完整参数树已由QGIS式默认浏览设计替代，不能将旧选择继续当作当前用户要求 |
 | [WMS Source Select](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/providers/wms/qgswmssourceselect.cpp)，`populateLayerList()`、`addButtonClicked()` | 独立数据源选择界面将命名Style作为图层子项，Format由按钮组、CRS由专用选择控件提供；WMTS组合还可列成表。它与Browser是不同交互入口，不能拿该界面证明Browser全参数都在树内 |
 | [通用Browser窗口](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/gui/qgsbrowserwidget.cpp)、[双击处理](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/app/browser/qgsinbuiltdataitemproviders.cpp)、[拖放模型](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/browser/qgsbrowsermodel.cpp) | `itemDoubleClicked()`先交GUI provider；图层provider取`mimeUris()`并交`handleDropUriList()`，无对应处理时才展开/折叠。加入按钮和拖放也传递数据项的完整来源描述，不是把显示标题当来源；本项目应让完整组合的加入动作共用验证入口，不导入QGIS URI/类型 |
 | 本地`qgisapp.cpp`，`handleDropUriList()`及`crsAndFormatAdjustedLayerUri()` | 已继续追至栅格加入：通用入口还可能按地图目标CRS调整传入来源。MapWeaver必须保留主人在参数树明确选定的源请求CRS，不继承该改写。源码调用链只是静态证据，不等于实际运行截图、发包或产品结果验证 |
@@ -329,7 +329,7 @@ V08使用真实产品退出、原日志、新关闭测试配置/构建与新轨�
 - 样本01含倒置范围，07含子层同名样式重新声明，10把服务名称写成数据集名称；原严格解析返回`InvalidCapabilities`。这些记录只定位实际拒绝的直接原因，不把“不合规范”与“没有可安全使用的数据”画等号。
 - 样本08是ISO-8859-1，包含`VendorSpecificCapabilities EMPTY`内部DTD。重新核对[WMS1.1.1附录示例](https://docs.ogc.org/is/01-068r3/01-068r3.pdf)也含该声明；[官方DTD](https://schemas.opengis.net/wms/1.1.1/WMS_MS_Capabilities.dtd)另归档原字节和摘要。无内容元素声明与实体替换、默认属性注入必须分别处理，不能仅用“含内部子集”代表危险实体。
 - 再次静态核对固定QGIS能力解析器对MapServer同名样式的子层覆盖处理；关键文件哈希与前序回执一致。研究只用于解释可行兼容策略，没有复用GPL实现或运行QGIS；不照搬其其他端点、CRS或安全兜底。
-- 所有者选择可确定的修复/忽略需留记录，尽量兼容不规范服务并由用户交互层适当提示；[容错补充设计](superpowers/specs/2026-10-22-wms-capabilities-tolerance-design.md)将元数据处理、可用性和诊断分开，资源/坐标与请求身份不凭猜测改变。具体实现/验证状态以项目状态为准，保存链接不代表已联网测试这些服务。
+- 所有者选择可确定的修复/忽略需留记录，尽量兼容不规范服务并由用户交互层适当提示；容错补充设计将元数据处理、可用性和诊断分开，资源/坐标与请求身份不凭猜测改变。具体实现/验证状态以项目状态为准，保存链接不代表已联网测试这些服务。
 - 样本23的能力入口为HTTPS `/wms`，原XML的GetMap声明为HTTP `/ows`；两者与所有者原件逐项核对一致。四处北纬上界尾差可局部忽略，但来源曾因客户端禁止协议降级的策略失败，这不是Expat或WMS语法不支持。[WMS1.3第6.3节](https://docs.ogc.org/is/06-042/06-042.pdf)允许HTTP/HTTPS操作前缀，不要求各操作共用同一地址。所有者已明确地图服务兼容性优先，普通匿名操作地址和重定向允许协议互转；实现保留原声明，不猜改成HTTPS，不增加确认步骤，也不把这项选择扩展为证书、认证或代理方案。原拒绝证据保留，当前通过情况只见项目状态；受控请求成功不证明该公开服务当前在线或地图可显示。
 
 ### 3.11 容错策略的跨实现定向对照
@@ -345,7 +345,7 @@ V08使用真实产品退出、原日志、新关闭测试配置/构建与新轨�
 | [OpenLayers WMSCapabilities](https://github.com/openlayers/openlayers/blob/v10.11.0/src/ol/format/WMSCapabilities.js)及同版本`xsd.js` | 命名空间/local name分派、字段读取与结果对象分开；Style/CRS数组继承拼接，范围字段可得到未定义值；该读取器不等于请求就绪验证器 | 保留解析与可使用性分层；不把“读到对象”当可请求成功，不直接搬用同名样式拼接或整字段替换作为本项目继承规则 |
 | [ArcGIS Pro WMS说明](https://doc.esri.com/en/arcgis-pro/latest/help/data/services/use-wms-services.html)及[WmsLayerInfo API](https://developers.arcgis.com/net/api-reference/api/net/Esri.ArcGISRuntime/Esri.ArcGISRuntime.Ogc.WmsLayerInfo.html) | 文档区分请求Name和显示Title、按子层查看能力/CRS；API分别公开Name、Title、Extent及子层 | 借鉴身份/显示分层与按层提示；没有据此确认闭源解析器如何处理空标题、冲突样式或坏范围，也不复制其自动换服务CRS/重投影行为 |
 
-另以样本独立计算**保持顺序的有效CRS列表**：01为193,182个逐层条目、可共享列表5,854项；03为88,201个逐层条目、列表193项；13为6,728,735个逐层条目、列表7,963项，三者各只有一个相同有序列表块。这是结构计数，不是生产内存、耗时或全部CRS解释性能测量。由此修订[容错补充稿](superpowers/specs/2026-10-22-wms-capabilities-tolerance-design.md)：将同快照只读CRS列表共享及相应公开访问变化一并纳入，所有者已书面认可，避免仅把当前重复展开的代价归为服务过大或简单加预算。
+另以样本独立计算**保持顺序的有效CRS列表**：01为193,182个逐层条目、可共享列表5,854项；03为88,201个逐层条目、列表193项；13为6,728,735个逐层条目、列表7,963项，三者各只有一个相同有序列表块。这是结构计数，不是生产内存、耗时或全部CRS解释性能测量。由此修订容错补充稿：将同快照只读CRS列表共享及相应公开访问变化一并纳入，所有者已书面认可，避免仅把当前重复展开的代价归为服务过大或简单加预算。
 
 所有参考只提供候选方法。每个被采用的兼容规则都必须有本项目的输入、诊断、结果/不可用选择及安全反例测试；当前具体批准/实现/测试结果仍见项目状态。
 
@@ -407,7 +407,7 @@ MSVC实测暴露原生分配块头破坏16字节jump-buffer对齐的问题：调
 
 [PROJ边界变换](https://proj.org/en/stable/development/reference/functions.html#c.proj_trans_bounds)规定边界加密及原轴地理跨反经线返回方式；用于核心辅助范围，而非GUI四角猜测。[GDAL建议输出网格](https://gdal.org/en/stable/api/gdal_alg.html)和[Warp教程](https://gdal.org/en/stable/tutorials/warp_tut.html)支持实际网格/回调接入思路，不把建议网格或默认近似误差当本项目全部正确性证明。QGIS栅格投影器的源/目标网格与精度选择仅用于参考，没有复制其源码或引入Qt到核心。
 
-Automatic按局部最大奇异值区分缩小，目标面积权重交真实GDAL核读取源样本；不是源平面average或预制RGBA。实际pipeline可分离时，以同一PJ正向变换源像元边界直接求目标矩形交叠；普通非线性则保留自适应收敛与工作限额。原全图超时有安装SDK/正式窗口证据，边界快路在不改分辨率/阈值/原期限时修正，不以缓存命中或旧图伪造完成。范围、算法、请求和结果语义见[接入设计](superpowers/specs/2026-10-29-product-reprojection-library-reuse-design.md)及[SDK说明](SDK.md)，实际完成层次仅由[STATUS](STATUS.md)维护。
+Automatic按局部最大奇异值区分缩小，目标面积权重交真实GDAL核读取源样本；不是源平面average或预制RGBA。实际pipeline可分离时，以同一PJ正向变换源像元边界直接求目标矩形交叠；普通非线性则保留自适应收敛与工作限额。原全图超时有安装SDK/正式窗口证据，边界快路在不改分辨率/阈值/原期限时修正，不以缓存命中或旧图伪造完成。范围、算法、请求和结果语义见接入设计及[SDK说明](SDK.md)，实际完成层次仅由[STATUS](STATUS.md)维护。
 
 ### 最佳可用操作与自动重投影显示
 
@@ -415,7 +415,7 @@ Automatic按局部最大奇异值区分缩小，目标面积权重交真实GDAL�
 
 固定PROJ数据库包含EPSG:4490（CGCS2000）及EPSG:4326（WGS 84）定义，没有4490出发的已登记坐标操作记录；当前严格操作工厂明确禁ballpark，用户截图对应此筛选后候选为空。BestAvailable下正式库选择的4490→4326操作已记录ballpark/未知精度；EPSG:27700→4326另有首选缺格网、可用替代的实际目录回归。该行为只说明当前固定目录/资源和策略，不意味着两种基准精确等价或不存在其它权威转换资料。
 
-固定[QGIS操作选择实现](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/proj/qgscoordinatetransform_p.cpp)枚举真实候选并检查可实例化；[QGIS变换接口](https://qgis.org/pyqgis/4.2/core/QgsCoordinateTransform.html)区分回退/近似和失败。仅参考行为与公开API，不复制GPL源码，不继承其全部缺省或用原生运行的未经验证结论替代本产品证据。用户已确认普通浏览自动显示并提示，本轮[设计](superpowers/specs/2026-10-30-best-available-reprojection-design.md)据此替代旧的桌面一律拒绝策略，原SDK Strict保持。
+固定[QGIS操作选择实现](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/core/proj/qgscoordinatetransform_p.cpp)枚举真实候选并检查可实例化；[QGIS变换接口](https://qgis.org/pyqgis/4.2/core/QgsCoordinateTransform.html)区分回退/近似和失败。仅参考行为与公开API，不复制GPL源码，不继承其全部缺省或用原生运行的未经验证结论替代本产品证据。用户已确认普通浏览自动显示并提示，本轮设计据此替代旧的桌面一律拒绝策略，原SDK Strict保持。
 
 真实广东DOM_2018能力只声明4490来源。正式离屏表单、浏览器及选择器已完成初始4490→画布4326的新代完整图像，实际来源保持4490，处理描述与状态标明近似/未知精度；这是浏览闭环，不是地面控制点精度认证。原文、请求/结果和环境回执只保留本地忽略目录，阶段与适用验证统一见[STATUS](STATUS.md)。
 
@@ -438,7 +438,7 @@ Automatic按局部最大奇异值区分缩小，目标面积权重交真实GDAL�
 
 ### 浏览器连接与画布坐标系选择交互
 
-研究输入为所有者提供的连接使用反馈、当前坐标系窗口与目标布局截图。实现核对基线为`e58d255`；QGIS仍使用前述固定提交的只读源码，不启动参考程序、不复制GPL代码或图标。以下为源码、官方资料和固定数据库的观察，不是新界面的运行或验收结果。
+研究输入为所有者提供的连接使用反馈、当前坐标系窗口与目标布局截图。实现核对基线；QGIS仍使用前述固定提交的只读源码，不启动参考程序、不复制GPL代码或图标。以下为源码、官方资料和固定数据库的观察，不是新界面的运行或验收结果。
 
 | 主题 | 一手来源及实际核对 | 对当前产品的启示与边界 |
 | --- | --- | --- |
@@ -452,7 +452,7 @@ Automatic按局部最大奇异值区分缩小，目标面积权重交真实GDAL�
 
 固定产品数据库内容摘要与依赖锁定值一致；以SQLite只读查询获得14070条`crs_view`记录，包含二维、三维、复合、垂直、工程及其它天体条目。该计数不是“14070种坐标系均可用于当前画布”的支持承诺；解析器仍要求完整二维轴、不隐式补高度或历元，实际操作继续检查资源与几何范围。
 
-应用代码还显示：根节点与连接节点共用静态菜单，编辑/删除动作未随选中项禁用；回车只调用图层加入，而双击另有连接发现分支；连接目录更新重置全部模型索引，窗口仅恢复到连接节点；删除未经过自动保存；浏览器没有文本筛选入口。已加载图层列表使用另一组静态动作，连接删除与实例移除语义必须分开。以上作为待运行验证的易用性线索，不扩为导入导出、完整工程文件、矢量编辑或服务后端的新任务。所有者已选择自定义CRS保存管理，并补充根内/全局新建及节点菜单要求；[本轮设计](superpowers/specs/2026-10-30-browser-canvas-crs-usability-design.md)以入口、节点、状态和实际目标矩阵落实，修订已由所有者确认；实现和实际验证证据统一见[当前状态](STATUS.md)。
+应用代码还显示：根节点与连接节点共用静态菜单，编辑/删除动作未随选中项禁用；回车只调用图层加入，而双击另有连接发现分支；连接目录更新重置全部模型索引，窗口仅恢复到连接节点；删除未经过自动保存；浏览器没有文本筛选入口。已加载图层列表使用另一组静态动作，连接删除与实例移除语义必须分开。以上作为待运行验证的易用性线索，不扩为导入导出、完整工程文件、矢量编辑或服务后端的新任务。所有者已选择自定义CRS保存管理，并补充根内/全局新建及节点菜单要求；本轮设计以入口、节点、状态和实际目标矩阵落实，修订已由所有者确认；实现和实际验证证据统一见[当前状态](STATUS.md)。
 
 Context7本轮返回配额不足，技术资料改由官方原文与当前固定头文件核对；没有为研究修改工具或账户配置。原始核对、参考文件身份与环境资料仅保留于忽略的本地证据目录。
 
@@ -464,13 +464,13 @@ Context7本轮返回配额不足，技术资料改由官方原文与当前固定
 
 [SuperMap GetMap参数说明](https://help.supermap.com/iServer/en/API/WMS/WMS111/GetMap/GetMap_Request.htm)要求使用能力声明的图层、SRS和图像格式；[服务URI说明](https://help.supermap.com/iServer/en/Service_introduce/URI_Config.htm)明确根服务入口，不能仅因示例使用地图子路径就推断根入口错误。实际服务首页、具体地图能力和其OpenLayers查看器另提供同地图子路径及MAP参数；保持同一图层后的单变量对照仍返回HTTP200、image/png、零字节正文。原入口与同地图路径的捕获只证明当前远端HTTP链路未提供图像，不能区分代理、WMS适配、渲染或数据源故障，不能泛化为全部图层或永久不可用。
 
-[PNG第三版规范](https://www.w3.org/TR/png-3/)与[libpng手册](https://www.libpng.org/pub/png/libpng-manual.txt)用于核对真实图像输入边界；零字节没有PNG数据，不是合法透明图，也不是调色板或交错编码缺口。正式响应边界应报告UnexpectedResponse和明确的恢复提示，保留旧图/失败身份，不改选图层、改格式或伪造成功。真实网络捕获、官方原文摘要和精确重放仅存本地忽略目录；[修正设计](superpowers/specs/2026-10-30-wms-connection-usability-design.md)约束适用实现，结果见[项目状态](STATUS.md)。
+[PNG第三版规范](https://www.w3.org/TR/png-3/)与[libpng手册](https://www.libpng.org/pub/png/libpng-manual.txt)用于核对真实图像输入边界；零字节没有PNG数据，不是合法透明图，也不是调色板或交错编码缺口。正式响应边界应报告UnexpectedResponse和明确的恢复提示，保留旧图/失败身份，不改选图层、改格式或伪造成功。真实网络捕获、官方原文摘要和精确重放仅存本地忽略目录；修正设计约束适用实现，结果见[项目状态](STATUS.md)。
 
 ### 桌面工作流与 QGIS 对照
 
 以 QGIS 4.3.0/Master 固定提交 `35968c35f7e4` 的本地源码为参照，配合 QGIS 3.44 用户手册核对操作意图。两者版本不同；下列只对照二者吻合的行为，不声称启动过 QGIS，也不把参考功能自动算入 MapWeaver 的交付范围。不复制其实现、图标或界面文件。
 
-| 使用者要做什么 | QGIS 参照 | MapWeaver 在 `f245293` 的情况 |
+| 使用者要做什么 | QGIS 参照 | MapWeaver 当时的情况 |
 | --- | --- | --- |
 | 找到服务并把图层加到地图 | [浏览器](https://docs.qgis.org/3.44/en/docs/user_manual/introduction/browser.html)负责找资源，[图层面板](https://docs.qgis.org/3.44/en/docs/user_manual/introduction/general_tools.html#layers-panel)管理已加载的实例。[主窗口源码](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/app/qgisapp.cpp)分别建立面板、画布和状态区。 | 已有左侧上下两个面板、双击或拖到画布加入。但新建连接、读取服务、添加图层同时占用顶部和浏览器工具栏；“刷新服务目录”和“刷新当前地图”是不同操作，不能在重写中合并语义。 |
 | 找回刚才的视野 | [二维地图导航](https://docs.qgis.org/3.44/en/docs/user_manual/map_views/map_view.html)把上一视野、下一视野列为导航动作；[画布源码](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/gui/qgsmapcanvas.cpp)将鼠标后退、前进键接入视野历史，也处理空格临时平移。 | 已有点击居中、中键拖动、框选缩放和指针锚点滚轮；主窗口和画布没有前后视野入口。导航工具栏的“全图范围”和“画布坐标系”调用同一地球图形，尽管一个改变范围、另一个打开选择器。 |
@@ -484,7 +484,7 @@ Context7本轮返回配额不足，技术资料改由官方原文与当前固定
 
 [QGIS 3.40 识别工具](https://docs.qgis.org/3.40/en/docs/user_manual/introduction/general_tools.html#identifying-features)展示多种查询图层策略及结果面板；按所有者指定的 QGIS 4.3.0/Master 固定源码对照了三处实际调用关系：[模式缺省与按叠放顺序查询](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/gui/maptools/qgsmaptoolidentify.cpp)、[选中层、清除旧结果与空结果反馈](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/app/qgsmaptoolidentifyaction.cpp)、[结果停靠区与四种模式](https://github.com/qgis/QGIS/blob/35968c35f7e47eb1718465a21624bcf821e7348e/src/app/qgsidentifyresultsdialog.cpp)。默认走当前/所选层；另有自顶向下首次命中、自顶向下全部、查询后在命中项中选择。QGIS 对空命中清除并给状态栏提示；MapWeaver 另须区分服务错误与正常空集合。本次是源码对照，没有运行参考 QGIS。
 
-[OpenLayers 点选示例](https://openlayers.org/en/latest/examples/getfeatureinfo-tile.html)作为另一种从点击构造查询的参照。不复制界面/源码，也不采用示例的 HTML 渲染。MapWeaver 以[设计](superpowers/specs/2026-11-30-wms-identify-design.md)约定的实际原图上下文及纯文本呈现为准；参考端的行为不是 MapWeaver 实测。
+[OpenLayers 点选示例](https://openlayers.org/en/latest/examples/getfeatureinfo-tile.html)作为另一种从点击构造查询的参照。不复制界面/源码，也不采用示例的 HTML 渲染。MapWeaver 以设计约定的实际原图上下文及纯文本呈现为准；参考端的行为不是 MapWeaver 实测。
 
 ### 四类地图来源怎样使用同一画布
 
@@ -538,16 +538,16 @@ Esri 的[地图服务](https://developers.arcgis.com/rest/services-reference/ent
 
 | 专题 | 要回答的问题 | 预期产物 |
 | --- | --- | --- |
-| 服务兼容 | 四类接入的版本、请求形式、矩阵、子类型、基础识别和认证组合 | [P2-01 支持矩阵与验收设计](superpowers/specs/2026-10-20-service-compatibility-design.md)；P02两节及P03/P04/P05的4.6/4.7/4.8与关联验收已审阅；各节保留的其他专题门槛仍有效，不是运行兼容或产品支持声明 |
+| 服务兼容 | 四类接入的版本、请求形式、矩阵、子类型、基础识别和认证组合 | P2-01 支持矩阵与验收设计；P02两节及P03/P04/P05的4.6/4.7/4.8与关联验收已审阅；各节保留的其他专题门槛仍有效，不是运行兼容或产品支持声明 |
 | 网络与私密数据 | 四类服务的认证范围、匿名请求图、凭据目标、传输兼容和秘密保存 | 同一服务专题4.8细则及关联验收已审阅；与Q05/Q07/Q08的接口、平台、代理/存储及生命周期门槛分开，不表示Q06全部完成 |
-| 坐标与影像 | 如何满足标准与自定义CRS、重投影、精度和错误诊断要求 | [P06坐标、影像与重投影](superpowers/specs/2026-10-20-coordinate-reprojection-design.md)集中维护：P06-A第1—8节及P06-B第9节/关联矩阵与验收已书面审阅；第7节/9.9保留的复杂算法、真实精度及其余门槛继续有效 |
-| 像素契约与显示边界 | 核心如何提供独立离屏结果，精度/颜色/方向/有效性/持有期与GUI如何衔接 | [P07像素与显示边界](superpowers/specs/2026-10-20-pixel-display-contract-design.md)具体矩阵/双输出/失败细则与关联验收已书面审阅；第10节格式/颜色/预览及其他门槛保留，不冻结API、GUI、色彩/解码库 |
-| 生命周期与刷新 | 任务身份、取消/静止、过期/修订、共享消费者、旧视图、普通刷新及最新点选如何保持归属 | [P08生命周期与刷新](superpowers/specs/2026-10-20-lifecycle-refresh-design.md)的P08-A具体状态细则、十六行矩阵、十二个事件夹具及二十四个用例已书面审阅；第9节门槛保留。该部分新增六份固定文件、复查既有GDAL片段，仅静态/有限模型，不冻结缓存/线程接口 |
-| 缓存与验证 | 哪些响应/派生结果可持久化、如何形成新意图验证证明、共享/撤销/恢复如何不越界 | 同一[P08专题](superpowers/specs/2026-10-20-lifecycle-refresh-design.md)第10节P08-B具体书面细则、十八行矩阵、十四个夹具与二十八个用例已审阅通过；新增六份固定文件，复查旧manager/TileLayer，仅静态与有限设计推演，10.10门槛继续有效，P08-C另行细化磁盘/身份恢复，不冻结HTTP后端或公开类型 |
-| 磁盘持久化与恢复 | 明文业务缓存怎样排除秘密、完整入场、版本重建、跨启动验证与单拥有者恢复 | [P08-C持久化与恢复](superpowers/specs/2026-10-20-persistence-protection-design.md)具体细则、十八行PST/十二夹具/二十六用例已书面审阅通过，第10节门槛继续有效；新增SQLite两份固定源码及一份身份文件，十三份官方页面另有哈希清单，不运行SQLite或访问系统秘密 |
-| 执行上下文与关闭释放 | 投递接受/丢弃、非内联/串行、上下文失活、重入/异常、析构和释放范围如何可观察 | [P08-D执行上下文与关闭释放](superpowers/specs/2026-10-20-execution-close-release-design.md)具体细则、十四行EXE/十夹具/二十用例已书面审阅通过，第9节门槛继续有效；新增三份固定Asio文件、九份一手页面快照，复查QGIS，不运行线程或后端 |
-| 调度、背压与资源预算 | 如何有界接收/调度、计量存活快照和阶段峰值，如何处理到期/一次安全重试与耗尽 | [P08-E调度与资源预算](superpowers/specs/2026-10-20-scheduling-resource-budget-design.md)七项方向、提纲、十八行SCH/十二夹具/二十六用例、BDG-BASE及具体细则均已完整书面审阅通过，第9节门槛保留；新增四份固定文件、八份页面，只有有限设计推演，不是实际分配/网络/性能证明 |
-| 首个产品实现里程碑与自测 | 如何从已批准专题收敛真实闭环，而不把GUI产品日常自测全部依赖人工点击 | [已确认选择](superpowers/specs/2026-10-21-first-product-milestone-outline.md)、[共同技术契约](superpowers/specs/2026-10-21-first-product-milestone-design.md)、已批准的[M01-A具体设计](superpowers/specs/2026-10-21-first-direct-product-loop-design.md)及[实施计划](superpowers/plans/2026-10-21-first-direct-product-loop.md)；按A顺序逐片实施，B保留单独门槛，具体通过范围见项目状态，不把批准或基础核心测试写成地图产品完成 |
+| 坐标与影像 | 如何满足标准与自定义CRS、重投影、精度和错误诊断要求 | P06坐标、影像与重投影集中维护：P06-A第1—8节及P06-B第9节/关联矩阵与验收已书面审阅；第7节/9.9保留的复杂算法、真实精度及其余门槛继续有效 |
+| 像素契约与显示边界 | 核心如何提供独立离屏结果，精度/颜色/方向/有效性/持有期与GUI如何衔接 | P07像素与显示边界具体矩阵/双输出/失败细则与关联验收已书面审阅；第10节格式/颜色/预览及其他门槛保留，不冻结API、GUI、色彩/解码库 |
+| 生命周期与刷新 | 任务身份、取消/静止、过期/修订、共享消费者、旧视图、普通刷新及最新点选如何保持归属 | P08生命周期与刷新的P08-A具体状态细则、十六行矩阵、十二个事件夹具及二十四个用例已书面审阅；第9节门槛保留。该部分新增六份固定文件、复查既有GDAL片段，仅静态/有限模型，不冻结缓存/线程接口 |
+| 缓存与验证 | 哪些响应/派生结果可持久化、如何形成新意图验证证明、共享/撤销/恢复如何不越界 | 同一P08专题第10节P08-B具体书面细则、十八行矩阵、十四个夹具与二十八个用例已审阅通过；新增六份固定文件，复查旧manager/TileLayer，仅静态与有限设计推演，10.10门槛继续有效，P08-C另行细化磁盘/身份恢复，不冻结HTTP后端或公开类型 |
+| 磁盘持久化与恢复 | 明文业务缓存怎样排除秘密、完整入场、版本重建、跨启动验证与单拥有者恢复 | P08-C持久化与恢复具体细则、十八行PST/十二夹具/二十六用例已书面审阅通过，第10节门槛继续有效；新增SQLite两份固定源码及一份身份文件，十三份官方页面另有哈希清单，不运行SQLite或访问系统秘密 |
+| 执行上下文与关闭释放 | 投递接受/丢弃、非内联/串行、上下文失活、重入/异常、析构和释放范围如何可观察 | P08-D执行上下文与关闭释放具体细则、十四行EXE/十夹具/二十用例已书面审阅通过，第9节门槛继续有效；新增三份固定Asio文件、九份一手页面快照，复查QGIS，不运行线程或后端 |
+| 调度、背压与资源预算 | 如何有界接收/调度、计量存活快照和阶段峰值，如何处理到期/一次安全重试与耗尽 | P08-E调度与资源预算七项方向、提纲、十八行SCH/十二夹具/二十六用例、BDG-BASE及具体细则均已完整书面审阅通过，第9节门槛保留；新增四份固定文件、八份页面，只有有限设计推演，不是实际分配/网络/性能证明 |
+| 首个产品实现里程碑与自测 | 如何从已批准专题收敛真实闭环，而不把GUI产品日常自测全部依赖人工点击 | 已确认选择、共同技术契约、已批准的M01-A具体设计及实施计划；按A顺序逐片实施，B保留单独门槛，具体通过范围见项目状态，不把批准或基础核心测试写成地图产品完成 |
 | 核心接口与异步 | 如何在 C++14、无 Qt 的约束下提供稳定且易接入的能力 | 接口草案、生命周期和并发语义、接入验证 |
 | 显示与官方 GUI | 非 GUI 核心、渲染和界面如何分层，怎样满足首版浏览流程 | 两至三个可比较方案与交互验收范围 |
 | 平台、构建与依赖 | 双平台最低基线、可复现依赖、部署和许可如何组合 | 工具链与依赖矩阵、闭源集成可行性检查 |

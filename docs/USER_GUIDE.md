@@ -135,12 +135,12 @@ CoreSdk 安装包供独立 C++14 程序以 `find_package(MapWeaver CONFIG REQUIR
 
 AI 可按规则自主创建中文本地提交，不附带 AI 署名，提交前后均检查隐私和实际内容；push 由项目所有者亲自操作。不要把原始本机路径、身份、凭据或诊断输出加入提交。完整规则见[开发规范](DEVELOPMENT.md)与[贡献指南](../CONTRIBUTING.md)。
 
-## 13. 决策记录与设计文档
+## 13. 决策记录与设计依据
 
-基线工作的[设计方案](superpowers/specs/2026-10-20-project-foundation-design.md)与[执行计划](superpowers/plans/2026-10-20-project-foundation.md)保留在仓库中；它们不替代正式需求或当前状态。
+基线工作、首版里程碑、客户端重投影与服务兼容等设计与执行计划记录保存在所有者本地，不随仓库发布；下面只保留名称与结论，它们不替代正式需求或当前状态。
 
-首个产品闭环的总目标见[M01方案](superpowers/specs/2026-10-21-first-product-milestone-outline.md)，第一批边界见已批准的[M01-A技术设计](superpowers/specs/2026-10-21-first-direct-product-loop-design.md)及[最小实施计划](superpowers/plans/2026-10-21-first-direct-product-loop.md)。A完成也不等于重投影批次或完整M01完成。
+首个产品闭环的总目标见M01方案，第一批边界见已批准的M01-A技术设计及最小实施计划。A完成也不等于重投影批次或完整M01完成。
 
-本次客户端重投影按所有者确认的[复用三方库接入设计](superpowers/specs/2026-10-29-product-reprojection-library-reuse-design.md)与[执行计划](superpowers/plans/2026-10-29-product-reprojection-library-reuse.md)推进；三方内部完整资源改造与严格数学证明不再作为本次接入硬前置。此前源网格、目标面积、GDAL派生及核心/GUI衔接研究见[已认可的M01-B具体设计](superpowers/specs/2026-10-24-first-reprojected-product-loop-design.md)及[实施计划](superpowers/plans/2026-10-24-first-reprojected-product-loop.md)，独立核的显式命令和责任表见[验证说明](../tests/warp_kernel/README.md)。研究认可、独立核或部分场景成功都不等于完整产品完成；准确执行边界与进度仍以项目状态为准。
+本次客户端重投影按所有者确认的复用三方库接入设计与执行计划推进；三方内部完整资源改造与严格数学证明不再作为本次接入硬前置。此前源网格、目标面积、GDAL派生及核心/GUI衔接研究见已认可的M01-B具体设计及实施计划，独立核的显式命令和责任表见[验证说明](../tests/warp_kernel/README.md)。研究认可、独立核或部分场景成功都不等于完整产品完成；准确执行边界与进度仍以项目状态为准。
 
-所有者提供的WMS材料按[真实能力样本说明](../tests/fixtures/wms/real-world/README.md)保存为脱敏离线夹具，链接与摘要一一对应，不进入产品安装。[已批准的能力容错与诊断设计](superpowers/specs/2026-10-22-wms-capabilities-tolerance-design.md)区分可恢复偏差、安全边界与需要保持不可用的选择；不以样本存在或设计稿代替兼容性验证。
+所有者提供的WMS材料按[真实能力样本说明](../tests/fixtures/wms/real-world/README.md)保存为脱敏离线夹具，链接与摘要一一对应，不进入产品安装。已批准的能力容错与诊断设计区分可恢复偏差、安全边界与需要保持不可用的选择；不以样本存在或设计稿代替兼容性验证。

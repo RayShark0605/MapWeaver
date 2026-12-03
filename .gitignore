@@ -13,3 +13,4 @@ __pycache__/
 *.user
 *.userosscache
 *.sln.docstates
+/docs/superpowers/
