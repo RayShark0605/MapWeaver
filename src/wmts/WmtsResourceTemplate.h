@@ -143,10 +143,15 @@ inline void Describe(WmtsResource& resource, const WmtsLayerInfo& layer, const s
         const auto separator = address.find('&', offset);
         const auto pair = address.substr(offset, separator == std::string::npos ? std::string::npos : separator - offset);
         const auto equal = pair.find('=');
-        const auto key = Lower(pair.substr(0, equal));
-        const auto value = equal == std::string::npos ? std::string{} : pair.substr(equal + 1);
+        std::string name, value;
+        const auto encodedValue = equal == std::string::npos ? std::string{} : pair.substr(equal + 1);
+        if (!DecodeUriComponent(pair.substr(0, equal), true, name) || !DecodeUriComponent(encodedValue, true, value))
+        {
+            return;
+        }
+        const auto key = Lower(std::move(name));
         const auto dim = std::find_if(layer.dimensions.begin(), layer.dimensions.end(), [&](const WmtsDimensionInfo& dimension) { return Lower(dimension.identifier) == key; });
-        if (value.find('{') != std::string::npos)
+        if (encodedValue.find('{') != std::string::npos)
         {
             if ((dim != layer.dimensions.end() || key == "style" || key == "tilematrixset" || key == "layer" || key == "tilematrix" || key == "tilecol" || key == "tilerow" || key == "i" || key == "j" || key == "format" || key == "infoformat") && Lower(value) != "{" + key + "}") { return; }
         }
@@ -179,8 +184,13 @@ inline void Describe(WmtsResource& resource, const WmtsLayerInfo& layer, const s
     for (std::size_t offset = pathStart; offset < pathEnd;)
     {
         const auto slash = std::min(address.find('/', offset), pathEnd);
-        const auto segment = address.substr(offset, slash - offset);
-        if (!segment.empty() && segment.find('{') == std::string::npos && segment != layer.identifier)
+        const auto encodedSegment = address.substr(offset, slash - offset);
+        std::string segment;
+        if (!DecodeUriComponent(encodedSegment, false, segment))
+        {
+            return;
+        }
+        if (!segment.empty() && encodedSegment.find('{') == std::string::npos && segment != layer.identifier)
         {
             if (layer.styles.size() > 1 && !Has(resource, "style") && knownStyle(segment) && !MergeConstant(resource.fixedStyle, segment)) { return; }
             if (layer.links.size() > 1 && !Has(resource, "tilematrixset") && knownMatrix(segment) && !MergeConstant(resource.fixedMatrixSet, segment)) { return; }

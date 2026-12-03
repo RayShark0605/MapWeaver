@@ -175,8 +175,12 @@ Result<std::string> ArcUrl(const std::string& base, const std::string& encodedSu
     const auto actual = ValidateUrl(result, allowHttp);
     return actual.IsSuccess() ? Output::Success(actual.GetValue()->value) : Output::Failure(actual.GetStatus());
 }
-Status ArcReadJson(const HttpResponse& response, servicejson::Tree& tree, BudgetLedger ledger, const WorkContext& context, const BudgetLimits& limits)
+Status ArcReadJson(const HttpResponse& response, servicejson::Tree& tree, BudgetLedger ledger, const WorkContext& context, const BudgetLimits& limits, bool* exceededInputLimit)
 {
+    if (exceededInputLimit)
+    {
+        *exceededInputLimit = false;
+    }
     const auto mime = ArcAsciiLower(response.contentType.substr(0, response.contentType.find(';')));
     const auto first = mime.find_first_not_of(" \t");
     const auto type = first == std::string::npos ? std::string() : mime.substr(first, mime.find_last_not_of(" \t") - first + 1);
@@ -184,7 +188,7 @@ Status ArcReadJson(const HttpResponse& response, servicejson::Tree& tree, Budget
     {
         return ArcGisError(StatusCode::UnexpectedResponse, "ArcGIS 未返回 JSON 元数据");
     }
-    const auto status = tree.Parse(response.body->GetData(), response.body->GetNumBytes(), context, limits, &ledger);
+    const auto status = tree.Parse(response.body->GetData(), response.body->GetNumBytes(), context, limits, &ledger, exceededInputLimit);
     if (!status.IsSuccess())
     {
         return status;

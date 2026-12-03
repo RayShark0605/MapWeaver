@@ -1,5 +1,6 @@
 #include "LinearImage.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 
@@ -44,8 +45,18 @@ Result<std::shared_ptr<LinearImage>> MakeLinearImage(const std::uint32_t width, 
 }
 double DecodeSrgb(const std::uint8_t sample)
 {
-    const auto encoded = static_cast<double>(sample) / 255.0;
-    return encoded <= 0.04045 ? encoded / 12.92 : std::pow((encoded + 0.055) / 1.055, 2.4);
+    // 8 位通道仅有 256 个输入；用原公式一次初始化，避免在合成与重采样中反复求幂。
+    static const std::array<double, 256> linearValues = []
+    {
+        std::array<double, 256> values{};
+        for (std::size_t index = 0; index < values.size(); index++)
+        {
+            const double encoded = static_cast<double>(index) / 255.0;
+            values[index] = encoded <= 0.04045 ? encoded / 12.92 : std::pow((encoded + 0.055) / 1.055, 2.4);
+        }
+        return values;
+    }();
+    return linearValues[sample];
 }
 bool HasSourcePixelPlane(const RgbaImage& source) noexcept
 {

@@ -50,7 +50,7 @@ bool IsGlobalFailure(const Status& status)
     return status.GetCode() == StatusCode::Canceled || status.GetCode() == StatusCode::InternalError;
 }
 WorkResult NextSceneItem(const std::shared_ptr<SceneJob>& job, const WorkContext& context);
-WorkResult ReceiveExport(const std::shared_ptr<SceneJob>& job, const Result<HttpResponse>& response, const WorkContext& context)
+WorkResult ReceiveExport(const std::shared_ptr<SceneJob>& job, const HttpTransferResult& response, const WorkContext& context)
 {
     if (context.IsStopRequested())
     {
@@ -58,7 +58,8 @@ WorkResult ReceiveExport(const std::shared_ptr<SceneJob>& job, const Result<Http
     }
     const auto index = job->scene->items[job->nextItem].metadataIndex;
     const auto& source = *job->scene->spec.layers[index].source;
-    const auto answer = response.IsSuccess() ? ArcGisProvider::ReadExport(source, *response.GetValue(), job->resources, job->ledger, context) : Result<ArcGisExportAnswer>::Failure(response.GetStatus());
+    bool exceedsResponseLimit = response.exceededBodyLimit;
+    const auto answer = response.IsSuccess() ? ArcGisProvider::ReadExport(source, *response.GetValue(), job->resources, job->ledger, context, exceedsResponseLimit) : Result<ArcGisExportAnswer>::Failure(response.GetStatus());
     auto status = answer.GetStatus();
     if (answer.IsSuccess())
     {
@@ -85,7 +86,7 @@ WorkResult ReceiveExport(const std::shared_ptr<SceneJob>& job, const Result<Http
     }
     if (!status.IsSuccess())
     {
-        if (context.IsStopRequested() || IsGlobalFailure(status) || status.GetCode() == StatusCode::ResourceExhausted)
+        if (context.IsStopRequested() || IsGlobalFailure(status) || (status.GetCode() == StatusCode::ResourceExhausted && !exceedsResponseLimit))
         {
             return WorkResult::Failure(TaskOutcomeKind::Frame, context.IsStopRequested() ? context.GetStopStatus() : status);
         }
@@ -429,7 +430,7 @@ WorkResult NextSceneItem(const std::shared_ptr<SceneJob>& job, const WorkContext
                 continue;
             }
             job->warpPlan = *planned.GetValue();
-            return FetchThen(TaskOutcomeKind::Frame, *request.GetValue(), [job](const Result<HttpResponse>& response, const WorkContext& cpu) { return ReceiveExport(job, response, cpu); });
+            return FetchThen(TaskOutcomeKind::Frame, *request.GetValue(), [job](const HttpTransferResult& response, const WorkContext& cpu) { return ReceiveExport(job, response, cpu); });
         }
         // 同 CRS 且明确最近邻时不需要插值邻域，视口恰好结束在片界就不读取下一列。
         const auto& desired = item.grid.requestGrid.numColumns && layer.samplingPolicy == SamplingPolicy::NearestNeighbor ? item.grid : (*planned.GetValue())->request;
@@ -579,35 +580,30 @@ WorkResult NextSceneItem(const std::shared_ptr<SceneJob>& job, const WorkContext
     }
     if (job->nextItem < job->scene->items.size())
     {
-        result.continueNetwork = [job](HttpTransport& transport, const WorkContext& networkContext, std::function<void(WorkResult)> completion)
+        const auto& item = job->scene->items[job->nextItem];
+        const auto& source = *job->scene->spec.layers[item.metadataIndex].source;
+        const auto built = source.GetKind() == LayerSourceKind::Xyz ? BuildXyzRequest(source, job->rasterRequests->tiles[job->nextTile], job->tileTrust, job->ledger, job->limits)
+            : source.GetKind() == LayerSourceKind::Wmts ? WmtsProvider::Request(source, job->rasterRequests->tiles[job->nextTile])
+            : source.GetKind() == LayerSourceKind::ArcGisRest ? (job->exportCrs ? Result<HttpRequest>::Success(job->exportImage) : ArcGisProvider::TileRequest(source, job->rasterRequests->tiles[job->nextTile]))
+            : item.requiresWarp ? BuildGetMapRequest(source, job->rasterRequests->tiles[job->nextTile].grid) : Result<HttpRequest>::Success(item.request);
+        if (!built.IsSuccess())
         {
-            const auto& item = job->scene->items[job->nextItem];
-            const auto& source = *job->scene->spec.layers[item.metadataIndex].source;
-            const auto built = source.GetKind() == LayerSourceKind::Xyz ? BuildXyzRequest(source, job->rasterRequests->tiles[job->nextTile], job->tileTrust, job->ledger, job->limits)
-                : source.GetKind() == LayerSourceKind::Wmts ? WmtsProvider::Request(source, job->rasterRequests->tiles[job->nextTile])
-                : source.GetKind() == LayerSourceKind::ArcGisRest ? (job->exportCrs ? Result<HttpRequest>::Success(job->exportImage) : ArcGisProvider::TileRequest(source, job->rasterRequests->tiles[job->nextTile]))
-                : item.requiresWarp ? BuildGetMapRequest(source, job->rasterRequests->tiles[job->nextTile].grid) : Result<HttpRequest>::Success(item.request);
-            if (!built.IsSuccess())
+            const auto code = built.GetStatus().GetCode();
+            if (code != StatusCode::InvalidArgument && code != StatusCode::InvalidCapabilities && code != StatusCode::UnsupportedInput)
             {
-                return built.GetStatus();
+                return WorkResult::Failure(TaskOutcomeKind::Frame, built.GetStatus());
             }
-            auto request = *built.GetValue();
-            request.stop = networkContext.stop;
-            request.deadline = networkContext.deadline;
-            const auto started = transport.Start(std::move(request), [job, completion](Result<HttpResponse> response)
+            // 生成地址时已确定的单片错误不联网，仍按真实失败片合成。逐片调度避免连续失败时递归。
+            result.continueCpu = [job, failure = Result<HttpResponse>::Failure(built.GetStatus())](const WorkContext& cpu)
             {
-                WorkResult next;
-                next.kind = TaskOutcomeKind::Frame;
-                next.completionStatus = Status::Ok();
-                next.continueCpu = [job, response](const WorkContext& cpuContext)
-                {
-                    return ConsumeResponse(job, response, cpuContext);
-                };
-                completion(std::move(next));
-            });
-            return started.GetStatus();
-        };
-        return result;
+                return ConsumeResponse(job, failure, cpu);
+            };
+            return result;
+        }
+        return FetchThen(TaskOutcomeKind::Frame, *built.GetValue(), [job](const Result<HttpResponse>& response, const WorkContext& cpu)
+        {
+            return ConsumeResponse(job, response, cpu);
+        });
     }
     if (!job->scene->items.empty() && job->metadata.numSucceededLayers == 0 && job->metadata.numContributingLayers == 0)
     {
@@ -730,7 +726,9 @@ Result<std::shared_ptr<TaskHandle>> RuntimeState::ApplyScene(const std::uint64_t
             {
                 continue;
             }
-            const auto plan = PlanDirectGrid(*layer.source->GetCrs(), sceneSpec.view);
+            const auto* arcGis = layer.source->GetArcGisSelection();
+            // 动态导出这里只描述请求视口；之后总按服务实际回图网格配准，不按直通图像处理。
+            const auto plan = arcGis && arcGis->mode == ArcGisRenderMode::DynamicExport ? DescribeViewRectangle(*layer.source->GetCrs(), sceneSpec.view) : PlanDirectGrid(*layer.source->GetCrs(), sceneSpec.view);
             if (!plan.IsSuccess())
             {
                 const auto reason = plan.GetStatus().GetCode();

@@ -277,12 +277,12 @@ Result<HttpRequest> ArcGisProvider::ExportRequest(const LayerSource& source, con
     }
     return Http(catalog, ArcUrl(catalog.serviceUrl, map ? "export" : "exportImage", params, true), true, false, ServiceRequestRole::Map);
 }
-Result<ArcGisExportAnswer> ArcGisProvider::ReadExport(const LayerSource& source, const HttpResponse& response, const std::shared_ptr<const ResourceBundle>& resources, BudgetLedger ledger, const WorkContext& context)
+Result<ArcGisExportAnswer> ArcGisProvider::ReadExport(const LayerSource& source, const HttpResponse& response, const std::shared_ptr<const ResourceBundle>& resources, BudgetLedger ledger, const WorkContext& context, bool& exceedsResponseLimit)
 {
     using Output = Result<ArcGisExportAnswer>;
     const auto& catalog = *source.GetArcGisSelection()->source->record;
     servicejson::Tree json;
-    const auto read = ArcReadJson(response, json, ledger, context, catalog.limits);
+    const auto read = ArcReadJson(response, json, ledger, context, catalog.limits, &exceedsResponseLimit);
     if (!read.IsSuccess())
     {
         return Output::Failure(read);
@@ -311,6 +311,7 @@ Result<ArcGisExportAnswer> ArcGisProvider::ReadExport(const LayerSource& source,
     }
     if (width > catalog.limits.numImageSidePixels || height > catalog.limits.numImageSidePixels || static_cast<std::uint64_t>(width) * static_cast<std::uint64_t>(height) > catalog.limits.numImagePixels)
     {
+        exceedsResponseLimit = true;
         return Output::Failure(ArcGisError(StatusCode::ResourceExhausted, "ArcGIS 实际图像尺寸超过预算"));
     }
     ArcGisExportAnswer result;

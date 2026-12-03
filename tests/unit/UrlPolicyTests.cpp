@@ -1,4 +1,6 @@
 #include <catch2/catch_amalgamated.hpp>
+#include <mapweaver/Runtime.h>
+#include "http/ConnectionAuth.h"
 #include "http/UrlPolicy.h"
 #include "http/HttpDeadline.h"
 #include <array>
@@ -70,6 +72,39 @@ TEST_CASE("UrlPolicyRejectsAmbiguousAndInvalidInputs")
     }
     CHECK_FALSE(detail::ValidateUrl(std::string(70000, 'x'), true).IsSuccess());
 }
+
+TEST_CASE("ResourceScopesCompareEffectiveOriginWithoutChangingRequest")
+{
+    const auto runtime = Runtime::Create(RuntimeOptions());
+    REQUIRE(runtime.IsSuccess());
+    ArcGisTokenInfo info;
+    info.resourceRoot = "https://[2001:db8::1]/maps";
+    info.httpsOnly = true;
+    const std::vector<ResourceAccessScope> scopes{{info.resourceRoot + "/render", ServiceRequestRole::Map}, {info.resourceRoot + "/identify", ServiceRequestRole::Identify}};
+    const auto identity = (*runtime.GetValue())->ImportArcGisToken(info, scopes, "fixture-map-token");
+    REQUIRE(identity.IsSuccess());
+
+    const auto checkTarget = [&](const std::string& url, const ServiceRequestRole role, const StatusCode expectedStatus, const bool expectsHeader)
+    {
+        CAPTURE(url, role);
+        const auto target = detail::ValidateUrl(url, true);
+        REQUIRE(target.IsSuccess());
+        std::string header, userPass, wireUrl, referer;
+        bool needsBasic = false;
+        const auto prepared = detail::ConnectionAuthAccess::Prepare(**identity.GetValue(), *target.GetValue(), role, nullptr, header, userPass, needsBasic, wireUrl, referer);
+        CHECK(prepared.GetCode() == expectedStatus);
+        CHECK(header == (expectsHeader ? "Authorization: Bearer fixture-map-token" : ""));
+        CHECK(wireUrl.empty());
+        CHECK(target.GetValue()->value == url);
+    };
+    checkTarget("https://[2001:db8::1]:00443/maps/render", ServiceRequestRole::Map, StatusCode::Ok, true);
+    checkTarget("https://[2001:db8:0:0:0:0:0:1]/maps/render", ServiceRequestRole::Map, StatusCode::Ok, true);
+    checkTarget("https://[2001:db8::1]:444/maps/render", ServiceRequestRole::Map, StatusCode::CredentialTargetRejected, false);
+    checkTarget("https://[2001:db8::2]/maps/render", ServiceRequestRole::Map, StatusCode::CredentialTargetRejected, false);
+    checkTarget("https://[2001:db8::1]/maps/render", ServiceRequestRole::Identify, StatusCode::CredentialTargetRejected, false);
+    checkTarget("https://[2001:db8::1]/maps/render", ServiceRequestRole::Tile, StatusCode::Ok, false);
+}
+
 TEST_CASE("HttpDeadlineConversionDoesNotExpireEarly")
 {
     using namespace std::chrono;

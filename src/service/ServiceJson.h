@@ -29,7 +29,8 @@ struct Node
 class Tree
 {
 public:
-    Status Parse(const std::uint8_t* bytes, std::size_t size, const WorkContext& context, const BudgetLimits& limits, BudgetLedger* ledger = nullptr);
+    /** @param exceededInputLimit 非空时，仅单份 JSON 的正文、节点或深度越限返回 true；共享预算不足仍单独处理。 */
+    Status Parse(const std::uint8_t* bytes, std::size_t size, const WorkContext& context, const BudgetLimits& limits, BudgetLedger* ledger = nullptr, bool* exceededInputLimit = nullptr);
     const Node* Field(const Node& object, const std::string& name) const;
     const Node* Object(const Node& object, const std::string& name) const;
     const Node* Array(const Node& object, const std::string& name) const;

@@ -3,6 +3,7 @@
 import argparse
 import pathlib
 import struct
+import sys
 import zlib
 
 
@@ -173,6 +174,8 @@ def apng_samples():
 
 
 if __name__ == "__main__":
+    # 生成物只落入 --output；导入 ICC 样本定义时也不向源码树写字节码。
+    sys.dont_write_bytecode = True
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", required=True, type=pathlib.Path)
     generate(parser.parse_args().output)

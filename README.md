@@ -14,7 +14,7 @@ MapWeaver 是一个面向 GIS 地图服务接入、加载、刷新与显示的�
 - Windows 和 Linux 同时达到约定验收门槛。
 - 核心 C++14、无 Qt 依赖；官方 GUI 可独立采用 C++17 或更高标准。
 
-支持矩阵及主要技术/许可方向已分项确认，M01-A具体设计/计划已审阅并选择当前会话顺序实施，其他子批次保留门槛；准确确认范围与实际证据见项目状态。不把基础SDK、历史Demo、文档或设计草图当作地图产品已经完成。
+四协议桌面与 SDK 的 Windows 验收范围、仍需验证的平台和部署组合，分别记录在项目状态中。早期里程碑和设计稿保留作决策依据，不代替当前能力说明。
 
 **当前阶段、实际进展、限制和下一步，请以[项目状态](docs/STATUS.md)为准。**
 
@@ -79,7 +79,7 @@ ArcGIS 浏览器登录与下述专有令牌是两条路径。在连接编辑器�
 
 在浏览器的 **ArcGIS REST** 根新建连接，可以填服务目录、文件夹，也可以直接填以 `MapServer` 或 `ImageServer` 结尾的服务地址。双击目录逐层展开；只取当前打开的目录，不会为了列名称预下载地图。双击服务整图或拖到地图，默认优先读取服务已有的渲染缓存。要按当前视图动态出图，使用“选择参数并添加”；选一条 MapServer 子图层时只使用该层的动态导出，不会误显示整张缓存图。
 
-加载后可刷新或使用地图点选：地图服务显示命中要素的属性，影像服务显示可用的像元值和目录项。无渲染能力的服务类别、原始高程或多波段数据不会伪装成普通底图。当前这些入口已验证匿名服务；认证入口和完整首版范围见[项目状态](docs/STATUS.md)。
+加载后可刷新或使用地图点选：地图服务显示命中要素的属性，影像服务显示可用的像元值和目录项。无渲染能力的服务类别、原始高程或多波段数据不会伪装成普通底图。匿名连接和按连接授权的受控 MapServer 都有点查验证；其他认证与部署组合的范围见[项目状态](docs/STATUS.md)。
 
 支持时间的 ArcGIS 服务可以通过**选择参数并添加… → 按视图动态出图 → 单一时刻**筛选。输入 UTC 毫秒，或带时区的日期时间（如 `2020-01-02T08:00:00+08:00`）。留空沿用服务默认；不会用电脑时钟代替默认时间，也不会给缓存瓦片追加无效的时间参数。刷新与地图点选沿用该图层的时刻。
 
@@ -93,11 +93,11 @@ ArcGIS 浏览器登录与下述专有令牌是两条路径。在连接编辑器�
 
 在“浏览器”的 **XYZ** 根新建连接，填写名称和服务给出的 `{z}/{x}/{y}` 模板；从下向上编号用 `{-y}`。普通服务可沿用全球 Web Mercator（EPSG:3857）、256 × 256 逻辑像素的预设，再设置最小、最大级别。**保存不请求瓦片，也不自动加图**：双击连接，或拖到画布／图层列表的插入线，即可与其他服务叠放、显隐、重投影和刷新。纯 XYZ 不提供服务端属性查询。
 
-对区域服务，点 **网格、模板与署名…**，选“显式区域网格”，填写来源 CRS、左上原点以及每个真实级别的分辨率、矩阵列数和行数；可指定有效行列与初始定位范围。服务用 512 × 256 图像表示 256 × 128 逻辑像素时，填写**逻辑宽高 256 × 128、服务像素比 2**，地面范围不会翻倍。也可填写 1.5，使相同逻辑瓦片对应 384 × 192 的回图；若任何一边不能精确对应整数像素，则不能使用该配置。可以配置子域和非秘密模板常量；密钥应走连接身份，不填在模板常量中。桌面识别已支持的 PNG、JPEG，不凭后缀猜测。可见来源的署名显示在**画布右下角**；相同文字只显示一次，最后一个来源隐藏或移除后消失。来源链接可在图层信息查看。支持和实测边界见[项目状态](docs/STATUS.md)。
+对区域服务，点 **网格、模板与署名…**，选“显式区域网格”，填写来源 CRS、左上原点以及每个真实级别的分辨率、矩阵列数和行数；可指定有效行列与初始定位范围。服务用 512 × 256 图像表示 256 × 128 逻辑像素时，填写**逻辑宽高 256 × 128、服务像素比 2**，地面范围不会翻倍。也可填写 1.5，使相同逻辑瓦片对应 384 × 192 的回图；若任何一边不能精确对应整数像素，则不能使用该配置。可以配置子域和非秘密模板常量；密钥应走连接身份，不填在模板常量中。选“自动识别”时检查响应和实际编码；也可指定 PNG、APNG、JPEG、WebP、GIF、BMP 或 TIFF/GeoTIFF。可见来源的署名显示在**画布右下角**；相同文字只显示一次，最后一个来源隐藏或移除后消失。来源链接可在图层信息查看。支持和实测边界见[项目状态](docs/STATUS.md)。
 
 ## 加载 WMTS 并查看瓦片属性
 
-在 **WMS/WMTS** 根下新建连接：有 `SERVICE=WMTS` 的 KVP 能力链接或标准 `WMTSCapabilities.xml` 文档按 WMTS 读取；普通未标协议的服务入口分别读取 WMS、WMTS。只有一份可用目录时直接列其图层，两份都可用时会看到 **WMS** 和 **WMTS** 两组。双击可用的 WMTS 图层，或拖入画布。当前能显示服务声明的受支持 PNG、JPEG；同一画布可以叠加其他来源，不会把 WMTS 的矩阵名当成 XYZ 的缩放级。
+在 **WMS/WMTS** 根下新建连接：有 `SERVICE=WMTS` 的 KVP 能力链接或标准 `WMTSCapabilities.xml` 文档按 WMTS 读取；普通未标协议的服务入口分别读取 WMS、WMTS。只有一份可用目录时直接列其图层，两份都可用时会看到 **WMS** 和 **WMTS** 两组。双击可用的 WMTS 图层，或拖入画布。从服务声明中选择核心能解码的栅格格式（例如 PNG、JPEG 或 WebP）；同一画布可以叠加其他来源，不会把 WMTS 的矩阵名当成 XYZ 的缩放级。
 
 需要指定矩阵集、样式或维度时用**选择参数并添加**；服务没有声明维度默认值时须给出显式值。地图显示后，服务若声明点选操作，可用**识别要素**查看对应瓦片内位置的属性。KVP 和 REST 均有受控验证；其他编码、认证及公开服务全范围覆盖不能由本节点推导。
 
@@ -112,11 +112,13 @@ ArcGIS 浏览器登录与下述专有令牌是两条路径。在连接编辑器�
 ## 桌面连接与画布坐标系
 
 - 服务浏览器的**服务类型根**右键“新建连接”固定所属类型；WMS/WMTS 共用一类。空画布、顶部工具栏、主菜单和浏览器标题栏“更多”中的全局新建均允许选择类型，不会因为选中了某个节点就锁定类别。
-- 服务地址按控件宽度逐字符软换行，不要求单词完整，编码原文保持不变；真实内部换行会就地提示，不静默拼接成另一地址。新建和改名均禁止与全部类别的已有连接重名，重复时弹框且保留输入；旧配置不自动删除或改名。新连接保存后自动读取能力并显示结果，不自动添加第一层。连接改名不重新读取，改地址后重新读取；失败可重试、读取可独立停止，不影响地图。保存失败时状态栏持续显示“连接配置未保存”，原因与重试入口在提示中，后台读取或地图刷新不会抹掉它。
+- 服务地址按控件宽度软换行，保留编码原文；地址中的实际换行会提示修正。新建和改名都不能与已有连接重名，重复时保留输入；旧配置不会被自动改名或删除。
+- 新建 WMS、WMTS 或 ArcGIS REST 连接后，工作台自动读目录，不自动加图。只改名不重读，改地址会重新读取；可以停止或重试目录读取，不影响地图。XYZ 没有能力目录，保存或编辑只更新模板配置，添加图层后才请求瓦片。
+- 确认连接编辑会自动保存。写入失败时状态栏持续显示“连接配置未保存”，可查看原因并重试；后台读取或刷新地图不会抹掉提示。
 - 来源请求CRS与画布CRS不同，正式桌面自动使用最佳可用操作重投影实际影像，不改来源请求。优先使用可执行的有定义转换，必要时采用近似并持续显示“近似重投影／精度未知”；首选不可用而使用其它可用操作也明确标识。已知参考、必要分量、资源与取消边界保持，不能变换时不伪造成功。SDK保留Strict默认并提供同样的BestAvailable能力，详见[坐标操作策略](docs/SDK.md#坐标操作策略)。
 - 放大、缩小和平移工具的左键单击均以点击地理位置居中；滚轮继续使用指针锚点，中键只临时拖动平移。切换画布坐标系后，已展开图层的后续默认加入与未展开图层一致；已有来源和已开始拖放的选择保持原快照。
 - 服务返回HTTP成功但地图正文为0字节时，准确提示服务空响应并允许刷新重试，不再误报PNG调用参数错误，也不生成透明图假装成功。合法全透明PNG仍是有效结果；服务端持续不给图像时，客户端不能将其恢复为地图。
-- 浏览器搜索已读取能力中的名称和后代，不为筛选遍历外网。连接、分组、图层、错误等节点具有各自菜单；删除连接需要确认，只删除目录，不移除已加载的来源实例。图层面板菜单按实际实例操作，信息面板跟随被查看实例的状态变化；移除后提示已移除，不跳到其他图层。
+- 浏览器搜索已读取能力中的名称和后代，不为筛选遍历外网。连接、分组、图层、错误等节点具有各自菜单；删除连接需要确认，匿名连接已加载的图层会保留；带身份的连接会撤销其授权，并移除依赖该授权的图层。图层面板菜单按实际实例操作，信息面板跟随被查看实例的状态变化；移除后提示已移除，不跳到其他图层。
 - 右下角按钮和“画布坐标系”动作打开可筛选的大表格，右侧展示完整WKT、原轴／单位和离线适用域。目录加载完成后保留当前所选条目，CRS表格采用连续整行高亮。范围图支持滚轮缩放、左键拖动、双击恢复原始视图；下方完整说明可滚动、选择和复制。应用保留当前地理区域，不改变已加载图层的服务请求CRS；空画布可先选择CRS，无需编造范围。预选不改地图，“确定”在真实准入后才关闭。
 - “管理自定义坐标系”支持命名、新增、复制、编辑、校验、保存和删除；与连接配置隔离的同名`.crs.json`文件保留条目与定义修订。条目切换／新增临时保留各条目的未保存草稿，关闭管理器才丢弃。显式保存独立生效，之后取消选择器不会撤销保存。修改或删除库条目不修改正在使用的旧快照；未知局部参考不按同文本自动关联。
 - “高级显示范围”保留明确范围输入，供确实没有可靠范围或需要精确输入时使用；不再要求日常切换CRS时手填。目录存在或详情可看不代表所有变换可用，缺资源、历元或二维资格仍报告真实原因。
@@ -125,54 +127,13 @@ ArcGIS 浏览器登录与下述专有令牌是两条路径。在连接编辑器�
 
 ## 基础核心构建入口
 
-以下入口构建核心、CRS、HTTP/TLS、WMS及PNG后端，不是地图程序启动方式。需要CMake 3.28及以上、Ninja及约定C++工具链；Windows在已加载MSVC 2022 x64开发环境的终端运行。首次显式准备锁定PROJ/SQLite、网络闭包、Expat和libpng；源包、原始/派生源码、构建和安装留在忽略目录。网络准备额外要求显式提供原生Perl、GNU nm及NASM的绝对工具路径，不自动安装工具、不改系统PATH。下例尖括号是须由调用者填写的工具位置，不是隐含默认值：
+CoreSdk 安装包供独立 C++14 程序以 `find_package(MapWeaver CONFIG REQUIRED)`、`MapWeaver::Core` 接入，无须安装 Qt。产品配置使用调用者明确指定的已准备前缀，不在普通构建中联网寻找 GIS 库。[构建与安装](docs/BUILDING.md)集中给出完整依赖组、Windows/Linux 工具链、构建和测试命令，避免产品说明中的旧命令漏掉新的解码后端。
 
-```text
-cmake -DMAPWEAVER_DEPENDENCY_GROUP=crs -DMAPWEAVER_CONFIGURATION=Release -P dependencies/Prepare.cmake
-cmake -DMAPWEAVER_DEPENDENCY_GROUP=network -DMAPWEAVER_CONFIGURATION=Release "-DMAPWEAVER_PERL_EXECUTABLE=<native-perl-absolute-path>" "-DMAPWEAVER_NM_EXECUTABLE=<gnu-nm-absolute-path>" "-DMAPWEAVER_NASM_EXECUTABLE=<nasm-absolute-path>" -P dependencies/Prepare.cmake
-cmake -DMAPWEAVER_DEPENDENCY_GROUP=wms -DMAPWEAVER_CONFIGURATION=Release -P dependencies/Prepare.cmake
-cmake -DMAPWEAVER_DEPENDENCY_GROUP=pixels -DMAPWEAVER_CONFIGURATION=Release "-DMAPWEAVER_PERL_EXECUTABLE=<native-perl-absolute-path>" "-DMAPWEAVER_NM_EXECUTABLE=<gnu-nm-absolute-path>" "-DMAPWEAVER_NASM_EXECUTABLE=<nasm-absolute-path>" -P dependencies/Prepare.cmake
-cmake -DMAPWEAVER_DEPENDENCY_GROUP=warp -DMAPWEAVER_CONFIGURATION=Release -P dependencies/Prepare.cmake
-cmake -S . -B build/core -G Ninja -DCMAKE_BUILD_TYPE=Release -DMAPWEAVER_DEPENDENCY_PREFIX="$PWD/.local/deps/product/Release" -DMAPWEAVER_BUILD_GUI=OFF -DMAPWEAVER_BUILD_TESTS=OFF -DMAPWEAVER_BUILD_EXAMPLES=OFF
-cmake --build build/core
-cmake --install build/core --prefix out/sdk --component CoreSdk
-```
-
-普通配置/构建不下载依赖；关闭GUI/测试/示例后不需要Qt、Catch2、Python或Perl。Linux网络准备改为显式提供`MAPWEAVER_OPENSSL_TARGET`和`MAPWEAVER_OBJCOPY_EXECUTABLE`，不用Windows NASM参数；该入口保留但尚未实际验收，不据此声称Linux已可构建。
-
-安装后的调用者以`find_package(MapWeaver CONFIG REQUIRED)`和`MapWeaver::Core`接入，显式配置安装前缀；线程、PROJ/SQLite、私有curl/OpenSSL/zlib、Expat、libpng及GDAL私有后端静态链接闭包随包导出；后端内部C++17不提升核心调用者要求。向`RuntimeOptions`提供`share/mapweaver/`的显式绝对UTF-8资源目录后，可在[MapSession](include/mapweaver/MapSession.h)调用`ResolveCrs()`，通过类型化结果取得可保留的[CrsSnapshot](include/mapweaver/CrsSnapshot.h)；不搜索其他GIS、用户目录或环境资源，不自动补高度/历元。未知局部参考不凭名称自动关联；场景分别处理无损Direct与需要客户端warp的输入，不提供公开裸点转换API。已实现路径、自动采样与GUI等剩余边界见项目状态。
-
-同一会话可调用`DiscoverWms()`获取[WmsSourceSnapshot](include/mapweaver/WmsSourceSnapshot.h)，由[WmsLayerSelection](include/mapweaver/WmsLayerSelection.h)明确选择真实图层、缺省或命名样式、格式和请求CRS，再通过`Runtime::CreateLayerSource()`建立独立[LayerSource](include/mapweaver/LayerSource.h)。发现不改地图代，不自动发GetMap；同组合可建不同实例，新发现不改旧来源。保留全部真实格式候选，但A当前只接纳PNG来源。`GetDiagnostics()`提供有界类型化处理记录，`WmsLayerInfo::GetCrsIdentifiers()`读取有效继承的共享有序列表；任务成功不表示所有图层/样式/CRS组合可用，创建来源仍检查`metadataStatus`及必要维度/范围。地图服务兼容性优先：按服务实际声明使用HTTP/HTTPS操作地址，普通跳转允许两种协议互转，不因HTTPS转HTTP拒绝来源、不静默改写为另一协议或额外弹窗。`allowHttp`仅控制调用者直接提供的HTTP入口，不限制后续操作地址和跳转。缺必要维度缺省、矛盾地址及无法解释的CRS仍明确失败。已知但未实现的`xml:base`语义明确拒绝，不忽略后请求错误地址；场景已接无损Direct和客户端Warp；目前匿名 WMS 和常用 XYZ 瓦片均有静态 PNG 图像路径。
-
-在[SceneSpec](include/mapweaver/SceneSpec.h)提交完整目标及底到顶实例后，`ApplyScene()`逐可见实例真实GetMap；同步拒绝不换代或修改旧配置，隐藏项不发请求。核心通过libpng/zlib解释静态8位RGB/RGBA及可解释sRGB，在线性预乘域合成；[FrameSnapshot](include/mapweaver/FrameSnapshot.h)按需提供非预乘sRGB RGBA8、线性预乘Float32和独立白底，未生成格式明确失败。合法透明、空可见场景、独立失败的Partial及全失败分别表达，不用旧图填新缺口。`Refresh()`重新获取最后已接收场景，旧读取不能满足新代；帧及其网格/来源可在关闭后继续只读并持续归属原账本。空会话仍可异步关闭；没有场景时`Refresh()`明确返回`NoScene`，不伪造成功任务。通知接入及寿命前置条件见公开头文件；核心不拥有宿主事件循环。公共WMS发现已有受控HTTPS及移位SDK证据，但它不是地图、GUI或公开服务全范围兼容的证明。
-
-测试仍独立准备Catch2；网络测试还需显式选择正式网络准备留下的bootstrap，准备**未做产品适配的宿主参考库**与固定OpenSSL证书生成工具，它们不安装到CoreSdk。PowerShell示例：
-
-```text
-cmake -DMAPWEAVER_CONFIGURATION=Release -P tests/dependencies/Prepare.cmake
-$bootstrap = (Get-Content .local/deps/network-Release-bootstrap.txt -Raw).Trim()
-cmake -DMAPWEAVER_TEST_DEPENDENCY_GROUP=network -DMAPWEAVER_CONFIGURATION=Release "-DMAPWEAVER_NETWORK_BOOTSTRAP=$bootstrap" -P tests/dependencies/Prepare.cmake
-cmake --preset win-core "-DPython3_EXECUTABLE=<python-3.12-or-later-absolute-path>" "-DMAPWEAVER_TEST_PERL=<native-perl-absolute-path>"
-cmake --build --preset win-core
-ctest --preset win-core
-```
-
-测试临时生成独立信任根/密钥和动态本地端口，经同一正式资源接口验证，不安装系统CA。固定便携工具的实际来源及校验方式见[参考研究](docs/RESEARCH.md)，不要求把某个本机安装位置写入预设。本文`$PWD`/`$bootstrap`由当前shell展开，不是提交的本机路径。
-
-实际接入证据仅覆盖当前固定依赖/工具链/配置组合，不代表可以与宿主任意其他版本依赖混用或已经具备稳定ABI。
+从代码入手可先看[公开 WMS 示例](examples/wms_view/main.cpp)或[公开 ArcGIS 示例](examples/arcgis_view/main.cpp)。[SDK 指南](docs/SDK.md)讲解如何从能力快照创建来源、在同一画布叠加和刷新、区分完整与部分帧，并在异步关闭后保留结果。
 
 ## 正式应用构建入口
 
-GUI单独采用C++17和动态Qt6.12.0 Core/Gui/Widgets；不向CoreSdk传播Qt或更高语言要求。显式准备保留固定源包与独立暂存，QtTest从同一次构建、同一Core库身份发布到测试前缀，不进入应用运行时；普通应用配置/构建在关闭测试后不查找QtTest/Catch2/Python。显式Qt源码准备仍需上游构建工具，包括Python3。以下在已加载约定开发环境且已完成前述核心依赖准备的终端运行：
-
-```powershell
-cmake -DMAPWEAVER_DEPENDENCY_GROUP=gui -DMAPWEAVER_CONFIGURATION=Release -P dependencies/Prepare.cmake
-cmake -DMAPWEAVER_TEST_DEPENDENCY_GROUP=gui -DMAPWEAVER_CONFIGURATION=Release -P tests/dependencies/Prepare.cmake
-cmake --preset win-gui
-cmake --build --preset win-gui
-ctest --preset win-gui --output-on-failure --no-tests=error
-cmake --install .local/build/win-gui --prefix out/application --component Application
-```
+官方工作台采用 C++17、动态 Qt Core/Gui/Widgets，与 SDK 分组件安装。按[不带测试的正式构建](docs/BUILDING.md#不带测试的正式构建)生成并安装 `Application`；开发者验证另见[测试依赖与全量验证](docs/BUILDING.md#测试依赖与全量验证)。普通用户无需 Qt SDK、QtTest 或源码准备工具。
 
 安装目标为`bin/MapWeaver`（Windows带`.exe`），正常参数`--config <file>`指定连接目录文件，`--resources <directory>`覆盖安装布局中的固定资源位置。缺配置不在启动时自动创建；确认新建/编辑连接即保存，也可通过文件菜单明确保存。损坏/未知结构、写锁冲突和外部变更不能自动覆盖，保存失败时保留“仅当前会话”状态。目录只保存连接值，不改已创建的核心来源，也不保存图像或能力缓存。
 

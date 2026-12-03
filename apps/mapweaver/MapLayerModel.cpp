@@ -61,7 +61,7 @@ QVariant MapLayerModel::data(const QModelIndex& index, const int role) const
     {
         const auto* selection = layer.source->GetWmsSelection();
         auto summary = selection ? QStringLiteral("请求Name：%1\nSTYLES=%2\nFormat：%3\n来源请求CRS：%4").arg(QString::fromStdString(selection->source->GetLayers()[selection->layerId - 1].name), QString::fromStdString(selection->styleName), QString::fromStdString(selection->format), QString::fromStdString(selection->crsIdentifier))
-                                 : QStringLiteral("%1\nFormat：%2\n来源请求CRS：%3").arg(layer.source->GetKind() == LayerSourceKind::ArcGisRest ? QStringLiteral("ArcGIS REST") : layer.source->GetKind() == LayerSourceKind::Wmts ? QStringLiteral("WMTS 瓦片") : QStringLiteral("XYZ 瓦片"), layer.source->GetFormat().empty() ? QStringLiteral("自动（PNG / JPEG）") : QString::fromStdString(layer.source->GetFormat()), QString::fromStdString(layer.source->GetCrs()->GetDefinition().text));
+                                 : QStringLiteral("%1\nFormat：%2\n来源请求CRS：%3").arg(layer.source->GetKind() == LayerSourceKind::ArcGisRest ? QStringLiteral("ArcGIS REST") : layer.source->GetKind() == LayerSourceKind::Wmts ? QStringLiteral("WMTS 瓦片") : QStringLiteral("XYZ 瓦片"), layer.source->GetFormat().empty() ? QStringLiteral("自动识别") : QString::fromStdString(layer.source->GetFormat()), QString::fromStdString(layer.source->GetCrs()->GetDefinition().text));
         if (selection)
         {
             const auto& dimensions = selection->source->GetLayers()[selection->layerId - 1].dimensions;

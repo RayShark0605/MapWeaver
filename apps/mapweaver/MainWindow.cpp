@@ -430,7 +430,7 @@ MainWindow::MainWindow(std::shared_ptr<Runtime> inputRuntime, std::shared_ptr<Ma
     connect(exit, &QAction::triggered, this, &QWidget::close);
     connect(discoverAction, &QAction::triggered, this, [this]
             {
-                const auto context = browserModel->DescribeItem(BrowserSourceIndex(browser->currentIndex()));
+                const auto context = BrowserActionContext(BrowserSourceIndex(browser->currentIndex()));
                 ExecuteBrowserCommand(context.isLoading ? BrowserCommand::Stop : BrowserCommand::Connect, context);
                 UpdateBrowserSelection();
             });
@@ -470,6 +470,7 @@ MainWindow::MainWindow(std::shared_ptr<Runtime> inputRuntime, std::shared_ptr<Ma
             {
                 ShowLayerInformation(layerModel->GetInstanceId(layerView->currentIndex()));
             });
+    connect(controller, &MapController::AccessWaitChanged, this, &MainWindow::UpdateBrowserSelection);
     connect(controller, &MapController::StateChanged, this, [this]
     {
         statusNotice.clear();
@@ -548,16 +549,18 @@ MainWindow::MainWindow(std::shared_ptr<Runtime> inputRuntime, std::shared_ptr<Ma
     }
     const auto loaded = store.Load(configPath);
     const auto customLoaded = customLibrary->Load(configPath);
-    if (!customLoaded.IsSuccess())
-    {
-        ShowNotice(customLoaded.diagnostic);
-    }
     const auto proxyLoaded = proxyStore.Load(configPath);
+    QStringList readErrors;
+    if (!customLoaded.IsSuccess()) { readErrors << customLoaded.diagnostic; }
+    if (!proxyLoaded.IsSuccess()) { readErrors << proxyLoaded.diagnostic; }
+    settingsReadDiagnostic = readErrors.join(QLatin1Char('\n'));
     RebuildConnections();
     UpdateStoreStatus(loaded);
-    if (!proxyLoaded.IsSuccess())
+    if (!readErrors.isEmpty())
     {
-        ShowNotice((loaded.IsSuccess() ? QString() : loaded.diagnostic + QStringLiteral(" · ")) + proxyLoaded.diagnostic);
+        // 既在打开窗口时直接说明原因，也用常驻指示保留诊断，供后续地图消息出现后查阅。
+        if (!loaded.IsSuccess()) { readErrors.prepend(loaded.diagnostic); }
+        ShowNotice(readErrors.join(QStringLiteral(" · ")));
     }
     UpdateMapActions();
 }
@@ -646,7 +649,6 @@ void MainWindow::CaptureBrowserState()
     browserExpanded.clear();
     const auto selected = BrowserSourceIndex(browser->currentIndex());
     browserSelected = browserModel->DescribeItem(selected);
-    browserSelectedSource = browserModel->GetSource(browserSelected.connectionId);
     browserScroll = browser->verticalScrollBar()->value();
     const auto capture = [&](const auto& self, const QModelIndex& parent) -> void
     {
@@ -656,12 +658,21 @@ void MainWindow::CaptureBrowserState()
             if (browser->isExpanded(BrowserViewIndex(index)))
             {
                 const auto context = browserModel->DescribeItem(index);
-                browserExpanded.push_back({context, browserModel->GetSource(context.connectionId)});
+                browserExpanded.push_back(context);
             }
             self(self, index);
         }
     };
     capture(capture, {});
+}
+BrowserItemContext MainWindow::BrowserActionContext(const QModelIndex& sourceIndex) const
+{
+    auto context = browserModel->DescribeItem(sourceIndex);
+    if (!context.isLoading && (context.kind == BrowserNodeKind::Connection || context.isArcResource || context.kind == BrowserNodeKind::Failure))
+    {
+        context.isLoading = controller->IsCatalogWaitingForAccess(context.connectionId, context.arcUrl);
+    }
+    return context;
 }
 void MainWindow::RestoreBrowserState()
 {
@@ -674,31 +685,18 @@ void MainWindow::RestoreBrowserState()
         }
         browserInitialized = true;
     }
-    const auto restore = [&](const BrowserItemContext& context, const std::shared_ptr<const WmsSourceSnapshot>& source) -> QModelIndex
-    {
-        if (context.kind == BrowserNodeKind::Root)
-        {
-            return browserModel->index(GetConnectionRoot(context.rootProtocol), 0);
-        }
-        if (context.kind == BrowserNodeKind::Connection || (context.layerId && !context.isWmts && !context.isArcLayer && source && browserModel->GetSource(context.connectionId) == source))
-        {
-            return browserModel->FindLayerIndex(context.connectionId, context.layerId);
-        }
-        return {};
-    };
     for (const auto& entry : browserExpanded)
     {
-        const auto source = restore(entry.first, entry.second);
+        const auto source = browserModel->RestorePosition(entry);
         if (source.isValid())
         {
             browser->expand(BrowserViewIndex(source));
         }
     }
-    const auto selected = restore(browserSelected, browserSelectedSource);
+    const auto selected = browserModel->RestorePosition(browserSelected);
     browser->setCurrentIndex(BrowserViewIndex(selected));
     browser->verticalScrollBar()->setValue(browserScroll);
     browserExpanded.clear();
-    browserSelectedSource.reset();
     restoringBrowser = false;
     UpdateBrowserSelection();
 }
@@ -708,7 +706,7 @@ void MainWindow::EnsureConnectionDiscovered(const QModelIndex& index)
     {
         return;
     }
-    const auto context = browserModel->DescribeItem(BrowserSourceIndex(index));
+    const auto context = BrowserActionContext(BrowserSourceIndex(index));
     if (context.isArcResource && context.backendSupported && !context.hasSource && !context.isLoading && context.status.GetCode() == StatusCode::NotReady)
     {
         controller->DiscoverArcResource(context.connectionId, context.arcUrl);
@@ -943,10 +941,16 @@ void MainWindow::UpdateStoreStatus(const StoreResult& result)
 {
     setWindowTitle(QStringLiteral("MapWeaver[*]"));
     setWindowModified(store.IsDirty());
-    const bool needsAttention = !result.IsSuccess() || store.IsDirty();
-    connectionStoreStatus->setVisible(needsAttention);
-    connectionStoreStatus->setText(needsAttention ? store.IsDirty() ? QStringLiteral("连接配置未保存") : QStringLiteral("连接配置异常") : QString());
-    connectionStoreStatus->setToolTip(needsAttention ? (result.IsSuccess() ? QStringLiteral("连接目录尚未保存。") : result.diagnostic) + QStringLiteral("\n未保存的修改仅在当前会话中有效；可通过“文件 → 保存连接配置”重试。") : QString());
+    const bool connectionNeedsAttention = !result.IsSuccess() || store.IsDirty();
+    QStringList diagnostics;
+    if (connectionNeedsAttention)
+    {
+        diagnostics << (result.IsSuccess() ? QStringLiteral("连接目录尚未保存。") : result.diagnostic) + QStringLiteral("\n未保存的修改仅在当前会话中有效；可通过“文件 → 保存连接配置”重试。");
+    }
+    if (!settingsReadDiagnostic.isEmpty()) { diagnostics << settingsReadDiagnostic; }
+    connectionStoreStatus->setVisible(!diagnostics.isEmpty());
+    connectionStoreStatus->setText(store.IsDirty() ? QStringLiteral("连接配置未保存") : !settingsReadDiagnostic.isEmpty() ? QStringLiteral("配置读取异常") : connectionNeedsAttention ? QStringLiteral("连接配置异常") : QString());
+    connectionStoreStatus->setToolTip(diagnostics.join(QLatin1Char('\n')));
     ShowNotice(!result.IsSuccess() ? result.diagnostic : store.IsDirty() ? QStringLiteral("仅当前会话：连接目录尚未保存。")
                                                                    : result.persisted  ? QStringLiteral("连接目录已保存。")
                                                                                        : QStringLiteral("连接目录尚未创建；明确保存后才会创建。"));
@@ -1001,7 +1005,7 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 void MainWindow::UpdateBrowserSelection()
 {
     const auto index = BrowserSourceIndex(browser->currentIndex());
-    const auto context = browserModel->DescribeItem(index);
+    const auto context = BrowserActionContext(index);
     const bool connection = !closing && context.kind == BrowserNodeKind::Connection;
     editConnectionAction->setEnabled(connection);
     removeConnectionAction->setEnabled(connection);
@@ -1040,11 +1044,12 @@ void MainWindow::UpdateMapActions()
     mapCrsDisplayName = crsName;
     UpdateCrsButtonLabel();
     mapCrs->setEnabled(active);
-    mapProgress->setVisible(active && controller->GetWorkState() == MapWorkState::Loading);
+    const bool waitingForAccess = controller->IsMapWaitingForAccess();
+    mapProgress->setVisible(active && (work == MapWorkState::Loading || waitingForAccess));
     zoomInAction->setEnabled(active && controller->CanNavigate());
     zoomOutAction->setEnabled(active && controller->CanNavigate());
     refreshAction->setEnabled(active && scene && !controller->GetPhysicalSize().isEmpty());
-    const bool canCancel = active && (work == MapWorkState::Loading || controller->HasPendingNavigation());
+    const bool canCancel = active && (work == MapWorkState::Loading || controller->HasPendingNavigation() || waitingForAccess);
     cancelAction->setVisible(canCancel);
     cancelAction->setEnabled(canCancel);
     fullExtentAction->setEnabled(active && scene && !scene->layers.empty());
@@ -1308,7 +1313,7 @@ void MainWindow::ShowBrowserMenu(const QModelIndex& index, const QPoint& positio
     {
         return;
     }
-    const auto context = browserModel->DescribeItem(BrowserSourceIndex(index));
+    const auto context = BrowserActionContext(BrowserSourceIndex(index));
     QMenu menu(this);
     for (const auto& action : GetBrowserActions(context))
     {
@@ -1331,7 +1336,7 @@ void MainWindow::ExecuteBrowserCommand(const BrowserCommand command, const Brows
         ShowNotice(QStringLiteral("操作对象已改变，请重新选择。"));
         return;
     }
-    const auto current = browserModel->DescribeItem(index);
+    const auto current = BrowserActionContext(index);
     const auto actions = GetBrowserActions(current);
     if (std::none_of(actions.begin(), actions.end(), [command](const BrowserAction& action)
                      {
@@ -1428,7 +1433,7 @@ void MainWindow::ExecuteBrowserCommand(const BrowserCommand command, const Brows
 }
 void MainWindow::ActivateBrowserItem(const QModelIndex& index)
 {
-    const auto context = browserModel->DescribeItem(BrowserSourceIndex(index));
+    const auto context = BrowserActionContext(BrowserSourceIndex(index));
     if (context.kind == BrowserNodeKind::Layer || (context.kind == BrowserNodeKind::Connection && context.rootProtocol == ConnectionProtocol::Xyz))
     {
         ExecuteBrowserCommand(BrowserCommand::AddLayer, context);

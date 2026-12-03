@@ -317,7 +317,7 @@ int RunGifBmpConsumer(const std::string& directory, const std::string& origin)
         selection.format = gif ? "image/gif" : "image/bmp";
         selection.crsIdentifier = "EPSG:3857";
         const auto source = maps.runtime->CreateLayerSource(selection);
-        if (!source.IsSuccess() || !Good(maps.Draw({*source.GetValue()}), *source.GetValue(), gif ? "static87.gif" : "top-down.bmp"))
+        if (!source.IsSuccess() || !Good(maps.Draw({*source.GetValue()}), *source.GetValue(), gif ? "static87.gif" : "table32.bmp"))
         {
             return 230;
         }

@@ -60,6 +60,7 @@ private:
     void ActivateBrowserItem(const QModelIndex& index);
     QModelIndex BrowserSourceIndex(const QModelIndex& index) const;
     QModelIndex BrowserViewIndex(const QModelIndex& index) const;
+    BrowserItemContext BrowserActionContext(const QModelIndex& sourceIndex) const;
     void CaptureBrowserState();
     void RestoreBrowserState();
     void EnsureConnectionDiscovered(const QModelIndex& index);
@@ -108,8 +109,7 @@ private:
     bool browserInitialized = false;
     int browserScroll = 0;
     BrowserItemContext browserSelected;
-    std::shared_ptr<const WmsSourceSnapshot> browserSelectedSource;
-    std::vector<std::pair<BrowserItemContext, std::shared_ptr<const WmsSourceSnapshot>>> browserExpanded;
+    std::vector<BrowserItemContext> browserExpanded;
     MapLayerModel* layerModel = nullptr;
     MapController* controller = nullptr;
     MapWidget* map = nullptr;
@@ -122,6 +122,7 @@ private:
     QToolButton* mapStatusDetails = nullptr;
     QPlainTextEdit* statusReport = nullptr;
     QLabel* connectionStoreStatus = nullptr;
+    QString settingsReadDiagnostic; ///< 本次启动未能载入的其他配置；保存连接目录不会修复这些独立文件。
     QLabel* mapCoordinates = nullptr;
     QToolButton* mapCrs = nullptr;
     QString mapCrsDisplayName;

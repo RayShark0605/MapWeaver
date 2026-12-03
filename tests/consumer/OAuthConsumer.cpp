@@ -104,6 +104,11 @@ int RunOAuthRenewalConsumer(const std::string& directory, const std::string& bas
     registration.issuer = base + "/oauth-fixture";
     registration.authorizationEndpoint = registration.issuer + "/authorize?tenant=Arc%2BGIS";
     registration.tokenEndpoint = registration.issuer + "/token?tenant=Arc%2BGIS";
+    if (scenario == "rotate")
+    {
+        // HTTPS 的协议名不区分大小写；首登与原图续期都应给同一个已登记的 TLS 端点。
+        registration.tokenEndpoint.replace(0, 5, "HTTPS");
+    }
     registration.clientId = "installed-public-client";
     registration.authorizationScope = "map.read";
     registration.allowEphemeralPort = true;

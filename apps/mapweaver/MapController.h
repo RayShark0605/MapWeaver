@@ -50,6 +50,7 @@ class MapController final : public QObject
 {
     Q_OBJECT
 public:
+    /** @brief 借用此窗口的专属身份管理器；替换、显式解绑或关闭时撤销旧续期和等待意图。 */
     void SetConnectionAccessManager(ConnectionAccessManager* manager);
     void DropRevokedLayers();
     MapController(std::shared_ptr<Runtime> runtime, std::shared_ptr<MapSession> session, ServiceBrowserModel* browser = nullptr, QObject* parent = nullptr);
@@ -96,9 +97,11 @@ public:
     Status DiscoverArcResource(const QUuid& connectionId, const QString& resourceUrl); ///< 只读取已在树中定位的目录/服务，不枚举后代。
     Status CancelArcResource(const QUuid& connectionId, const QString& resourceUrl);
     bool IsDiscovering(const QUuid& connectionId) const; ///< 此连接是否仍持有GUI可发布的读取，不表示整个Runtime忙碌。
+    bool IsCatalogWaitingForAccess(const QUuid& connectionId, const QString& resourceUrl) const; ///< 只检查该目录节点等待续期的读取意图，不将同连接的地图或其他目录算入。
+    bool IsMapWaitingForAccess() const; ///< 地图更新或加入 XYZ 正在等连接身份；仍可单独取消，不冒充已经开始新一代出图。
     /** @brief 仅撤销此连接读取/发布；不影响地图，不把Cancel返回当作后台静止。 */
     Status CancelDiscovery(const QUuid& connectionId);
-    /** @brief 先撤GUI访问/新命令并取消所持任务；不等待，dispatcher仍由本对象持有。 */
+    /** @brief 先撤GUI访问/新命令并取消所持任务；可重复调用，不等待，dispatcher仍由本对象持有。 */
     void PrepareClose();
 
     const SceneSpec* GetScene() const noexcept; ///< 已接收完整场景借用，下一次控制修改后应重新取得。
@@ -119,6 +122,7 @@ public:
 signals:
     void SceneChanged();
     void StateChanged();
+    void AccessWaitChanged(); ///< 目录或地图等待身份的操作已改变，更新对应停止入口。
     void NavigationCanceled(); ///< 非导航命令/尺寸改变/拒绝时，控件结束旧手势，不由晚到帧触发。
     void CanvasCrsChangeFinished(std::uint64_t revision, const Status& status); ///< 真实范围解释及场景准入结果，不是最终地图帧成功。
 
@@ -129,14 +133,16 @@ signals:
     {
         Layers, Viewport, Initial, Explicit, Navigation, History
     };
-    Status Submit(SceneSpec scene, double viewDevicePixelRatio, ViewOrigin origin = ViewOrigin::Layers, int visitedIndex = -1);
+    Status Submit(SceneSpec scene, double viewDevicePixelRatio, ViewOrigin origin = ViewOrigin::Layers, int visitedIndex = -1, std::uint64_t canvasRevision = 0);
+    Status SubmitReady(SceneSpec scene, double viewDevicePixelRatio, ViewOrigin origin, int visitedIndex);
+    void FinishEmptyMapWait(MapWorkState terminal);
     void DiscardNavigation();
     void DiscardBounds();
     void DiscardCanvasCrs();
     Status Reject(const Status& status);
     bool AwaitRenewal(const ConnectionRecord& record, const QString& intent, std::function<void()> resume);
     bool CancelDeferred(const QUuid& revision, const QString& intent);
-    std::optional<Status> PrepareSceneAccess(const SceneSpec& scene, std::function<void()> resume);
+    std::optional<Status> PrepareSceneAccess(const SceneSpec& scene, const QString& intent, std::function<void()> resume);
     Status RequestBounds(const std::vector<std::shared_ptr<const LayerSource>>& sources);
     void PollOutcomes();
 };

@@ -24,6 +24,7 @@ struct RasterLayout
     Pixel transparentColor{{0, 0, 0, 0}};
     bool explicitSrgb = false;
     bool preview = false;
+    bool useThreeBmpMasks = false;
 };
 Status Invalid(const char* message)
 {
@@ -50,7 +51,11 @@ Pixel PaletteColor(const std::uint8_t* palette, const std::size_t index, const s
     const auto* color = palette + 3 * index;
     return {{color[0], color[1], color[2], alpha}};
 }
-Status SkipGifBlocks(const std::uint8_t* bytes, const std::size_t size, std::size_t& position, const WorkContext& context, const std::uint64_t maxPayload = std::numeric_limits<std::uint64_t>::max())
+Status GifTraversalLimit()
+{
+    return Status::Error(StatusCode::ResourceExhausted, OperationStage::Processing, "GIF 图像、扩展或数据子块超过结构遍历预算");
+}
+Status SkipGifBlocks(const std::uint8_t* bytes, const std::size_t size, std::size_t& position, std::uint32_t& remainingNodes, const WorkContext& context, const std::uint64_t maxPayload = std::numeric_limits<std::uint64_t>::max())
 {
     unsigned blocks = 0;
     std::uint64_t payload = 0;
@@ -65,6 +70,11 @@ Status SkipGifBlocks(const std::uint8_t* bytes, const std::size_t size, std::siz
         {
             return Status::Ok();
         }
+        if (!remainingNodes)
+        {
+            return GifTraversalLimit();
+        }
+        remainingNodes--;
         if (!Fits(position, count, size))
         {
             break;
@@ -99,12 +109,19 @@ Status ReadGifLayout(const std::uint8_t* bytes, const std::size_t size, const st
     position += 3 * numGlobal;
     bool hasTransparency = false, hasImage = false;
     std::uint8_t transparentIndex = 0;
+    // 头后的内容块（含文件尾）及每个非空数据子块各计一项；所有帧共用限额。
+    auto remainingNodes = limits.numTraversalNodes;
     while (position < size)
     {
         if (context.IsStopRequested())
         {
             return context.GetStopStatus();
         }
+        if (!remainingNodes)
+        {
+            return GifTraversalLimit();
+        }
+        remainingNodes--;
         const auto marker = bytes[position++];
         if (marker == 0x3B)
         {
@@ -134,8 +151,13 @@ Status ReadGifLayout(const std::uint8_t* bytes, const std::size_t size, const st
             }
             if (extension == 0xFF && Fits(position, 12, size) && bytes[position] == 11 && std::memcmp(bytes + position + 1, "ICCRGBG1012", 11) == 0)
             {
+                if (!remainingNodes)
+                {
+                    return GifTraversalLimit();
+                }
+                remainingNodes--; // 同普通应用扩展一样计入标识子块。
                 position += 12;
-                const auto profile = SkipGifBlocks(bytes, size, position, context, limits.numIccBytes);
+                const auto profile = SkipGifBlocks(bytes, size, position, remainingNodes, context, limits.numIccBytes);
                 if (!profile.IsSuccess())
                 {
                     return profile;
@@ -201,13 +223,21 @@ Status ReadGifLayout(const std::uint8_t* bytes, const std::size_t size, const st
         {
             return Invalid("GIF 包含未识别的内容块");
         }
-        const auto skipped = SkipGifBlocks(bytes, size, position, context);
+        const auto skipped = SkipGifBlocks(bytes, size, position, remainingNodes, context);
         if (!skipped.IsSuccess())
         {
             return skipped;
         }
     }
     return Invalid("GIF 缺少文件终止符");
+}
+std::uint32_t RightAlignMask(std::uint32_t mask)
+{
+    while (mask && !(mask & 1u))
+    {
+        mask >>= 1;
+    }
+    return mask;
 }
 Status ReadBmpMasks(const std::uint8_t* bytes, const std::size_t size, const std::uint32_t bits, const bool alphaRequired, bool& hasAlpha)
 {
@@ -233,11 +263,7 @@ Status ReadBmpMasks(const std::uint8_t* bytes, const std::size_t size, const std
             return Invalid("BMP 通道掩码重叠或超出像元位宽");
         }
         used |= mask;
-        std::uint32_t shifted = mask;
-        while (!(shifted & 1u))
-        {
-            shifted >>= 1;
-        }
+        const auto shifted = RightAlignMask(mask);
         if ((shifted & (shifted + 1u)) != 0)
         {
             return Invalid("BMP 通道掩码不连续");
@@ -406,7 +432,28 @@ Status ReadBmpLayout(const std::uint8_t* bytes, const std::size_t size, const st
         {
             return Unsupported("BMP 掩码只接受受支持的 16 或 32 位像元");
         }
-        const auto available = header == 40 ? pixelStart - 54u : header - 40u;
+        auto available = header == 40 ? pixelStart - 54u : header - 40u;
+        if (header == 40)
+        {
+            const auto maskBytes = compression == 6 ? 16u : 12u;
+            if (available < maskBytes || numColors > (available - maskBytes) / 4)
+            {
+                return Invalid("BMP 位掩码或声明的优化调色表超出像素偏移");
+            }
+            if (compression == 3 && available >= 16)
+            {
+                // 40 字节 BI_BITFIELDS 标准只声明三个 RGB 掩码，后面可有优化调色表或间隔。
+                // 无表时保留已支持的旧式合法第四掩码；不能作 alpha 的间隔不参与颜色解释。
+                const auto fourth = U32(bytes + 66);
+                const auto shifted = RightAlignMask(fourth);
+                const auto rgb = U32(bytes + 54) | U32(bytes + 58) | U32(bytes + 62);
+                if (numColors || (fourth & rgb) || (bits < 32 && (fourth >> bits)) || (shifted & (shifted + 1u)))
+                {
+                    available = 12;
+                    layout.useThreeBmpMasks = fourth != 0;
+                }
+            }
+        }
         const auto status = ReadBmpMasks(bytes + 54, available, bits, compression == 6, hasAlpha);
         if (!status.IsSuccess())
         {
@@ -536,7 +583,32 @@ Output Decode(const MapWeaverWuffsFormat format, const std::uint8_t* bytes, cons
         {
             return static_cast<const WorkContext*>(cookie)->IsStopRequested();
         };
-        const MapWeaverWuffsReadState state{bytes, layout.numInputBytes, width, height, layout.left, layout.top, layout.width, layout.height, image->pixels.data(), numPixelBytes, scratch.data(), scratch.size() * sizeof(std::max_align_t), const_cast<WorkContext*>(&context), stopped};
+        // Wuffs 对 40 字节头按像素偏移猜测有无第四掩码。仅在确需消歧时，将三项已有字段
+        // 作为等价的 52 字节头提交；不改图像字节、调色表或原输入。临时副本也归入当前账本。
+        AllocationLease inputLease;
+        std::vector<std::uint8_t> explicitMasks;
+        if (layout.useThreeBmpMasks)
+        {
+            const auto reserved = ledger.TryReserve(layout.numInputBytes);
+            if (!reserved.IsSuccess())
+            {
+                return Output::Failure(reserved.GetStatus());
+            }
+            inputLease = *reserved.GetValue();
+            explicitMasks.reserve(layout.numInputBytes);
+            for (std::size_t offset = 0; offset < layout.numInputBytes;)
+            {
+                if (context.IsStopRequested())
+                {
+                    return Output::Failure(context.GetStopStatus());
+                }
+                const auto count = std::min<std::size_t>(65536, layout.numInputBytes - offset);
+                explicitMasks.insert(explicitMasks.end(), bytes + offset, bytes + offset + count);
+                offset += count;
+            }
+            explicitMasks[14] = 52;
+        }
+        const MapWeaverWuffsReadState state{explicitMasks.empty() ? bytes : explicitMasks.data(), layout.numInputBytes, width, height, layout.left, layout.top, layout.width, layout.height, image->pixels.data(), numPixelBytes, scratch.data(), scratch.size() * sizeof(std::max_align_t), const_cast<WorkContext*>(&context), stopped};
         const auto result = MapWeaverWuffsRead(format, &state);
         if (result == MapWeaverWuffsStopped || context.IsStopRequested())
         {

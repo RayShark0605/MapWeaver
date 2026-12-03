@@ -65,6 +65,7 @@ public:
     QString GetSummary(const QModelIndex& index) const; ///< 普通文本，不作为HTML执行。
     BrowserItemContext DescribeItem(const QModelIndex& index) const;              ///< 复制当前节点类型、状态和身份，不借用节点。
     QModelIndex FindIndex(const BrowserItemContext& context) const;               ///< 过期或类型不符返回无效索引，绝不回退到当前行。
+    QModelIndex RestorePosition(const BrowserItemContext& context) const;         ///< 仅在目录重置后恢复视图：连接按标识，子项只接受被保留的原节点。不能用于执行旧命令。
     bool MatchesFilter(const QModelIndex& index, const QString& text) const;      ///< 直接检查只读能力子树，包含尚未展开的图层。
     QModelIndex FindLayerIndex(const QUuid& connectionId, std::uint64_t layerId); ///< 仅恢复GUI位置；0表示连接，图层路径按需展开，不授予旧命令身份。
     /** @return 本模型来源/图层仍有效的拖放选择快照；不随默认CRS改变，不信任外部序列化参数。 */
@@ -74,7 +75,6 @@ public:
 private:
     struct Private;
     std::unique_ptr<Private> state;
-    void Rebuild();
     QModelIndex ConnectionIndex(const QUuid& connectionId) const;
     QModelIndex ArcResourceIndex(const QUuid& connectionId, const QString& url) const;
     void ClearBranch(const QModelIndex& index);

@@ -69,7 +69,7 @@ Result<std::array<double, 2>> GetPixelCenter(const PixelGrid& grid, const std::u
     return Result<std::array<double, 2>>::Success(MapBoundary(grid, static_cast<double>(column) + 0.5, static_cast<double>(row) + 0.5));
 }
 
-Result<DirectGridPlan> DirectGridPlan::Build(const CrsSnapshot& sourceCrs, const ViewSpec& targetView)
+Result<DirectGridPlan> DirectGridPlan::Build(const CrsSnapshot& sourceCrs, const ViewSpec& targetView, const bool requireExactImageGrid)
 {
     if (!targetView.crs || !ValidatePixelGrid(targetView.grid).IsSuccess() || !IsMappingValid(targetView.displayMapping))
     {
@@ -152,6 +152,13 @@ Result<DirectGridPlan> DirectGridPlan::Build(const CrsSnapshot& sourceCrs, const
     {
         return Result<DirectGridPlan>::Failure(GridFailure(StatusCode::InvalidArgument));
     }
+    if (!requireExactImageGrid)
+    {
+        // 服务请求分别使用真实外边界和原始像元间距，不从已舍入的边界反推间距。
+        plan.requestGrid.transform[1] = std::abs(swapped ? affine[2] : affine[1]);
+        plan.requestGrid.transform[5] = -std::abs(swapped ? affine[4] : affine[5]);
+        return Result<DirectGridPlan>::Success(std::move(plan));
+    }
     // BBOX端点与整数尺寸必须能还原原仿射；大原点/极小步长不可被相减舍入悄悄改网格。
     const auto serializedOrigin = MapBoundary(plan.requestGrid, plan.reverseColumns ? plan.requestGrid.numColumns : 0.0, plan.reverseRows ? plan.requestGrid.numRows : 0.0);
     const auto columnStep = plan.requestGrid.transform[1] * (plan.reverseColumns ? -1.0 : 1.0);
@@ -165,7 +172,11 @@ Result<DirectGridPlan> DirectGridPlan::Build(const CrsSnapshot& sourceCrs, const
 }
 Result<DirectGridPlan> PlanDirectGrid(const CrsSnapshot& sourceCrs, const ViewSpec& targetView)
 {
-    return DirectGridPlan::Build(sourceCrs, targetView);
+    return DirectGridPlan::Build(sourceCrs, targetView, true);
+}
+Result<DirectGridPlan> DescribeViewRectangle(const CrsSnapshot& sourceCrs, const ViewSpec& view)
+{
+    return DirectGridPlan::Build(sourceCrs, view, false);
 }
 } // namespace detail
 } // namespace mapweaver

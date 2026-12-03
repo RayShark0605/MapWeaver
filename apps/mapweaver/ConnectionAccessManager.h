@@ -5,6 +5,7 @@
 #include "ArcGisLoginJob.h"
 #include <mapweaver/Runtime.h>
 #include <QHash>
+#include <QObject>
 #include <QTimer>
 #include <functional>
 
@@ -14,7 +15,7 @@ namespace app
 {
 /** @brief 主窗口会话中的逐连接身份。只在操作需要时读取该连接主动记住的一项，不扫描凭据目录。
  * @details 调用限 GUI 线程。返回的核心身份可供后台读取，不返回明文。 */
-class ConnectionAccessManager final
+class ConnectionAccessManager final : public QObject
 {
 public:
     ConnectionAccessManager(const QString& configPath, std::shared_ptr<Runtime> runtime, std::shared_ptr<MapSession> session = {});

@@ -38,6 +38,9 @@ struct DimensionFixture
                 DimensionLayer("years", "Time", "<ows:UOM>ISO8601</ows:UOM><Value>2020-05-12/2026-05-12/P2Y</Value>") +
                 DimensionLayer("unproven", "Time", "<Value>2024-01-31/2024-05-31/P1M</Value><Value>2024-07-01</Value>") +
                 DimensionLayer("vertical", "Elevation", "<ows:UOM>m</ows:UOM><Value>-1.1/1.3/0.2</Value>") +
+                "<Layer><ows:Identifier>encoded</ows:Identifier><Style><ows:Identifier>day+ one</ows:Identifier></Style><Style><ows:Identifier>other</ows:Identifier></Style><Format>image/png</Format>"
+                "<Dimension><ows:Identifier>Run</ows:Identifier><Default>control</Default><Value>control</Value><Value>run/a+b c</Value></Dimension><TileMatrixSetLink><TileMatrixSet>grid</TileMatrixSet></TileMatrixSetLink>"
+                "<ResourceURL format=\"image/png\" resourceType=\"tile\" template=\"/tiles/day+%20one/{TileMatrix}/{TileRow}/{TileCol}?R%75n=run%2Fa%2Bb+c\"/></Layer>"
                 "<TileMatrixSet><ows:Identifier>grid</ows:Identifier><ows:SupportedCRS>EPSG:3857</ows:SupportedCRS><TileMatrix><ows:Identifier>2</ows:Identifier><ScaleDenominator>139770566.0071794</ScaleDenominator>"
                 "<TopLeftCorner>-20037508.34278925 20037508.34278925</TopLeftCorner><TileWidth>256</TileWidth><TileHeight>256</TileHeight><MatrixWidth>4</MatrixWidth><MatrixHeight>4</MatrixHeight></TileMatrix></TileMatrixSet></Contents></Capabilities>";
         const auto reserved = ledger.TryReserve(sizeof(HttpBody));
@@ -53,12 +56,12 @@ struct DimensionFixture
         catalog = *parsed.GetValue();
     }
 
-    Result<std::shared_ptr<const LayerSource>> Bind(const std::string& layer, const std::string& dimension, const std::string& value, const WmtsTileBinding binding = WmtsTileBinding::Kvp, const bool supply = true)
+    Result<std::shared_ptr<const LayerSource>> Bind(const std::string& layer, const std::string& dimension, const std::string& value, const WmtsTileBinding binding = WmtsTileBinding::Kvp, const bool supply = true, const std::string& style = "default")
     {
         WmtsLayerSelection selection;
         selection.source = catalog;
         selection.layer = layer;
-        selection.style = "default";
+        selection.style = style;
         selection.format = "image/png";
         selection.matrixSet = "grid";
         selection.binding = binding;
@@ -109,6 +112,13 @@ TEST_CASE("WmtsLiteralAndCurrentMustBeDeclaredBeforeRequests")
     CHECK_FALSE(fixture.Bind("missing", "Scenario", "default").IsSuccess());
     CHECK(fixture.Bind("empty", "Band", "red").IsSuccess());
     CHECK(fixture.Bind("empty", "Band", "blue").GetStatus().GetCode() == StatusCode::UnsupportedInput);
+    const auto encoded = fixture.Bind("encoded", "Run", "run/a+b c", WmtsTileBinding::Rest, true, "day+ one");
+    REQUIRE(encoded.IsSuccess());
+    const auto encodedRequest = WmtsProvider::Request(**encoded.GetValue(), tile);
+    REQUIRE(encodedRequest.IsSuccess());
+    CHECK(encodedRequest.GetValue()->url == "https://maps.example.org/tiles/day+%20one/2/1/2?R%75n=run%2Fa%2Bb+c");
+    CHECK_FALSE(fixture.Bind("encoded", "Run", "control", WmtsTileBinding::Rest, true, "day+ one").IsSuccess());
+    CHECK_FALSE(fixture.Bind("encoded", "Run", "run/a+b c", WmtsTileBinding::Rest, true, "other").IsSuccess());
 }
 
 TEST_CASE("WmtsIntervalsValidateInstantsWithoutBorrowingWmsLists")

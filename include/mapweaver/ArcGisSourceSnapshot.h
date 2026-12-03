@@ -31,7 +31,7 @@ enum class ArcGisTiffCompression
 struct ArcGisConnectionSpec
 {
     std::string url;
-    bool allowHttp = false; ///< 初始匿名 HTTP 入口是否允许；后续操作/普通跳转按项目统一策略处理。
+    bool allowHttp = false; ///< 是否允许初始 HTTP 入口；这不授予明文发送凭据的权限。后续操作和普通跳转单独处理。
     std::shared_ptr<ConnectionAuthentication> authentication; ///< 当次图像引用不继承目录/导出的授权；需单独配置对应角色。
     std::uint32_t defaultMapDpi = 96; ///< MapServer 动态制图的缺省 DPI，必须为正；不改变缓存瓦片或 ImageServer 栅格的物理尺寸。
     std::vector<std::string> signedImageTargetRoots; ///< 当次导出签名图像的附加目标，不是凭据。缺省只允许本连接原点的 HTTPS；跨源或 HTTP 须列出具体 HTTP(S) 原点/路径，按路径段覆盖后代。不得含查询、用户信息或签名。
@@ -42,7 +42,7 @@ struct ArcGisDirectoryEntry
     std::string name; ///< 服务声明的文件夹/服务名，不当作图层号。
     std::string serviceType; ///< 保留 MapServer/ImageServer 以及当前不渲染的其他真实类型。
     ArcGisResourceKind kind = ArcGisResourceKind::Other;
-    std::string url; ///< 可以按需传给 DiscoverArcGis 的匿名资源地址。
+    std::string url; ///< 子资源地址，可按需传给 DiscoverArcGis；访问身份须由调用者另外提供，不内嵌于地址。
 };
 struct ArcGisMapLayerInfo
 {

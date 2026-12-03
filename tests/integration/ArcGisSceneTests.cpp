@@ -1,5 +1,7 @@
 #include "../support/SceneFixture.h"
+#include "arcgis/ArcGisProvider.h"
 #include <algorithm>
+#include <map>
 
 using namespace mapweaver;
 using namespace mapweaver_test;
@@ -39,6 +41,26 @@ std::string FieldValue(const IdentifyRecord& record, const std::string& name)
     const auto found = std::find_if(record.fields.begin(), record.fields.end(), [&](const IdentifyField& field) { return field.name == name; });
     REQUIRE(found != record.fields.end());
     return found->value;
+}
+std::map<std::string, std::string> RecordedQuery(const FixtureClient& server, const std::string& route)
+{
+    REQUIRE(server.RequestCount(route) == 1);
+    auto log = OpenFixtureInput(server.metadata.at("requestLog").get<std::string>());
+    std::string line;
+    while (std::getline(log, line))
+    {
+        const auto observed = nlohmann::json::parse(line);
+        if (observed.at("route") == route)
+        {
+            std::map<std::string, std::string> query;
+            for (const auto& field : observed.at("query"))
+            {
+                query.emplace(field.at(0).get<std::string>(), field.at(1).get<std::string>());
+            }
+            return query;
+        }
+    }
+    return {};
 }
 }
 TEST_CASE("ArcGisDirectoryAndCacheUseRealChildrenLodsAndTileOrder")
@@ -297,4 +319,172 @@ TEST_CASE("ArcGisDynamicActualExtentIdentifyAndNewHrefAreCoherent")
         CHECK(fixture.server.RequestCount(map ? "/arcgis-output/map/1/10/6.png" : "/arcgis-output/image/1/10/6.png") == 1);
         CHECK(fixture.server.RequestCount(map ? "/arcgis-output/map/2/10/6.png" : "/arcgis-output/image/2/10/6.png") == 1);
     }
+}
+
+TEST_CASE("ArcGisIdentifyUsesFractionalViewport")
+{
+    SceneFixture fixture;
+    const bool mapService = GENERATE(true, false);
+    CAPTURE(mapService);
+    const std::string service = mapService ? "/arcgis/rest/services/City/MapServer" : "/arcgis/rest/services/Raster/Study/ImageServer";
+    const auto catalog = Discover(fixture, fixture.server.Url("valid", service));
+    const auto source = fixture.core->state->CreateLayerSource(Selection(catalog, true, mapService));
+    REQUIRE(source.IsSuccess());
+    auto scene = SmallScene(fixture, *source.GetValue());
+    scene.view.grid.transform = {{10, 0.3, 0, 50, 0, -0.35}};
+    IdentifySpec click;
+    click.column = 6;
+    click.row = 4;
+    click.instanceId = (*source.GetValue())->GetInstanceId();
+    click.frame = fixture.Frame(scene);
+    REQUIRE(click.frame->GetMetadata().numContributingLayers == 1);
+    const auto& acquired = click.frame->GetMetadata().layers.front().processing->requests.front();
+    REQUIRE(acquired.hasExportIntent);
+    CHECK(acquired.exportIntent.numColumns == 8);
+    CHECK(acquired.exportIntent.numRows == 6);
+    CHECK(acquired.exportIntent.transform == scene.view.grid.transform);
+    CHECK(acquired.grid.numColumns == 10);
+    const auto pixels = click.frame->GetPixels(PixelFormat::Rgba8Srgb);
+    REQUIRE(pixels.IsSuccess());
+    CHECK(static_cast<const std::uint8_t*>(pixels.GetValue()->data)[0] == 20);
+    const auto task = fixture.core->session->Identify(click);
+    REQUIRE(task.IsSuccess());
+    const auto outcome = fixture.Await(*task.GetValue());
+    INFO(outcome.GetCompletionStatus().GetDiagnostic());
+    REQUIRE(outcome.GetCompletionStatus().IsSuccess());
+    // 以服务实际接收的出图和点查参数为准，不重用待测规划器的中间状态。
+    const auto extent = nlohmann::json::array({10.0, 47.9, 12.4, 50.0});
+    const auto exported = RecordedQuery(fixture.server, service + (mapService ? "/export" : "/exportImage"));
+    CHECK(exported.at("size") == "8,6");
+    CHECK(nlohmann::json::parse("[" + exported.at("bbox") + "]") == extent);
+    const auto identified = RecordedQuery(fixture.server, service + "/identify");
+    if (mapService)
+    {
+        const auto point = nlohmann::json::parse("[" + identified.at("geometry") + "]");
+        CHECK(point.at(0).get<double>() == Catch::Approx(11.95));
+        CHECK(point.at(1).get<double>() == Catch::Approx(48.425));
+        CHECK(nlohmann::json::parse("[" + identified.at("mapExtent") + "]") == extent);
+        CHECK(identified.at("imageDisplay") == "8,6,96");
+    }
+    else
+    {
+        const auto size = nlohmann::json::parse(identified.at("pixelSize"));
+        CHECK(size.at("x").get<double>() == 0.3);
+        CHECK(size.at("y").get<double>() == 0.35);
+        const auto point = nlohmann::json::parse(identified.at("geometry"));
+        CHECK(point.at("x").get<double>() == Catch::Approx(11.95));
+        CHECK(point.at("y").get<double>() == Catch::Approx(48.425));
+    }
+    scene.view.grid.transform[2] = 0.1;
+    click.frame = fixture.Frame(scene);
+    const auto rotated = fixture.core->session->Identify(click);
+    REQUIRE(rotated.IsSuccess());
+    CHECK(fixture.Await(*rotated.GetValue()).GetCompletionStatus().GetCode() == StatusCode::UnprovenGeometry);
+    CHECK(fixture.server.RequestCount(service + "/identify") == 1);
+}
+
+TEST_CASE("ArcGisOversizedExportDoesNotHideAnIndependentLayer")
+{
+    RuntimeOptions options;
+    options.budgetLimits.numImageSidePixels = 10;
+    SceneFixture fixture(options);
+    const auto url = fixture.server.Url("valid", "/arcgis/rest/services/City/MapServer");
+    const auto good = fixture.core->state->CreateLayerSource(Selection(Discover(fixture, url), true, false));
+    const auto oversized = fixture.core->state->CreateLayerSource(Selection(Discover(fixture, url + "?case=wrong-size"), true, false));
+    REQUIRE(good.IsSuccess());
+    REQUIRE(oversized.IsSuccess());
+    auto scene = SmallScene(fixture, *good.GetValue());
+    scene.layers.push_back({*oversized.GetValue(), true, SamplingPolicy::NearestNeighbor});
+    for (std::size_t goodIndex = 0; goodIndex < 2; goodIndex++)
+    {
+        const auto task = fixture.core->session->ApplyScene(scene);
+        REQUIRE(task.IsSuccess());
+        const auto outcome = fixture.Await(*task.GetValue());
+        REQUIRE(outcome.GetCompletionStatus().GetCode() == StatusCode::PartialResult);
+        const auto frame = outcome.GetFrame();
+        REQUIRE(frame.IsSuccess());
+        const auto& metadata = (*frame.GetValue())->GetMetadata();
+        CHECK(metadata.numSucceededLayers == 1);
+        CHECK(metadata.numContributingLayers == 1);
+        CHECK(metadata.layers[goodIndex].acquired);
+        CHECK(metadata.layers[1 - goodIndex].status.GetCode() == StatusCode::ResourceExhausted);
+        const auto plane = (*frame.GetValue())->GetPixels(PixelFormat::Rgba8Srgb);
+        REQUIRE(plane.IsSuccess());
+        CHECK(static_cast<const std::uint8_t*>(plane.GetValue()->data)[0] == 20);
+        std::swap(scene.layers[0], scene.layers[1]);
+    }
+    // 两轮次的第 2、3 次导出超出原片上限；都不应读取该次给出的 href。
+    CHECK(fixture.server.RequestCount("/arcgis-output/map/2/10/6.png") == 0);
+    CHECK(fixture.server.RequestCount("/arcgis-output/map/3/10/6.png") == 0);
+    const auto alone = fixture.core->session->ApplyScene(SmallScene(fixture, *oversized.GetValue()));
+    REQUIRE(alone.IsSuccess());
+    const auto failed = fixture.Await(*alone.GetValue());
+    CHECK(failed.GetCompletionStatus().GetCode() == StatusCode::ResourceExhausted);
+    CHECK_FALSE(failed.GetFrame().IsSuccess());
+}
+
+TEST_CASE("ArcGisExportResponseLimitsRemainLocalToTheirSource")
+{
+    const std::string variant = GENERATE("export-body", "export-gzip", "export-wire", "export-nodes", "export-depth");
+    CAPTURE(variant);
+    RuntimeOptions options;
+    options.budgetLimits.numMetadataBytes = variant == "export-body" || variant == "export-gzip" ? 1024 : 4096;
+    options.budgetLimits.numEncodedBodyBytes = variant == "export-wire" ? 1024 : 4096;
+    options.budgetLimits.numTraversalNodes = 256;
+    options.budgetLimits.numTraversalDepth = 16;
+    SceneFixture fixture(options);
+    const auto url = fixture.server.Url("valid", "/arcgis/rest/services/City/MapServer");
+    const auto good = fixture.core->state->CreateLayerSource(Selection(Discover(fixture, url), true, false));
+    const auto limited = fixture.core->state->CreateLayerSource(Selection(Discover(fixture, url + "?case=" + variant), true, false));
+    REQUIRE(good.IsSuccess());
+    REQUIRE(limited.IsSuccess());
+    if (variant == "export-body")
+    {
+        // 同一份很小的正文没有超过任何单次输入门槛。共享解析账本不能容纳第一批节点，与正文超限区分。
+        using namespace mapweaver::detail;
+        const std::string text = R"({"width":10,"height":6,"extent":{"xmin":9,"ymin":44,"xmax":19,"ymax":50},"href":"/arcgis-output/limited/10/6.png"})";
+        BudgetLedger bodyLedger(8192), parseLedger(10000);
+        const auto reserved = bodyLedger.TryReserve(sizeof(HttpBody));
+        REQUIRE(reserved.IsSuccess());
+        const auto body = std::make_shared<HttpBody>(bodyLedger, *reserved.GetValue());
+        REQUIRE(body->Append(reinterpret_cast<const unsigned char*>(text.data()), text.size(), options.budgetLimits.numMetadataBytes).IsSuccess());
+        HttpResponse response;
+        response.contentType = "application/json";
+        response.effectiveUrl = url;
+        response.body = body;
+        const WorkContext work{std::make_shared<StopRecord>(), std::chrono::steady_clock::now() + std::chrono::seconds(10)};
+        bool local = true;
+        const auto answer = ArcGisProvider::ReadExport(**good.GetValue(), response, {}, parseLedger, work, local);
+        CHECK(answer.GetStatus().GetCode() == StatusCode::ResourceExhausted);
+        CHECK_FALSE(local);
+        CHECK(parseLedger.GetUsedBytes() == 0);
+    }
+    const auto exportsBefore = fixture.server.RequestCount("/arcgis/rest/services/City/MapServer/export");
+    auto scene = SmallScene(fixture, *good.GetValue());
+    scene.layers.push_back({*limited.GetValue(), true, SamplingPolicy::NearestNeighbor});
+    for (std::size_t goodIndex = 0; goodIndex < 2; goodIndex++)
+    {
+        const auto applied = fixture.core->session->ApplyScene(scene);
+        REQUIRE(applied.IsSuccess());
+        const auto outcome = fixture.Await(*applied.GetValue());
+        REQUIRE(outcome.GetCompletionStatus().GetCode() == StatusCode::PartialResult);
+        const auto frame = outcome.GetFrame();
+        REQUIRE(frame.IsSuccess());
+        const auto& metadata = (*frame.GetValue())->GetMetadata();
+        CHECK(metadata.completeness == FrameCompleteness::Partial);
+        CHECK(metadata.numContributingLayers == 1);
+        CHECK(metadata.layers[goodIndex].acquired);
+        CHECK(metadata.layers[1 - goodIndex].status.GetCode() == StatusCode::ResourceExhausted);
+        const auto pixels = (*frame.GetValue())->GetPixels(PixelFormat::Rgba8Srgb);
+        REQUIRE(pixels.IsSuccess());
+        CHECK(static_cast<const std::uint8_t*>(pixels.GetValue()->data)[0] == 20);
+        std::swap(scene.layers[0], scene.layers[1]);
+    }
+    const auto alone = fixture.core->session->ApplyScene(SmallScene(fixture, *limited.GetValue()));
+    REQUIRE(alone.IsSuccess());
+    const auto failure = fixture.Await(*alone.GetValue());
+    CHECK(failure.GetCompletionStatus().GetCode() == StatusCode::ResourceExhausted);
+    CHECK_FALSE(failure.GetFrame().IsSuccess());
+    CHECK(fixture.server.RequestCount("/arcgis/rest/services/City/MapServer/export") == exportsBefore + 5);
+    CHECK(fixture.server.RequestCount("/arcgis-output/limited/10/6.png") == 0);
 }

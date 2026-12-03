@@ -1,4 +1,5 @@
 #include "HeadlessTestMain.h"
+#include "ConnectionAccessManager.h"
 #include "MapController.h"
 #include "MapLayerModel.h"
 #include "ServiceBrowserModel.h"
@@ -38,6 +39,33 @@ class MapControllerTests final : public QObject
 {
     Q_OBJECT
 private slots:
+    void CloseReleasesTheAccessManagerOnlyOnce()
+    {
+        GuiFixture fixture;
+        QVERIFY(fixture.session);
+        auto accessManager = std::make_unique<ConnectionAccessManager>(QString(), fixture.runtime, fixture.session);
+        int cancellations = 0;
+        {
+            MapController controller(fixture.runtime, fixture.session);
+            controller.SetConnectionAccessManager(accessManager.get());
+            connect(&controller, &MapController::NavigationCanceled, this, [&]
+            {
+                cancellations++;
+                if (cancellations == 1)
+                {
+                    controller.PrepareClose();
+                }
+            });
+            controller.PrepareClose();
+            QCOMPARE(controller.GetWorkState(), MapWorkState::Closing);
+            QCOMPARE(cancellations, 1);
+            controller.PrepareClose();
+            QCOMPARE(cancellations, 1);
+            accessManager.reset(); // 与正式窗口相同：成员先于 QObject 子控制器销毁。
+        }
+        QCOMPARE(cancellations, 1);
+        QVERIFY(fixture.Close());
+    }
     void GeographicOnlyExtentWorksForAddAndFit()
     {
         GuiFixture fixture;

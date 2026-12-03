@@ -146,8 +146,8 @@ std::string CredentialKey(std::string key)
 }
 bool HasSafeQuery(const std::string& query, const bool normalizeWmsParameters, const bool allowImageSignature = false)
 {
-    const std::set<std::string> secretKeys{"token", "accesstoken", "refreshtoken", "idtoken", "apikey", "apiaccesskey", "key", "password", "passwd", "authorization", "auth", "credential", "credentials", "signature", "sig", "cookie", "sessionid", "clientsecret"};
-    const std::set<std::string> criticalKeys{"service", "request", "version", "wmtver", "layers", "styles", "format", "crs", "srs", "bbox", "width", "height", "transparent", "bgcolor", "exceptions", "time", "elevation"};
+    static const std::set<std::string> secretKeys{"token", "accesstoken", "refreshtoken", "idtoken", "apikey", "apiaccesskey", "key", "password", "passwd", "authorization", "auth", "credential", "credentials", "signature", "sig", "cookie", "sessionid", "clientsecret"};
+    static const std::set<std::string> criticalKeys{"service", "request", "version", "wmtver", "layers", "styles", "format", "crs", "srs", "bbox", "width", "height", "transparent", "bgcolor", "exceptions", "time", "elevation"};
     std::set<std::string> present;
     std::size_t start = 0;
     while (start < query.size())
@@ -341,6 +341,33 @@ void AppendUriComponent(std::string& output, const std::string& value)
             output.push_back(digits[character & 15]);
         }
     }
+}
+bool DecodeUriComponent(const std::string& encoded, const bool plusAsSpace, std::string& decoded)
+{
+    decoded.clear();
+    decoded.reserve(encoded.size());
+    for (std::size_t index = 0; index < encoded.size(); index++)
+    {
+        const auto character = encoded[index];
+        if (character != '%')
+        {
+            decoded.push_back(plusAsSpace && character == '+' ? ' ' : character);
+            continue;
+        }
+        if (encoded.size() - index < 3)
+        {
+            return false;
+        }
+        const int high = HexDigit(encoded[index + 1]);
+        const int low = HexDigit(encoded[index + 2]);
+        if (high < 0 || low < 0)
+        {
+            return false;
+        }
+        decoded.push_back(static_cast<char>(16 * high + low));
+        index += 2;
+    }
+    return true;
 }
 Result<ValidatedUrl> ValidateUrl(const std::string& url, const bool allowHttp, const bool normalizeWmsParameters)
 {

@@ -148,9 +148,14 @@ HttpBody::~HttpBody()
         WipeBody(storage.get(), numBytes);
     }
 }
-Status HttpBody::Append(const unsigned char* bytes, const std::size_t count, const std::uint64_t limit)
+Status HttpBody::Append(const unsigned char* bytes, const std::size_t count, const std::uint64_t limit, bool* exceededBodyLimit)
 {
-    if (numBytes > limit || count > limit - numBytes)
+    const bool exceedsLimit = numBytes > limit || count > limit - numBytes;
+    if (exceededBodyLimit)
+    {
+        *exceededBodyLimit = exceedsLimit;
+    }
+    if (exceedsLimit)
     {
         return Status::Error(StatusCode::ResourceExhausted, OperationStage::Processing, "Decoded HTTP body exceeds its explicit limit");
     }

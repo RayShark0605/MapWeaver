@@ -3,6 +3,8 @@
 #include <mapweaver/WmsSourceSnapshot.h>
 #include <mapweaver/WmsLayerSelection.h>
 #include <mapweaver/LayerSource.h>
+#include <mapweaver/ArcGisSourceSnapshot.h>
+#include <mapweaver/FrameSnapshot.h>
 #include "../support/ManualNotificationContext.h"
 #include "wms/GetMapRequest.h"
 #include <algorithm>
@@ -26,6 +28,58 @@ TaskOutcome Discover(const std::shared_ptr<MapSession>& session, const WmsConnec
     return *task->GetOutcome().GetValue();
 }
 } // namespace
+
+TEST_CASE("ArcGisUnusableCacheKeepsDynamicExport")
+{
+    FixtureClient fixture({}, false);
+    RuntimeOptions options;
+    options.resourceLocations.resourceDirectory = fixture.metadata.at("resources").at("trusted").get<std::string>();
+    RuntimeFixture core(options);
+    const std::string route = "/arcgis/rest/services/City/MapServer";
+    const auto await = [](const Result<std::shared_ptr<TaskHandle>>& admitted)
+    {
+        REQUIRE(admitted.IsSuccess());
+        const auto task = *admitted.GetValue();
+        REQUIRE(WaitFor([&] { return task->GetOutcome().IsSuccess(); }));
+        return *task->GetOutcome().GetValue();
+    };
+    for (const std::string metadataCase : {"vertical-cache", "malformed-cache-reference", "independent-cache-reference"})
+    {
+        CAPTURE(metadataCase);
+        const auto catalog = await(core.session->DiscoverArcGis({fixture.Url("valid", route + "?case=" + metadataCase), false})).GetArcGisSource();
+        INFO(catalog.GetStatus().GetDiagnostic());
+        REQUIRE(catalog.IsSuccess());
+        const auto source = *catalog.GetValue();
+        CHECK_FALSE(source->GetTileInfo().rendered);
+        REQUIRE(source->CanExport());
+        ArcGisLayerSelection selection;
+        selection.source = source;
+        selection.mode = ArcGisRenderMode::CachedTiles;
+        CHECK(core.state->CreateLayerSource(selection).GetStatus().GetCode() == StatusCode::UnsupportedInput);
+        selection.mode = ArcGisRenderMode::Automatic;
+        const auto layer = core.state->CreateLayerSource(selection);
+        REQUIRE(layer.IsSuccess());
+        REQUIRE((*layer.GetValue())->GetArcGisSelection()->mode == ArcGisRenderMode::DynamicExport);
+        SceneSpec scene;
+        scene.view.crs = (*layer.GetValue())->GetCrs();
+        scene.view.displayMapping = *scene.view.crs->GetDefaultDisplayMapping().GetValue();
+        scene.view.grid = {8, 6, {{10, 1, 0, 50, 0, -1}}};
+        scene.layers = {{*layer.GetValue(), true, SamplingPolicy::NearestNeighbor}};
+        const auto frame = await(core.session->ApplyScene(scene)).GetFrame();
+        REQUIRE(frame.IsSuccess());
+        REQUIRE((*frame.GetValue())->GetMetadata().completeness == FrameCompleteness::Complete);
+        const auto pixels = (*frame.GetValue())->GetPixels(PixelFormat::Rgba8Srgb);
+        REQUIRE(pixels.IsSuccess());
+        const auto* first = static_cast<const std::uint8_t*>(pixels.GetValue()->data);
+        CHECK(first[0] == 20);
+        CHECK(first[1] == 70);
+        CHECK(first[3] == 255);
+    }
+    CHECK(fixture.RequestCount(route + "/export") == 3);
+    CHECK(fixture.RequestCount(route + "/tile/7/0/0") == 0);
+    const auto unusableService = await(core.session->DiscoverArcGis({fixture.Url("valid", route + "?case=vertical-service"), false}));
+    CHECK(unusableService.GetCompletionStatus().GetCode() == StatusCode::UnsupportedInput);
+}
 
 TEST_CASE("RefreshDiscoveryKeepsLoadedSource")
 {

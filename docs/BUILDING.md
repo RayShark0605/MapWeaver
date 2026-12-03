@@ -4,7 +4,7 @@
 
 核心是C++14静态库，官方GUI单独使用C++17和动态Qt。常规构建只使用调用者明确指定、事先准备的依赖，不联网下载、不借用其他GIS安装。本文是操作入口，不是平台通过声明；当前结果、失败和未验组合统一见仓库的项目状态。
 
-首批工具链基线为Windows 11 x64/MSVC 2022、Ubuntu 24.04 LTS x86_64/GCC 13，CMake 3.28+/Ninja。Release与Debug使用各自依赖前缀和独立构建/安装目录；Windows分别使用动态CRT `/MD`、`/MDd`，不能混用。没有准备Debug依赖时不得把Release库改名或改为C++17来绕过错误。Linux入口存在不等于已在Linux构建或运行。
+首批工具链基线为Windows 11 x64/MSVC 2022、Ubuntu 24.04 LTS x86_64/GCC 13，CMake 3.28+/Ninja。Release与Debug使用各自依赖前缀和独立构建/安装目录；Windows分别使用动态CRT `/MD`、`/MDd`，不能混用。没有准备Debug依赖时不得把Release库改名或改为C++17来绕过错误。完整的 MEM＋GTiff 准备配方当前限 Release；不要按 Debug 完整交付使用。Linux 入口存在不等于已在 Linux 构建或运行。
 
 ## 显式准备依赖
 
@@ -22,12 +22,16 @@ GIF/BMP 与 ICC 在 `pixels` 组中各有独立准备入口 `wuffs` 与 `lcms`�
 在源码根目录运行。Windows先在当前终端加载MSVC x64开发环境，不修改全局PATH；下列尖括号必须替换为已有工具的绝对路径。
 
 ```powershell
-cmake -DMAPWEAVER_DEPENDENCY_GROUP=crs -DMAPWEAVER_CONFIGURATION=Release -P dependencies/Prepare.cmake
-cmake -DMAPWEAVER_DEPENDENCY_GROUP=network -DMAPWEAVER_CONFIGURATION=Release "-DMAPWEAVER_PERL_EXECUTABLE=<native-perl-absolute-path>" "-DMAPWEAVER_NM_EXECUTABLE=<gnu-nm-absolute-path>" "-DMAPWEAVER_NASM_EXECUTABLE=<nasm-absolute-path>" -P dependencies/Prepare.cmake
-cmake -DMAPWEAVER_DEPENDENCY_GROUP=wms -DMAPWEAVER_CONFIGURATION=Release -P dependencies/Prepare.cmake
-cmake -DMAPWEAVER_DEPENDENCY_GROUP=pixels -DMAPWEAVER_CONFIGURATION=Release "-DMAPWEAVER_PERL_EXECUTABLE=<native-perl-absolute-path>" "-DMAPWEAVER_NM_EXECUTABLE=<gnu-nm-absolute-path>" "-DMAPWEAVER_NASM_EXECUTABLE=<nasm-absolute-path>" -P dependencies/Prepare.cmake
-cmake -DMAPWEAVER_DEPENDENCY_GROUP=warp -DMAPWEAVER_CONFIGURATION=Release -P dependencies/Prepare.cmake
-cmake -DMAPWEAVER_DEPENDENCY_GROUP=gui -DMAPWEAVER_CONFIGURATION=Release -P dependencies/Prepare.cmake
+# 选新的绝对前缀；六个组写入同一处，产品配置和测试也选这一处。
+$productPrefix = Join-Path $PWD '.local/deps/full-release'
+$common = @('-DMAPWEAVER_CONFIGURATION=Release', "-DMAPWEAVER_DEPENDENCY_INSTALL_PREFIX=$productPrefix")
+$tools = @('-DMAPWEAVER_PERL_EXECUTABLE=<native-perl-absolute-path>', '-DMAPWEAVER_NM_EXECUTABLE=<gnu-nm-absolute-path>', '-DMAPWEAVER_NASM_EXECUTABLE=<nasm-absolute-path>')
+cmake @common -DMAPWEAVER_DEPENDENCY_GROUP=crs -P dependencies/Prepare.cmake
+cmake @common @tools -DMAPWEAVER_DEPENDENCY_GROUP=network -P dependencies/Prepare.cmake
+cmake @common -DMAPWEAVER_DEPENDENCY_GROUP=wms -P dependencies/Prepare.cmake
+cmake @common @tools -DMAPWEAVER_DEPENDENCY_GROUP=pixels -P dependencies/Prepare.cmake
+cmake @common -DMAPWEAVER_DEPENDENCY_GROUP=warp -P dependencies/Prepare.cmake
+cmake @common -DMAPWEAVER_DEPENDENCY_GROUP=gui -P dependencies/Prepare.cmake
 ```
 
 仅SDK不需要最后一条。固定源与资源身份由`dependencies/sources.lock.json`维护；失败不换版本、不自行生成“可信预期哈希”。原包、派生源码、构建和发布前缀分开保存在忽略目录。Qt内部可选zstd压缩显式关闭，使用已有bundled zlib，不自动引入宿主额外动态库；Windows SDK ICU属于已选系统平台依赖。Qt源码准备仍需要上游构建工具；它与普通产品构建关闭测试后不需要Python/QtTest是不同边界。Linux网络准备须显式提供`MAPWEAVER_OPENSSL_TARGET`及`MAPWEAVER_OBJCOPY_EXECUTABLE`，不用Windows的NASM参数。
@@ -45,11 +49,11 @@ cmake -DMAPWEAVER_DEPENDENCY_GROUP=gtiff -DMAPWEAVER_CONFIGURATION=Release "-DMA
 ## 不带测试的正式构建
 
 ```powershell
-cmake -S . -B build/core-release -G Ninja -DCMAKE_BUILD_TYPE=Release "-DMAPWEAVER_DEPENDENCY_PREFIX=$PWD/.local/deps/product/Release" -DMAPWEAVER_BUILD_GUI=OFF -DMAPWEAVER_BUILD_TESTS=OFF -DMAPWEAVER_BUILD_EXAMPLES=OFF
+cmake -S . -B build/core-release -G Ninja -DCMAKE_BUILD_TYPE=Release "-DMAPWEAVER_DEPENDENCY_PREFIX=$productPrefix" -DMAPWEAVER_BUILD_GUI=OFF -DMAPWEAVER_BUILD_TESTS=OFF -DMAPWEAVER_BUILD_EXAMPLES=OFF
 cmake --build build/core-release
 cmake --install build/core-release --prefix out/sdk-release --component CoreSdk
 
-cmake -S . -B build/gui-release -G Ninja -DCMAKE_BUILD_TYPE=Release "-DMAPWEAVER_DEPENDENCY_PREFIX=$PWD/.local/deps/product/Release" -DMAPWEAVER_BUILD_GUI=ON -DMAPWEAVER_BUILD_TESTS=OFF -DMAPWEAVER_BUILD_EXAMPLES=OFF
+cmake -S . -B build/gui-release -G Ninja -DCMAKE_BUILD_TYPE=Release "-DMAPWEAVER_DEPENDENCY_PREFIX=$productPrefix" -DMAPWEAVER_BUILD_GUI=ON -DMAPWEAVER_BUILD_TESTS=OFF -DMAPWEAVER_BUILD_EXAMPLES=OFF
 cmake --build build/gui-release
 cmake --install build/gui-release --prefix out/application-release --component Application
 ```
@@ -60,18 +64,22 @@ Application入口为`bin/MapWeaver`，Windows带`.exe`。默认固定资源位�
 
 ## 测试依赖与全量验证
 
+`sdk.SdkCoreOnlyRelocates` 会另配一个关闭 GUI、测试和示例的核心构建，从**该构建**安装 CoreSdk，再把安装目录搬走，用独立 C++14 工程接入。外层测试工程只负责启动验证，不提供被测的核心库。
+
 ```powershell
 cmake -DMAPWEAVER_CONFIGURATION=Release -P tests/dependencies/Prepare.cmake
 $bootstrap = (Get-Content .local/deps/network-Release-bootstrap.txt -Raw).Trim()
 cmake -DMAPWEAVER_TEST_DEPENDENCY_GROUP=network -DMAPWEAVER_CONFIGURATION=Release "-DMAPWEAVER_NETWORK_BOOTSTRAP=$bootstrap" -P tests/dependencies/Prepare.cmake
 cmake -DMAPWEAVER_TEST_DEPENDENCY_GROUP=gui -DMAPWEAVER_CONFIGURATION=Release -P tests/dependencies/Prepare.cmake
-cmake --preset win-core "-DPython3_EXECUTABLE=<python-3.12-or-later-absolute-path>" "-DMAPWEAVER_TEST_PERL=<native-perl-absolute-path>"
+cmake --preset win-core "-DMAPWEAVER_DEPENDENCY_PREFIX=$productPrefix" "-DPython3_EXECUTABLE=<python-3.12-or-later-absolute-path>" "-DMAPWEAVER_TEST_PERL=<native-perl-absolute-path>"
 cmake --build --preset win-core
 ctest --preset win-core --output-on-failure --no-tests=error
-cmake --preset win-gui "-DPython3_EXECUTABLE=<python-3.12-or-later-absolute-path>" "-DMAPWEAVER_TEST_PERL=<native-perl-absolute-path>"
+cmake --preset win-gui "-DMAPWEAVER_DEPENDENCY_PREFIX=$productPrefix" "-DPython3_EXECUTABLE=<python-3.12-or-later-absolute-path>" "-DMAPWEAVER_TEST_PERL=<native-perl-absolute-path>"
 cmake --build --preset win-gui
 ctest --preset win-gui --output-on-failure --no-tests=error
 ```
+
+Windows 的 QtTest 准备读取同一次 GUI 准备的收据，核对显式产品前缀中的 Core 摘要；不要用不同构建的 QtTest 代替。Linux 的 XCB 安装布局除平台插件外还包含同一 Qt 的 XcbQpa 运行库。布局检查不等于 ELF 加载、X11 窗口或 Wayland 验收。
 
 对应Linux预设为`linux-core`和`linux-gui`，执行前仍需对应平台的实际依赖。测试Python、Catch2、QtTest、宿主HTTPS参考库和证书工具只在测试前缀；测试临时信任根不安装到系统。`product_loop`测试使用生产控件、安装后资源/Qt运行库及明确测试平台插件，不是已安装正式进程的原生输入证明；后者按仓库`tests/manual/windows-product-loop.md`另行执行。回执按构建、SDK、控件、独立进程、原生输入、DPI/字体分别标识，未运行不得汇总为通过。
 

@@ -140,7 +140,7 @@ Result<HttpRequest> Locate(IdentifyJob& job, const FrameRecord& frame, const std
     {
         // 瓦片/原片只负责验证此处真的有本帧数据。MapServer 的 mapExtent、imageDisplay 描述看到的视口，不是瓦片大小。
         const auto& view = frame.metadata.view;
-        const auto display = PlanDirectGrid(*view.crs, view);
+        const auto display = DescribeViewRectangle(*view.crs, view);
         const auto center = GetPixelCenter(view.grid, job.spec.column, job.spec.row);
         const auto axes = view.crs->GetDefaultDisplayMapping();
         if (!display.IsSuccess() || !center.IsSuccess() || !axes.IsSuccess())

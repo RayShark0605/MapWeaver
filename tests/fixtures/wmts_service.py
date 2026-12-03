@@ -1,11 +1,43 @@
 """WMTS 1.0.0 受控服务，按真实标识、行列、日期及片内坐标应答。"""
 
+from copy import deepcopy
 import json
 from pathlib import Path
 import re
 from urllib.parse import parse_qsl, unquote, urlsplit
+import xml.etree.ElementTree as ET
 
 from generate_png import png
+
+
+def ambiguous_catalog(data):
+    wmts = "{http://www.opengis.net/wmts/1.0}"
+    ows = "{http://www.opengis.net/ows/1.1}"
+    root = ET.fromstring(data)
+    contents = root.find(wmts + "Contents")
+    layer = contents.find(wmts + "Layer")
+    matrix_set = contents.find(wmts + "TileMatrixSet")
+
+    def copy_as(source, name):
+        copy = deepcopy(source)
+        copy.find(ows + "Identifier").text = name
+        contents.append(copy)
+        return copy
+
+    copy_as(layer, "conflict-layer")
+    another = copy_as(layer, "conflict-layer")
+    another.find(ows + "Title").text = "另一张地图"
+    another.find(wmts + "ResourceURL").set("template", "/wmts/other/{Time}/{TileMatrix}/{TileRow}/{TileCol}.png")
+    shifted = copy_as(matrix_set, "conflict-set")
+    shifted.find(wmts + "TileMatrix/" + wmts + "TopLeftCorner").text = "50 30"
+    copy_as(matrix_set, "conflict-set")
+    set_user = copy_as(layer, "set-user")
+    set_user.find(wmts + "TileMatrixSetLink/" + wmts + "TileMatrixSet").text = "conflict-set"
+    linked = copy_as(layer, "link-user")
+    other_link = deepcopy(linked.find(wmts + "TileMatrixSetLink"))
+    other_link.find(".//" + wmts + "MaxTileCol").text = "0"
+    linked.append(other_link)
+    return ET.tostring(root, encoding="utf-8")
 
 
 def respond(handler, route):
@@ -17,16 +49,20 @@ def respond(handler, route):
         data = (Path(__file__).parent / "jpeg/gray.jpg").read_bytes()
         handler.respond(200, data, {"Content-Type": "image/jpeg"})
         return
-    if route in ("/wmts/grid.xml", "/wmts/service", "/wmts/local.xml", "/wmts/missing.xml", "/wmts/jpeg.xml", "/wmts/shared.xml"):
+    if route in ("/wmts/grid.xml", "/wmts/service", "/wmts/local.xml", "/wmts/missing.xml", "/wmts/jpeg.xml", "/wmts/shared.xml", "/wmts/fixed-date.xml", "/wmts/ambiguous.xml"):
         if route.endswith("service") and (params.get("SERVICE", "").upper(), params.get("REQUEST", "").lower()) != ("WMTS", "getcapabilities"):
             handler.respond(400, b"invalid capabilities operation")
         else:
             data = (Path(__file__).parent / "wmts/grid.xml").read_bytes()
+            if route.endswith("ambiguous.xml"):
+                data = ambiguous_catalog(data)
             if route.endswith("local.xml"):
                 data = data.replace(b"<Style isDefault=", b"<ows:WGS84BoundingBox><ows:LowerCorner>11 45</ows:LowerCorner><ows:UpperCorner>16 49</ows:UpperCorner></ows:WGS84BoundingBox><Style isDefault=")
                 data = data.replace(b"<Default>2020-07-04</Default>", b"")
             if route.endswith("missing.xml"):
                 data = data.replace(b'/wmts/tile"', b'/wmts/missing-tile"')
+            if route.endswith("fixed-date.xml"):
+                data = data.replace(b'/wmts/tile"', b'/wmts/tile?Time=2020-07-04"')
             if route.endswith("jpeg.xml"):
                 data = data.replace(b"image/png", b"image/jpeg").replace(b"/wmts/rest/{Time}/{TileMatrix}/{TileRow}/{TileCol}.png", b"/wmts/jpeg-tile/{TileMatrix}/{TileRow}/{TileCol}.jpg")
             if route.endswith("shared.xml"):

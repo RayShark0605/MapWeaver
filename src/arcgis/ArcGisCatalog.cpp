@@ -209,6 +209,28 @@ Result<ArcGisBox> ConvertExtent(const ArcGisBox& sourceBox, const std::shared_pt
     const ArcGisBox display{{b.xSign > 0 ? box[b.xAxisIndex] : -box[b.xAxisIndex + 2], b.ySign > 0 ? box[b.yAxisIndex] : -box[b.yAxisIndex + 2], b.xSign > 0 ? box[b.xAxisIndex + 2] : -box[b.xAxisIndex], b.ySign > 0 ? box[b.yAxisIndex + 2] : -box[b.yAxisIndex]}};
     return ArcInterval(display) ? Output::Success(display) : Output::Failure(Invalid("ArcGIS 范围无法解释为连续二维覆盖"));
 }
+Status CacheGeometryFailure(const Status& status, const WorkContext& context)
+{
+    // 缓存几何不可用不否定独立的动态出图。资源、取消和内部错误仍属于整个发现任务。
+    if (context.IsStopRequested())
+    {
+        return context.GetStopStatus();
+    }
+    switch (status.GetCode())
+    {
+    case StatusCode::InvalidCrs:
+    case StatusCode::InvalidCapabilities:
+    case StatusCode::UnsupportedInput:
+    case StatusCode::MissingCoordinateComponent:
+    case StatusCode::UnprovenCrsRelation:
+    case StatusCode::NoCoordinateOperation:
+    case StatusCode::OutsideDomain:
+    case StatusCode::UnprovenGeometry:
+        return Status::Ok();
+    default:
+        return status;
+    }
+}
 Status ReadTiles(const Tree& json, const Node& root, ArcGisCatalogRecord& record, CrsBatch& batch, const std::shared_ptr<const ResourceBundle>& resources, const WorkContext& context, const CoordinateOperationPolicy policy)
 {
     const auto* info = json.Object(root, "tileInfo");
@@ -231,20 +253,24 @@ Status ReadTiles(const Tree& json, const Node& root, ArcGisCatalogRecord& record
         return Status::Ok(); // 缺少可信瓦片格网只使缓存路径不可用，不撤销独立动态操作。
     }
     auto cacheCrs = record.crs;
-    if (const auto* reference = json.Object(*info, "spatialReference"))
+    if (const auto* reference = json.Field(*info, "spatialReference"))
     {
+        if (reference->kind != Kind::Object)
+        {
+            return Status::Ok(); // 显式但不可解释的缓存空间参考不能由服务 CRS 代替。
+        }
         std::string parameter;
         const auto parsed = ArcResolveCrs(json, *reference, batch, parameter);
         if (!parsed.IsSuccess())
         {
-            return parsed.GetStatus().GetCode() == StatusCode::InvalidCrs ? Status::Ok() : parsed.GetStatus();
+            return CacheGeometryFailure(parsed.GetStatus(), context);
         }
         cacheCrs = *parsed.GetValue();
     }
     const auto extent = ConvertExtent(record.bounds, record.crs, cacheCrs, resources, record.ledger, context, policy);
     if (!extent.IsSuccess())
     {
-        return extent.GetStatus();
+        return CacheGeometryFailure(extent.GetStatus(), context);
     }
     const auto& bounds = *extent.GetValue();
     std::vector<TileMatrix> levels;

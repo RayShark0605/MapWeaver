@@ -81,7 +81,7 @@ public:
     Result<std::shared_ptr<TaskHandle>> ResolveViewBounds(const ViewBoundsSpec& spec);
     /**
      * @brief 异步获取并解释WMS能力及候选CRS；不改变地图代、不自动GetMap。
-     * @param connectionSpec 匿名入口及显式策略，成功入场后核心复制持有。
+     * @param connectionSpec 服务入口、请求策略及可选连接身份；成功入场后核心复制持有。
      * @return 入场任务或同步拒绝；实际成功/失败由GetOutcome/GetWmsSource查询。
      * @details 与其他发现独立；新快照不改写已加载来源。网络及CPU阶段沿同一总期限。
      */
@@ -94,7 +94,7 @@ public:
     Result<std::shared_ptr<TaskHandle>> AcquireArcGisToken(const ArcGisTokenRequest& request, const std::string& username, const std::string& password);
     Result<std::shared_ptr<TaskHandle>> ExchangeArcGisToken(const ArcGisFederationRequest& request, const std::shared_ptr<ConnectionAuthentication>& portal);
     /**
-     * @brief 按当前已出图帧异步进行一次 WMS 点选，不改地图代；一次点选内的子查询不互相撤销。
+     * @brief 按当前已出图帧异步查询可识别的 WMS、WMTS 或 ArcGIS 图层，不改地图代；一次点选内的子查询不互相撤销。
      * @param spec 原帧、物理像素、范围与可选服务格式；不接受其他会话/旧帧。
      * @return 准入任务或拒绝。用 GetOutcome/GetIdentify 读结果；新准入点击、换代和关闭撤销旧结果的当前资格。
      */

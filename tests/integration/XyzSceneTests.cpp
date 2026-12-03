@@ -21,6 +21,69 @@ XyzSourceSpec SourceSpec(SceneFixture& fixture)
 }
 }
 
+TEST_CASE("RegionalXyzHalfOpenBoundariesUsePublishedTileCoordinates")
+{
+    SceneFixture fixture;
+    auto spec = SourceSpec(fixture);
+    spec.grid.kind = XyzGridKind::Regional;
+    spec.grid.origin = {{-180, 180}};
+    spec.grid.tileWidth = spec.grid.tileHeight = 16;
+    spec.grid.levels = {{7, 0.1, 4, 4}};
+    spec.urlTemplate = fixture.server.Url("valid", "/xyz-regional/edges/{z}/{x}/{y}.png");
+    const auto source = fixture.core->state->CreateLayerSource(spec);
+    REQUIRE(source.IsSuccess());
+    auto scene = fixture.Scene(*source.GetValue());
+    scene.layers.front().samplingPolicy = SamplingPolicy::NearestNeighbor;
+    using Address = std::pair<std::uint32_t, std::uint32_t>;
+    std::array<unsigned, 16> expectedCounts{};
+    const auto checkView = [&](const double left, const double top, const std::vector<Address>& expected, const Address& firstPixelTile, const Address& lastPixelTile)
+    {
+        CAPTURE(left, top);
+        scene.view.grid = {2, 2, {{left, 0.25, 0, top, 0, -0.25}}};
+        const auto frame = fixture.Frame(scene);
+        CHECK(frame->GetMetadata().completeness == FrameCompleteness::Complete);
+        const auto& layer = frame->GetMetadata().layers.front();
+        REQUIRE(layer.processing);
+        std::vector<Address> addresses;
+        for (const auto& request : layer.processing->requests)
+        {
+            CHECK(request.hasXyzAddress);
+            CHECK(request.xyzZoom == 7);
+            addresses.emplace_back(request.xyzColumn, request.xyzRowFromTop);
+        }
+        CHECK(addresses == expected);
+        for (const auto& address : expected)
+        {
+            expectedCounts[address.second * 4 + address.first]++;
+        }
+        for (unsigned row = 0; row < 4; row++)
+        {
+            for (unsigned column = 0; column < 4; column++)
+            {
+                CAPTURE(column, row);
+                const std::string route = "/xyz-regional/edges/7/" + std::to_string(column) + "/" + std::to_string(row) + ".png";
+                CHECK(fixture.server.RequestCount(route) == expectedCounts[row * 4 + column]);
+            }
+        }
+        const auto pixels = frame->GetPixels(PixelFormat::Rgba8Srgb);
+        REQUIRE(pixels.IsSuccess());
+        const auto* first = static_cast<const std::uint8_t*>(pixels.GetValue()->data);
+        const auto* last = first + pixels.GetValue()->rowStride + 4;
+        CHECK(first[0] == 40 * firstPixelTile.first);
+        CHECK(first[1] == 50 * firstPixelTile.second);
+        CHECK(last[0] == 40 * lastPixelTile.first);
+        CHECK(last[1] == 50 * lastPixelTile.second);
+        CHECK(first[3] == 255);
+        CHECK(last[3] == 255);
+    };
+    // 前两个视口分别从片界开始、在片界结束；错误多取的外围行/列都是缺失片。
+    checkView(-178.4, 178.4, {{1, 1}}, {1, 1}, {1, 1});
+    checkView(-175.7, 175.7, {{2, 2}}, {2, 2}, {2, 2});
+    checkView(-177.05, 177.05, {{1, 1}, {2, 1}, {1, 2}, {2, 2}}, {1, 1}, {2, 2});
+    // 真正越过一格可表示的坐标也已跨界，不能用一个任意 epsilon 吃掉这条窄带。
+    checkView(std::nextafter(-176.8, -177.0), 178, {{1, 1}, {2, 1}}, {2, 1}, {2, 1});
+}
+
 TEST_CASE("RegionalXyzUsesActualZHeightSubdomainAndDeclaration")
 {
     SceneFixture fixture;

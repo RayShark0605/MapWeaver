@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <utility>
 #include <mapweaver/BoundsSnapshot.h>
 #include <mapweaver/ViewBoundsSnapshot.h>
 
@@ -191,6 +192,11 @@ bool SameConnectionInput(const ConnectionRecord& record, const WmsConnectionSpec
 
 struct MapController::Private
 {
+    using AccessOperations = std::vector<std::pair<QString, std::function<void()>>>;
+    static bool HasIntent(const AccessOperations& operations, const QString& intent)
+    {
+        return std::any_of(operations.begin(), operations.end(), [&](const auto& operation) { return operation.first == intent; });
+    }
     struct Receiver
     {
         MapController* controller = nullptr; // 仅GUI线程读写，核心handler只持此状态的weak_ptr。
@@ -213,8 +219,12 @@ struct MapController::Private
     };
     std::vector<ArcRead> arcReads;
     std::shared_ptr<Runtime> runtime;
-    ConnectionAccessManager* accessManager = nullptr;
-    QHash<QUuid, std::vector<std::pair<QString, std::function<void()>>>> deferredAccess;
+    QPointer<ConnectionAccessManager> accessManager;
+    QHash<QUuid, AccessOperations> deferredAccess;
+    bool HasDeferredIntent(const QString& intent) const
+    {
+        return std::any_of(deferredAccess.cbegin(), deferredAccess.cend(), [&](const auto& operations) { return HasIntent(operations, intent); });
+    }
     Result<std::shared_ptr<ConnectionAuthentication>> ResolveAuth(const ConnectionRecord& record) const
     {
         using Output = Result<std::shared_ptr<ConnectionAuthentication>>;
@@ -326,17 +336,59 @@ MapController::MapController(std::shared_ptr<Runtime> runtime, std::shared_ptr<M
 }
 void MapController::SetConnectionAccessManager(ConnectionAccessManager* manager)
 {
+    if ((manager && state->closing) || state->accessManager == manager)
+    {
+        return;
+    }
+    if (state->accessManager)
+    {
+        state->accessManager->SetRenewalFinished({});
+        state->accessManager->CancelRenewals();
+    }
+    const bool hadWaiters = !state->deferredAccess.isEmpty();
+    const bool hadCanvasWait = state->HasDeferredIntent(QStringLiteral("canvas-crs"));
+    const bool hadFirstAdd = state->HasDeferredIntent(QStringLiteral("add-xyz"));
+    state->deferredAccess.clear();
+    if (hadCanvasWait) { DiscardCanvasCrs(); }
+    if (hadFirstAdd) { FinishEmptyMapWait(MapWorkState::Canceled); }
     state->accessManager = manager;
     if (manager)
     {
         manager->SetRenewalFinished([this](const QUuid& id, const QUuid& revision, const Status& status)
         {
             auto operations = state->deferredAccess.take(revision);
+            const auto canvasRevision = Private::HasIntent(operations, QStringLiteral("canvas-crs")) ? state->pendingCrsRevision : 0;
+            emit AccessWaitChanged();
             const auto current = state->browser ? state->browser->FindConnection(id) : nullptr;
             if (state->closing || !current || !current->authProfile || current->authProfile->revision != revision) { return; }
-            if (!status.IsSuccess()) { Reject(status); return; }
+            if (!status.IsSuccess())
+            {
+                if (Private::HasIntent(operations, QStringLiteral("add-xyz"))) { FinishEmptyMapWait(MapWorkState::Failed); }
+                if (canvasRevision && canvasRevision == state->pendingCrsRevision)
+                {
+                    state->pendingCrsRevision = 0;
+                    state->requestedCrs.reset();
+                    Reject(status);
+                    emit CanvasCrsChangeFinished(canvasRevision, status);
+                }
+                else if (Private::HasIntent(operations, QStringLiteral("scene")) || Private::HasIntent(operations, QStringLiteral("add-xyz")))
+                {
+                    Reject(status);
+                }
+                else
+                {
+                    state->lastStatus = status;
+                    emit StateChanged();
+                }
+                return;
+            }
             for (auto& operation : operations) { operation.second(); }
         });
+    }
+    if (hadWaiters && !state->closing)
+    {
+        emit AccessWaitChanged();
+        emit StateChanged();
     }
 }
 bool MapController::AwaitRenewal(const ConnectionRecord& record, const QString& intent, std::function<void()> resume)
@@ -346,29 +398,33 @@ bool MapController::AwaitRenewal(const ConnectionRecord& record, const QString& 
         return false;
     }
     auto& operations = state->deferredAccess[record.authProfile->revision];
-    const auto first = std::find_if(operations.begin(), operations.end(), [&](const auto& entry) { return entry.first == intent; });
-    if (first != operations.end()) { first->second = std::move(resume); }
+    // CRS 应用和普通场景在同一连接上只保留最新意图，但取消对话框不能撤掉后来接替它的普通场景。
+    const auto isScene = [](const QString& name) { return name == QStringLiteral("scene") || name == QStringLiteral("canvas-crs"); };
+    const auto first = std::find_if(operations.begin(), operations.end(), [&](const auto& entry) { return entry.first == intent || (isScene(intent) && isScene(entry.first)); });
+    if (first != operations.end()) { *first = {intent, std::move(resume)}; }
     else if (operations.size() < 32) { operations.emplace_back(intent, std::move(resume)); }
     else { return false; }
+    if (intent == QStringLiteral("scene")) { DiscardCanvasCrs(); }
+    emit AccessWaitChanged();
     emit StateChanged();
     return true;
 }
-std::optional<Status> MapController::PrepareSceneAccess(const SceneSpec& scene, std::function<void()> resume)
+std::optional<Status> MapController::PrepareSceneAccess(const SceneSpec& scene, const QString& intent, std::function<void()> resume)
 {
-    if (state->closing) { return Reject(MapError(StatusCode::Closed, "地图正在关闭")); }
+    if (state->closing) { return MapError(StatusCode::Closed, "地图正在关闭"); }
     for (const auto& layer : scene.layers)
     {
         const auto identity = layer.source ? layer.source->GetConnectionAuthentication() : nullptr;
         if (!layer.isVisible || !identity || (!identity->IsExpired() && state->deferredAccess.isEmpty())) { continue; }
         const auto* record = state->browser && state->accessManager ? state->browser->FindConnection(state->accessManager->FindConnection(identity)) : nullptr;
         if (!identity->IsExpired() && (!record || !state->accessManager->IsRenewing(*record))) { continue; }
-        if (!record) { return Reject(MapError(StatusCode::CredentialExpired, "图层的资源令牌已到期，请重新登录")); }
+        if (!record) { return MapError(StatusCode::CredentialExpired, "图层的资源令牌已到期，请重新登录"); }
         const auto current = state->ResolveAuth(*record);
         if (!current.IsSuccess())
         {
-            return AwaitRenewal(*record, QStringLiteral("scene"), std::move(resume)) ? Status::Ok() : Reject(current.GetStatus());
+            return AwaitRenewal(*record, intent, std::move(resume)) ? Status::Ok() : current.GetStatus();
         }
-        if (identity->IsExpired()) { return Reject(MapError(StatusCode::CredentialExpired, "图层令牌已过期，请用本连接重新加入图层")); }
+        if (identity->IsExpired()) { return MapError(StatusCode::CredentialExpired, "图层令牌已过期，请用本连接重新加入图层"); }
     }
     return std::nullopt;
 }
@@ -385,7 +441,42 @@ bool MapController::CancelDeferred(const QUuid& revision, const QString& intent)
         state->deferredAccess.erase(found);
         if (state->accessManager) { state->accessManager->CancelRenewal(revision); }
     }
+    if (intent == QStringLiteral("add-xyz")) { FinishEmptyMapWait(MapWorkState::Canceled); }
+    emit AccessWaitChanged();
     return true;
+}
+void MapController::FinishEmptyMapWait(const MapWorkState terminal)
+{
+    if (!state->hasView && !state->xyzCrsTask && !state->initialBoundsTask && !IsMapWaitingForAccess())
+    {
+        state->workState = terminal;
+    }
+}
+bool MapController::IsCatalogWaitingForAccess(const QUuid& connectionId, const QString& resourceUrl) const
+{
+    const auto record = state->browser ? state->browser->FindConnection(connectionId) : nullptr;
+    if (!record || !record->authProfile)
+    {
+        return false;
+    }
+    const auto found = state->deferredAccess.constFind(record->authProfile->revision);
+    if (found == state->deferredAccess.cend())
+    {
+        return false;
+    }
+    const auto intent = record->protocol == ConnectionProtocol::ArcGisRest ? QStringLiteral("arc:") + resourceUrl : QStringLiteral("catalog");
+    return std::any_of(found->begin(), found->end(), [&](const auto& operation) { return operation.first == intent; });
+}
+bool MapController::IsMapWaitingForAccess() const
+{
+    for (const auto& operations : std::as_const(state->deferredAccess))
+    {
+        if (std::any_of(operations.begin(), operations.end(), [](const auto& operation) { return operation.first == QStringLiteral("scene") || operation.first == QStringLiteral("canvas-crs") || operation.first == QStringLiteral("add-xyz"); }))
+        {
+            return true;
+        }
+    }
+    return false;
 }
 void MapController::DropRevokedLayers()
 {
@@ -454,6 +545,12 @@ void MapController::DiscardCanvasCrs()
     }
     state->pendingCrsRevision = 0;
     state->requestedCrs.reset();
+    bool withdrewWait = false;
+    for (const auto& revisionId : state->deferredAccess.keys())
+    {
+        withdrewWait = CancelDeferred(revisionId, QStringLiteral("canvas-crs")) || withdrewWait;
+    }
+    if (withdrewWait) { emit StateChanged(); }
     QTimer::singleShot(0, this, [this, revision]
                        {
                            emit CanvasCrsChangeFinished(revision, MapError(StatusCode::Canceled, "画布CRS请求已被取消或新的操作取代"));
@@ -488,7 +585,11 @@ Status MapController::SetViewport(const QSize& logicalSize, const double deviceP
         return Status::Ok();
     }
     const auto latestTarget = state->hasView ? state->target : ViewSpec();
-    DiscardNavigation();
+    // 空画布的首层范围与像素尺寸无关；待结果返回时才按最新正视口拟合。
+    if (state->hasView || physical.GetValue()->isEmpty())
+    {
+        DiscardNavigation();
+    }
     state->viewportPending = state->hasView;
     state->physicalSize = *physical.GetValue();
     state->devicePixelRatio = devicePixelRatio;
@@ -549,15 +650,32 @@ Result<ViewSpec> MapController::MakeView(std::shared_ptr<const CrsSnapshot> crs,
     const auto mapping = crs->GetDefaultDisplayMapping();
     return mapping.IsSuccess() ? ExtentView(crs, *mapping.GetValue(), extent, state->physicalSize) : Result<ViewSpec>::Failure(mapping.GetStatus());
 }
-Status MapController::Submit(SceneSpec scene, const double viewDevicePixelRatio, const ViewOrigin origin, const int visitedIndex)
+Status MapController::Submit(SceneSpec scene, const double viewDevicePixelRatio, const ViewOrigin origin, const int visitedIndex, const std::uint64_t canvasRevision)
 {
-    scene.view.displayPixelRatio = viewDevicePixelRatio;
+    if (canvasRevision && canvasRevision != state->pendingCrsRevision)
+    {
+        return MapError(StatusCode::Canceled, "新的地图意图已取代此CRS请求");
+    }
+    std::optional<Status> waiting;
     if (!state->deferredAccess.isEmpty() || std::any_of(scene.layers.begin(), scene.layers.end(), [](const SceneLayer& layer) { const auto identity = layer.source ? layer.source->GetConnectionAuthentication() : nullptr; return layer.isVisible && identity && identity->IsExpired(); }))
     {
         const auto priorRevision = state->targetRevision;
-        const auto waiting = PrepareSceneAccess(scene, [this, scene, viewDevicePixelRatio, origin, visitedIndex, priorRevision] { if (!state->closing && priorRevision == state->targetRevision) { Submit(scene, viewDevicePixelRatio, origin, visitedIndex); } });
-        if (waiting) { return *waiting; }
+        waiting = PrepareSceneAccess(scene, canvasRevision ? QStringLiteral("canvas-crs") : QStringLiteral("scene"), [this, scene, viewDevicePixelRatio, origin, visitedIndex, priorRevision, canvasRevision] { if (!state->closing && priorRevision == state->targetRevision) { Submit(scene, viewDevicePixelRatio, origin, visitedIndex, canvasRevision); } });
+        if (waiting && waiting->IsSuccess()) { return *waiting; }
     }
+    if (canvasRevision)
+    {
+        // 只有离开续期等待、真正尝试准入时才交回修订；不把登记回调当成已换画布。
+        state->pendingCrsRevision = 0;
+        state->requestedCrs.reset();
+    }
+    const auto result = waiting ? Reject(*waiting) : SubmitReady(std::move(scene), viewDevicePixelRatio, origin, visitedIndex);
+    if (canvasRevision) { emit CanvasCrsChangeFinished(canvasRevision, result); }
+    return result;
+}
+Status MapController::SubmitReady(SceneSpec scene, const double viewDevicePixelRatio, const ViewOrigin origin, const int visitedIndex)
+{
+    scene.view.displayPixelRatio = viewDevicePixelRatio;
     const bool navigation = origin == ViewOrigin::Navigation;
     if (!navigation)
     {
@@ -833,8 +951,8 @@ Status MapController::Refresh()
         return Reject(MapError(StatusCode::NoScene, "尚未接收地图场景"));
     }
     const auto priorRevision = state->targetRevision;
-    const auto waiting = PrepareSceneAccess(state->scene, [this, priorRevision] { if (!state->closing && priorRevision == state->targetRevision) { Refresh(); } });
-    if (waiting) { return *waiting; }
+    const auto waiting = PrepareSceneAccess(state->scene, QStringLiteral("scene"), [this, priorRevision] { if (!state->closing && priorRevision == state->targetRevision) { Refresh(); } });
+    if (waiting) { return waiting->IsSuccess() ? *waiting : Reject(*waiting); }
     if (state->physicalSize.isEmpty())
     {
         return Reject(MapError(StatusCode::NotReady, "地图视口尚无正的物理尺寸"));
@@ -865,6 +983,11 @@ Status MapController::Refresh()
 Status MapController::Cancel()
 {
     bool stoppedAccess = false;
+    if (state->HasDeferredIntent(QStringLiteral("canvas-crs")))
+    {
+        DiscardCanvasCrs();
+        stoppedAccess = true;
+    }
     for (const auto& revision : state->deferredAccess.keys())
     {
         stoppedAccess = CancelDeferred(revision, QStringLiteral("scene")) || stoppedAccess;
@@ -1154,8 +1277,12 @@ void MapController::UpdateConnections(const QVector<ConnectionRecord>& connectio
     {
         if (std::none_of(connections.begin(), connections.end(), [&](const ConnectionRecord& item) { return item.authProfile && item.authProfile->revision == revision; }))
         {
-            state->deferredAccess.remove(revision);
+            const auto operations = state->deferredAccess.take(revision);
+            if (Private::HasIntent(operations, QStringLiteral("canvas-crs"))) { DiscardCanvasCrs(); }
+            if (Private::HasIntent(operations, QStringLiteral("add-xyz"))) { FinishEmptyMapWait(MapWorkState::Canceled); }
             if (state->accessManager) { state->accessManager->CancelRenewal(revision); }
+            emit AccessWaitChanged();
+            emit StateChanged();
         }
     }
     if (state->closing || !state->browser)
@@ -1594,16 +1721,29 @@ void MapController::PollOutcomes()
             const auto requested = state->requestedCrs;
             const auto targetRevision = state->canvasTargetRevision;
             state->canvasCrsTask.reset();
-            state->pendingCrsRevision = 0;
-            state->requestedCrs.reset();
-            Status completion = MapError(StatusCode::Canceled, "新的地图意图已取代此CRS请求");
             if (revision && targetRevision == state->targetRevision)
             {
                 const auto bounds = outcome.GetValue()->GetViewBounds();
                 const auto view = bounds.IsSuccess() ? MakeView(requested, (*bounds.GetValue())->GetExtent()) : Result<ViewSpec>::Failure(bounds.GetStatus());
-                completion = view.IsSuccess() ? ApplyView(*view.GetValue()) : Reject(view.GetStatus());
+                if (view.IsSuccess())
+                {
+                    auto candidate = state->scene;
+                    candidate.view = *view.GetValue();
+                    Submit(std::move(candidate), state->devicePixelRatio, ViewOrigin::Explicit, -1, revision);
+                }
+                else
+                {
+                    state->pendingCrsRevision = 0;
+                    state->requestedCrs.reset();
+                    const auto completion = view.GetStatus();
+                    Reject(completion);
+                    emit CanvasCrsChangeFinished(revision, completion);
+                }
             }
-            emit CanvasCrsChangeFinished(revision, completion);
+            else
+            {
+                DiscardCanvasCrs();
+            }
             changed = true;
         }
     }
@@ -1618,15 +1758,17 @@ void MapController::PollOutcomes()
 }
 void MapController::PrepareClose()
 {
-    if (!state)
+    if (!state || !state->receiver->controller)
     {
         return;
     }
+    // 先关接收门；窗口关闭、同步信号中的重入和稍后的 QObject 子对象析构只清理一次。
+    state->receiver->controller = nullptr;
+    state->closing = true;
+    SetConnectionAccessManager(nullptr);
     DiscardCanvasCrs();
     DiscardBounds();
-    state->closing = true;
     state->deferredAccess.clear();
-    if (state->accessManager) { state->accessManager->CancelRenewals(); }
     if (state->xyzCrsTask)
     {
         state->xyzCrsTask->Cancel();
@@ -1634,7 +1776,6 @@ void MapController::PrepareClose()
         state->pendingXyz.reset();
     }
     state->workState = MapWorkState::Closing;
-    state->receiver->controller = nullptr;
     state->pollTimer->stop();
     state->wheelTimer->stop();
     state->pendingNavigation = false;
@@ -1746,6 +1887,10 @@ QString MapController::GetStatusText() const
     case MapWorkState::Closing:
         text = QStringLiteral("正在关闭地图工作");
         break;
+    }
+    if (IsMapWaitingForAccess())
+    {
+        text = QStringLiteral("地图正在等待连接身份续期，可停止本次操作");
     }
     if (state->frame && !IsFrameCurrent())
     {

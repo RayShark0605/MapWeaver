@@ -207,7 +207,7 @@ Result<std::shared_ptr<TaskHandle>> RuntimeState::RefreshArcGisOAuth(const std::
     if (existing) { return Output::Success(std::move(existing)); }
     const auto attempt = *reserved.GetValue();
     const auto& registration = attempt->material->registration;
-    if (identity->GetArcGisTokenInfo()->httpsOnly && registration.tokenEndpoint.compare(0, 8, "https://") != 0)
+    if (identity->GetArcGisTokenInfo()->httpsOnly && !ValidateUrl(registration.tokenEndpoint, false).IsSuccess())
     {
         return Output::Failure(OAuthError(StatusCode::CredentialTargetRejected, "该 OAuth 授权要求 HTTPS，不能明文续期"));
     }
@@ -280,10 +280,10 @@ Result<std::shared_ptr<ArcGisOAuthLogin>> RuntimeState::BeginArcGisOAuth(const s
     {
         metadata += scope.url.size() + 256;
     }
-    const auto lease = ledger.TryReserve(512 * 1024 + 8 * metadata);
-    if (!lease.IsSuccess())
+    const auto loginReservation = ledger.TryReserve(512 * 1024 + 8 * metadata);
+    if (!loginReservation.IsSuccess())
     {
-        return Output::Failure(lease.GetStatus());
+        return Output::Failure(loginReservation.GetStatus());
     }
     const auto publicStorage = ledger.TryReserve(4096 + registration.authorizationEndpoint.size() + 3 * (registration.clientId.size() + registration.callbackPath.size() + registration.authorizationScope.size()));
     if (!publicStorage.IsSuccess())
@@ -332,7 +332,7 @@ Result<std::shared_ptr<ArcGisOAuthLogin>> RuntimeState::BeginArcGisOAuth(const s
     work.browserWait = registration.browserTimeout;
     const std::weak_ptr<RuntimeState> weak = shared_from_this();
     const auto expires = std::chrono::steady_clock::now() + registration.browserTimeout;
-    work.startNetwork = [this, weak, registration, sourceId, listener, proof = *proof.GetValue(), expires, held = *lease.GetValue()](HttpTransport&, const WorkContext& wait, std::function<void(WorkResult)> complete)
+    work.startNetwork = [this, weak, registration, sourceId, listener, proof = *proof.GetValue(), expires, held = *loginReservation.GetValue()](HttpTransport&, const WorkContext& wait, std::function<void(WorkResult)> complete)
     {
         pendingBrowserReturns.emplace_back([this, weak, registration, sourceId, listener, proof, expires, held, wait, complete = std::move(complete)]() mutable
                                            {

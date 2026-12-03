@@ -18,19 +18,18 @@
 namespace
 {
 using namespace mapweaver;
-TaskOutcome Wait(const Result<std::shared_ptr<TaskHandle>>& submitted)
+Result<TaskOutcome> Wait(const Result<std::shared_ptr<TaskHandle>>& submitted)
 {
     if (!submitted.IsSuccess())
     {
-        std::cerr << submitted.GetStatus().GetDiagnostic() << '\n';
-        return {};
+        return Result<TaskOutcome>::Failure(submitted.GetStatus());
     }
     for (;;)
     {
         const auto outcome = (*submitted.GetValue())->GetOutcome();
-        if (outcome.IsSuccess())
+        if (outcome.GetStatus().GetCode() != StatusCode::NotReady)
         {
-            return *outcome.GetValue();
+            return outcome;
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
@@ -93,7 +92,12 @@ int View(const std::shared_ptr<Runtime>& runtime, const std::vector<std::string>
         return 3;
     }
     const auto& session = *opened.GetValue();
-    const auto catalog = Wait(session->DiscoverArcGis({arguments[1], true})).GetArcGisSource();
+    const auto discovered = Wait(session->DiscoverArcGis({arguments[1], true}));
+    if (!Check(discovered.GetStatus()) || !Check(discovered.GetValue()->GetCompletionStatus()))
+    {
+        return 4;
+    }
+    const auto catalog = discovered.GetValue()->GetArcGisSource();
     if (!Check(catalog.GetStatus()))
     {
         return 4;
@@ -134,8 +138,12 @@ int View(const std::shared_ptr<Runtime>& runtime, const std::vector<std::string>
     scene.view = {instance->GetCrs(), {width, height, {{box[0], (box[2] - box[0]) / width, 0, box[3], 0, -(box[3] - box[1]) / height}}}, *mapping.GetValue()};
     scene.layers.push_back({instance, true});
     const auto outcome = Wait(session->ApplyScene(scene));
-    const auto frame = outcome.GetFrame();
-    if (!Check(outcome.GetCompletionStatus()) || !Check(frame.GetStatus()))
+    if (!Check(outcome.GetStatus()) || !Check(outcome.GetValue()->GetCompletionStatus()))
+    {
+        return 7;
+    }
+    const auto frame = outcome.GetValue()->GetFrame();
+    if (!Check(frame.GetStatus()))
     {
         return 7;
     }
@@ -167,11 +175,11 @@ int View(const std::shared_ptr<Runtime>& runtime, const std::vector<std::string>
         click.column = width / 2;
         click.row = height / 2;
         const auto result = Wait(session->Identify(click));
-        if (!Check(result.GetCompletionStatus()))
+        if (!Check(result.GetStatus()) || !Check(result.GetValue()->GetCompletionStatus()))
         {
             return 9;
         }
-        const auto hit = result.GetIdentify();
+        const auto hit = result.GetValue()->GetIdentify();
         if (!Check(hit.GetStatus()) || (*hit.GetValue())->layers.empty())
         {
             return 9;

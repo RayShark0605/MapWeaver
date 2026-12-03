@@ -21,6 +21,17 @@ std::shared_ptr<RgbaImage> Pixel(const std::vector<std::uint8_t>& pixels, const 
 }
 } // namespace
 
+TEST_CASE("ByteSrgbDecodeMatchesAllStandardSamples")
+{
+    for (unsigned index = 0; index < 256; index++)
+    {
+        const double encoded = index / 255.0;
+        const double expected = encoded <= 0.04045 ? encoded / 12.92 : std::pow((encoded + 0.055) / 1.055, 2.4);
+        CAPTURE(index);
+        CHECK(DecodeSrgb(static_cast<std::uint8_t>(index)) == expected);
+    }
+}
+
 TEST_CASE("LinearNotEncodedBlend")
 {
     ImageFixture fixture;

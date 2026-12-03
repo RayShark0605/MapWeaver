@@ -8,6 +8,15 @@ def respond(handler, owner, route, generation):
     cache_directives = ",".join(handler.headers.get_all("Cache-Control", []) + handler.headers.get_all("Pragma", [])).lower()
     if "no-cache" in cache_directives:
         owner.record("/xyz-observed/forced-no-cache")
+    edge_tile = re.fullmatch(r"/xyz-regional/edges/7/([0-3])/([0-3])\.png", route)
+    if edge_tile:
+        column, row = map(int, edge_tile.groups())
+        if column not in (1, 2) or row not in (1, 2):
+            handler.respond(404, b"missing neighboring tile")
+        else:
+            pixels = bytes((40 * column, 50 * row, 71, 255)) * (16 * 16)
+            handler.respond(200, png(16, 16, pixels), {"Content-Type": "image/png"})
+        return
     matched = re.fullmatch(r"/xyz-regional/(forward|reverse|hi|single|square|square-hi|fractional|live-fractional|decimal)/(\d+)/(\d+)/(\d+)\.png", route)
     if not matched:
         handler.respond(404, b"unknown tile")

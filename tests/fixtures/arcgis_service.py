@@ -1,6 +1,7 @@
 """ArcGIS 地图浏览与识别夹具；缓存与动态、目录展示、实际返回范围各有独立判据。"""
 
 import json
+import gzip
 import re
 from urllib.parse import parse_qsl, urlsplit
 
@@ -50,6 +51,14 @@ def respond(handler, route, count):
                 metadata["tileInfo"]["format"] = "LERC"
         if query.get("case") == "conflict":
             metadata["spatialReference"] = {"wkid": 4326, "latestWkid": 3857}
+        elif query.get("case") == "vertical-cache":
+            metadata["tileInfo"]["spatialReference"] = {**sr, "vcsWkid": 5703}
+        elif query.get("case") == "malformed-cache-reference":
+            metadata["tileInfo"]["spatialReference"] = "not a spatial reference object"
+        elif query.get("case") == "independent-cache-reference":
+            metadata["tileInfo"]["spatialReference"] = {"wkt2": 'ENGCRS["Local cache",EDATUM["Site origin"],CS[Cartesian,2],AXIS["easting",east,ORDER[1]],AXIS["northing",north,ORDER[2]],LENGTHUNIT["metre",1]]'}
+        elif query.get("case") == "vertical-service":
+            metadata["spatialReference"] = {**sr, "vcsWkid": 5703}
         if temporal:
             metadata["timeInfo"] = {"timeExtent": [-1000, 1578009600000], "hasLiveData": True}
         reply(metadata)
@@ -94,7 +103,22 @@ def respond(handler, route, count):
         if hasattr(handler, "oauth_generation"):
             metadata["href"] = f"/arcgis-output/{'map' if map_service else 'image'}/auth{handler.oauth_generation}/{count}/{width+2}/{height}.png"
         fault = query.get("case")
-        if fault == "wrong-size":
+        if fault in ("export-body", "export-gzip", "export-wire", "export-nodes", "export-depth"):
+            metadata["href"] = "/arcgis-output/limited/10/6.png"
+            if fault == "export-nodes":
+                metadata["availableTimes"] = list(range(256))
+            elif fault == "export-depth":
+                properties = {"gain": 1}
+                for _ in range(16):
+                    properties = {"style": properties}
+                metadata["properties"] = properties
+            else:
+                metadata["description"] = "Raster layer description. " * 48
+                if fault == "export-gzip":
+                    data = gzip.compress(json.dumps(metadata, separators=(",", ":")).encode())
+                    handler.respond(200, data, {"Content-Type": "application/json", "Content-Encoding": "gzip"})
+                    return
+        elif fault == "wrong-size":
             metadata["width"] += 1
         elif fault == "missing-extent":
             del metadata["extent"]

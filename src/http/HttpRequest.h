@@ -36,7 +36,7 @@ class HttpBody
 public:
     HttpBody(BudgetLedger ledger, AllocationLease recordLease, bool sensitive = false);
     ~HttpBody();
-    Status Append(const unsigned char* bytes, std::size_t numBytes, std::uint64_t limit);
+    Status Append(const unsigned char* bytes, std::size_t numBytes, std::uint64_t limit, bool* exceededBodyLimit = nullptr);
     const unsigned char* GetData() const noexcept;
     std::size_t GetNumBytes() const noexcept;
 
@@ -92,6 +92,14 @@ struct HttpResponse
     std::uint32_t numRedirects = 0;
 };
 using TransferId = std::uint64_t;
-using HttpCompletion = std::function<void(Result<HttpResponse>)>;
+/** @brief 一次 HTTP 传输的内部结果；只有该响应自身超过配置字节上限时才设置标记。共享账本或原生分配失败不设置。 */
+struct HttpTransferResult final : Result<HttpResponse>
+{
+    HttpTransferResult(Result<HttpResponse> response, const bool exceededBodyLimit) : Result<HttpResponse>(std::move(response)), exceededBodyLimit(exceededBodyLimit)
+    {
+    }
+    bool exceededBodyLimit;
+};
+using HttpCompletion = std::function<void(HttpTransferResult)>;
 } // namespace detail
 } // namespace mapweaver

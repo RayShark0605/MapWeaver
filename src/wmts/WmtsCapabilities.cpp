@@ -214,6 +214,30 @@ WmtsMatrixLink ReadLink(const Tree& tree, const XmlNode& node)
     }
     return link;
 }
+template <typename Entry>
+Status MarkAmbiguousIdentifiers(std::vector<Entry>& entries, std::string Entry::*identifier, const char* diagnostic, const WorkContext& context)
+{
+    if (entries.size() < 2)
+    {
+        return Status::Ok();
+    }
+    // 绑定按标识而不是文档顺序；所有同名项都不可选，不能只标记后来的一项。
+    std::map<std::string, Entry*> firstEntries;
+    for (auto& entry : entries)
+    {
+        if (context.IsStopRequested())
+        {
+            return context.GetStopStatus();
+        }
+        const auto inserted = firstEntries.emplace(entry.*identifier, &entry);
+        if (!inserted.second)
+        {
+            entry.status = WmtsProblem(StatusCode::InvalidCapabilities, diagnostic);
+            inserted.first->second->status = entry.status;
+        }
+    }
+    return Status::Ok();
+}
 void ReadLayer(const Tree& tree, const XmlNode& node, WmtsCatalogRecord& record)
 {
     WmtsLayerInfo layer;
@@ -344,7 +368,20 @@ Result<std::shared_ptr<const WmtsSourceSnapshot>> WmtsProvider::Parse(const Wmts
                 ReadLayer(tree, node, *record);
             }
         }
-        return Status::Ok();
+        const auto uniqueLayers = MarkAmbiguousIdentifiers(record->layers, &WmtsLayerInfo::identifier, "存在多个同名 WMTS 图层，无法确定其资源", context);
+        if (!uniqueLayers.IsSuccess())
+        {
+            return uniqueLayers;
+        }
+        for (auto& layer : record->layers)
+        {
+            const auto uniqueLinks = MarkAmbiguousIdentifiers(layer.links, &WmtsMatrixLink::matrixSet, "同一 WMTS 图层对同名矩阵集声明了多个链接，无法确定行列限制", context);
+            if (!uniqueLinks.IsSuccess())
+            {
+                return uniqueLinks;
+            }
+        }
+        return MarkAmbiguousIdentifiers(record->sets, &WmtsMatrixSetInfo::identifier, "存在多个同名 WMTS 矩阵集，无法确定瓦片网格", context);
     });
     if (!read.IsSuccess())
     {
@@ -417,8 +454,12 @@ Result<std::shared_ptr<const WmtsSourceSnapshot>> WmtsProvider::Parse(const Wmts
             {
                 return Output::Failure(context.GetStopStatus());
             }
+            if (!layer.status.IsSuccess() || layer.declaredBounds.empty())
+            {
+                continue;
+            }
             auto link = std::find_if(layer.links.begin(), layer.links.end(), [&](const WmtsMatrixLink& entry) { return entry.matrixSet == set.identifier; });
-            if (link == layer.links.end() || layer.declaredBounds.empty())
+            if (link == layer.links.end() || !link->status.IsSuccess())
             {
                 continue;
             }

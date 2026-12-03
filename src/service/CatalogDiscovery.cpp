@@ -7,7 +7,7 @@ namespace mapweaver
 {
 namespace detail
 {
-WorkResult FetchThen(const TaskOutcomeKind kind, HttpRequest request, std::function<WorkResult(const Result<HttpResponse>&, const WorkContext&)> consume)
+WorkResult FetchThen(const TaskOutcomeKind kind, HttpRequest request, std::function<WorkResult(const HttpTransferResult&, const WorkContext&)> consume)
 {
     WorkResult network;
     network.kind = kind;
@@ -16,7 +16,7 @@ WorkResult FetchThen(const TaskOutcomeKind kind, HttpRequest request, std::funct
     {
         request.stop = networkContext.stop;
         request.deadline = networkContext.deadline;
-        return transport.Start(std::move(request), [kind, consume = std::move(consume), complete = std::move(complete)](Result<HttpResponse> response)
+        return transport.Start(std::move(request), [kind, consume = std::move(consume), complete = std::move(complete)](HttpTransferResult response)
         {
             WorkResult parse;
             parse.kind = kind;

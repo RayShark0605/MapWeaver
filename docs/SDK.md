@@ -4,6 +4,8 @@
 
 使用安装组件 `CoreSdk`，链接 `MapWeaver::Core`。公开头和调用者是无 Qt 的 C++14；CMake 从 SDK 自身布局引入 PROJ/SQLite、受控 HTTP/TLS、XML、像素解码与颜色管理以及单一 MEM＋GTiff 静态库和必要系统库。无需另装 QGIS、GDAL 工具、Qt 图片插件或测试框架。公开类型可随 SDK 版本扩充，不承诺任意版本的二进制 ABI，可移位安装不等于热卸载。
 
+只安装 CoreSdk 的读者可从同目录的 `examples/` 独立构建两个示例。安装版指南直接链接包内文件；标作“见源码”的验收材料在对应版本的源码树中，不是 SDK 的运行依赖。
+
 ## 代理配置与更新
 
 核心新增`ProxyOptions`，不包含Qt类型。为避免旧SDK因宿主环境突然改变路由，`RuntimeOptions::proxyOptions`缺省为`ProxyMode::Direct`；**正式桌面应用显式缺省为System**。可在创建时配置，也可调用`Runtime::SetProxyOptions`更新后续HTTP请求；资源位置和预算仍不可热调。
@@ -113,11 +115,11 @@ PNG 按 `cICP → iCCP → sRGB → cHRM/gAMA` 处理优先级。已接入常见
 
 TIFF 是服务返回的已渲染栅格，不是本地文件导入或任意数值影像。WMS、WMTS 按声明选 `image/tiff` 等相应格式，XYZ 使用明确格式；ArcGIS 动态导出选择 `tiff`。无地理声明时使用当次服务格网；有声明时须同时解释 CRS 和像元外边界，归一 Area/Point 后四个原片角点最大误差不得超过 **0.001 个物理源像元**。ArcGIS 以导出 JSON 实际返回的范围和尺寸核对，不用原请求 bbox。超限、冲突、无法判同不作正常图；不主动找世界文件或外部格网。
 
-成功原片的 `SourceRequestResult::tiff` 可读位深、带数、关联 alpha、独立 mask、逐带 NoData 声明、有无嵌入配准和实际最大偏差；空指针不是“偏差为零”。常用整数灰度、调色板、RGB(A) 经有界内存解码；多页仅预览主图，标静态预览。独立 mask 与颜色 alpha 是两回事；声明 NoData 不改写为透明色。开发者可对照[安装后公开用例](../tests/consumer/GtiffConsumer.cpp)。
+成功原片的 `SourceRequestResult::tiff` 可读位深、带数、关联 alpha、独立 mask、逐带 NoData 声明、有无嵌入配准和实际最大偏差；空指针不是“偏差为零”。常用整数灰度、调色板、RGB(A) 经有界内存解码；多页仅预览主图，标静态预览。独立 mask 与颜色 alpha 是两回事；声明 NoData 不改写为透明色。开发者可对照[使用已安装 SDK 的消费者测试](../tests/consumer/GtiffConsumer.cpp)。
 
 ## JPEG 地图和瓦片
 
-对于 WMS 和 WMTS，从服务实际声明的格式中选择 `image/jpeg`。桌面仍优先 PNG；只声明 JPEG 时可以直接加图，不会请求服务没有声明的 PNG。JPEG 没有透明通道，WMS 的 JPEG GetMap 和相应点选参数都按不透明图处理。XYZ 的 `XyzSourceSpec::format` 缺省仍是 `image/png`，可设为 `image/jpeg`；空串表示显式允许按响应选择 PNG 或 JPEG，正式桌面的常用 XYZ 预设使用这种方式。显式选择的格式仍须与响应 MIME 和真实编码一致，不按后缀猜测、不因解码失败而静默换格式。
+对于 WMS 和 WMTS，从服务实际声明的格式中选择 `image/jpeg`。桌面仍优先 PNG；只声明 JPEG 时可以直接加图，不会请求服务没有声明的 PNG。JPEG 没有透明通道，WMS 的 JPEG GetMap 和相应点选参数都按不透明图处理。XYZ 的 `XyzSourceSpec::format` 缺省仍是 `image/png`，可设为 `image/jpeg`；空串表示按响应及图像实际编码自动识别，不限于 JPEG 和 PNG，也支持已接入的 APNG、WebP、GIF、BMP 和 TIFF 配置档；正式桌面的常用 XYZ 预设使用这种方式。显式选择的格式仍须与响应 MIME 和真实编码一致，不按后缀猜测、不因解码失败而静默换格式。
 
 当前配置档为 8 位灰度、RGB/YCbCr 的基线/渐进静态图。解码按实际原尺寸进行，交付的不透明 RGBA 走同一套重投影和合成，截断图不靠补 EOI 当成功。未标记的常见图像按 sRGB 解释；CMYK/YCCK、多图及未能转换的 ICC 等不伪装为普通 sRGB。服务原图网格已有明确地理配准时不按照片标签旋转；`SourceRequestResult::exifOrientation` 保留原编码取向提示，0 表示未声明。第三方声明：This software is based in part on the work of the Independent JPEG Group.
 
@@ -192,7 +194,7 @@ const auto started = session->Identify(identify);
 - `CurrentLayer` 要求指定当前帧中的可见实例；`FirstHit` 遇结构化记录或正常文本即停，已识别的空集合继续。非结构化文本不证明记录数。
 - `AllLayers` 和 `LayerSelection` 返回各可查询实例；后者供宿主先查后选，选择仅在这份快照上进行。按场景图层顺序、实例身份及逐层状态处理，不按服务名合并。新点选取代前一个，不改变地图代；刷新、导航换代或关闭后旧结果不具备当前发布资格。
 - `IdentifyLayerResult` 分开表达记录、已识别的正常空集合、未解释文本及错误。记录中的空串、空值、缺失字段、数值文本、嵌套 JSON 各有不同含义；HTML 只能作为原文展示，不能交给富文本解释器。快照可在会话关闭后继续只读。
-- 本批限匿名 WMS 1.1.1/1.3.0 KVP GET、明确可用的原图上下文和当前支持的格式。默认从服务实际声明中依次选 GeoJSON/JSON、简单 GML/XML、纯文本、HTML；`infoFormat` 可指定完整声明。按 UTF-8（可带 BOM）和明确的 ASCII 检查，不推断未知编码。默认单次点选总期限为 30 秒，不自动换格式重试、不保存属性到连接配置。
+- WMS 1.1.1/1.3.0 的点选使用 KVP GET 和已显示的原图上下文。匿名可用；设置连接身份时，以该连接对实际 GetFeatureInfo 目标的 `ServiceRequestRole::Identify` 授权为准，不能用出图授权代替。默认从服务实际声明中依次选 GeoJSON/JSON、简单 GML/XML、纯文本、HTML；`infoFormat` 可指定完整声明。按 UTF-8（可带 BOM）和明确的 ASCII 检查，不推断未知编码。默认单次点选总期限为 30 秒，不自动换格式重试、不保存属性到连接配置。
 
 ## 轴、像素与所有权
 
@@ -272,7 +274,7 @@ GUI的命名自定义库属于应用配置，不进入CoreSdk，也不改写`pro
 
 四类协议的具体入口、格式、认证与窗口证据见本指南对应小节和[项目状态](STATUS.md)。WMS 保留实际声明的 `image/png; mode=…`、`image/png8` 等原文；GeoServer 混合 JPEG/PNG 和 JPEG/PNG8 只允许 PNG/JPEG 正文，点选沿用出图所选格式而非最近下载的编码。WMTS 与其他协议不会因 WMS 厂商别名放宽校验。
 
-`SceneLayer::samplingPolicy` 默认 Automatic；可选 NearestNeighbor。Automatic 在局部缩小时按目标像元面积加权，其他情况双线性；实际策略、源 CRS、编码尺寸、状态以当前帧的处理快照为准。没有通用离线下载、矢量编辑、任意 IdP/图像编解码认证，也不把 Windows Release 验证外推到 Linux。
+没有通用离线下载、矢量编辑或任意 IdP/图像编解码认证；Windows Release 验证不外推到 Linux。
 
 初始HTTP入口由明确`allowHttp`控制；能力操作地址与普通匿名HTTP/HTTPS跳转默认兼容互转，不静默改写协议。固定CA正常验证链/主机名/有效期，无系统信任搜索和自动吊销/补链。错误诊断有界，不应记录用户URL、原始响应或秘密。
 

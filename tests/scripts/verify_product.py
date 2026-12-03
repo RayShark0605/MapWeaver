@@ -5,17 +5,34 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
 import uuid
+from urllib.parse import unquote, urlsplit
 
 sys.dont_write_bytecode = True
 sys.stdout.reconfigure(encoding="utf-8")
 sys.stderr.reconfigure(encoding="utf-8")
 SOURCE = Path(__file__).resolve().parents[2]
+
+
+def check_installed_document_links(destination):
+    """Distributed guides and notices must be usable without the source checkout."""
+    documents = ("share/doc/MapWeaver/BUILDING.md", "share/doc/MapWeaver/SDK.md",
+                 "share/licenses/MapWeaver/THIRD_PARTY_NOTICES.md")
+    for name in documents:
+        document = destination / name
+        for link in re.findall(r"\[[^\]\n]+\]\(([^)\n]+)\)", document.read_text(encoding="utf-8")):
+            target = urlsplit(link)
+            if target.scheme or target.netloc or not target.path:
+                continue
+            local = (document.parent / unquote(target.path)).resolve()
+            if not local.is_relative_to(destination.resolve()) or not local.exists():
+                raise RuntimeError(f"Unresolved installed link in {name}: {link}")
 
 
 def run(command, log, environment=None, expected_success=True, timeout=90):
@@ -36,9 +53,7 @@ def install(arguments, work, component):
     destination = work / component
     run([arguments.cmake, "--install", arguments.build_root, "--prefix", destination,
          "--config", arguments.configuration, "--component", component], work / f"install-{component}.log")
-    for relative in ("share/doc/MapWeaver/BUILDING.md", "share/doc/MapWeaver/SDK.md"):
-        if not (destination / relative).is_file():
-            raise RuntimeError(f"Required installed documentation is missing: {relative}")
+    check_installed_document_links(destination)
     payload = manifest(destination)
     locked = json.loads((SOURCE / "dependencies/sources.lock.json").read_text(encoding="utf-8"))
     required_resources = {"proj.db": locked["generatedResources"]["projDatabase"],
@@ -108,6 +123,12 @@ def verify_sdk(arguments, work):
             raise RuntimeError("Debug/Release rejection did not prove the dynamic CRT boundary")
         incompatible_configuration = "Debug consumer plus Release SDK rejected by native RuntimeLibrary mismatch"
     program = build / ("mapweaver_wms_view.exe" if os.name == "nt" else "mapweaver_wms_view")
+    arcgis_example = build / ("mapweaver_arcgis_view.exe" if os.name == "nt" else "mapweaver_arcgis_view")
+    # 缺少协议和主机的输入在受理前被拒绝，不产生网络请求或伪造的异步终态。
+    rejected = run([arcgis_example, relocated / "share/mapweaver", "not-an-absolute-service-url"],
+                   work / "arcgis-admission.log", expected_success=False)
+    if len(rejected.strip().splitlines()) != 1 or not rejected.startswith("status=1 "):  # StatusCode::InvalidArgument
+        raise RuntimeError("ArcGIS example did not report the original admission error exactly once")
     bundles, servers = fixture(work, relocated / "share/mapweaver", arguments.openssl)
     try:
         url = servers.urls["valid"] + "/scene/red/capabilities"
@@ -117,6 +138,10 @@ def verify_sdk(arguments, work):
                 raise RuntimeError(f"Installed example did not report expected real result: {expected}")
         if servers.counts.get("/scene/red/capabilities") != 1 or servers.counts.get("/scene/red/map") != 2:
             raise RuntimeError("Installed example did not perform discovery plus independent scene/refresh reads")
+        directory = "/arcgis/rest/services"
+        listed = run([arcgis_example, bundles["trusted"], servers.urls["valid"] + directory], work / "arcgis-directory.log")
+        if "MapServer\tCity" not in listed or servers.counts.get(directory) != 1:
+            raise RuntimeError("Installed ArcGIS example did not list the actual service directory")
         requests = [json.loads(line) for line in (work / "requests.jsonl").read_text(encoding="utf-8").splitlines()]
         for request in requests:
             if request["route"].endswith("/map"):
@@ -132,7 +157,7 @@ def verify_sdk(arguments, work):
     finally:
         servers.close()
     return {"status": "PASS", "level": "installed public C++14 example", "relocated": True,
-            "realSceneAndRefresh": True, "missingAndCorruptResourcesRejected": True,
+            "realSceneAndRefresh": True, "arcgisDirectoryAndAdmission": True, "missingAndCorruptResourcesRejected": True,
             "configuration": arguments.configuration, "otherConfigurations": "NOT_RUN", "incompatibleConfiguration": incompatible_configuration,
             "nativeInput": "NOT_RUN"}
 

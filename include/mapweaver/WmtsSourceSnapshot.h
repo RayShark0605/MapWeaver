@@ -113,7 +113,7 @@ class WmtsSourceSnapshot
 {
 public:
     const std::vector<WmtsLayerInfo>& GetLayers() const noexcept;
-    const WmtsConnectionSpec& GetConnectionSpec() const noexcept; ///< 发现时的匿名连接输入；不返回跳转后的私有运行状态。
+    const WmtsConnectionSpec& GetConnectionSpec() const noexcept; ///< 发现时的连接设置，包含当时指定的可选身份句柄；不返回跳转后的地址或凭据明文。
     const std::vector<WmtsMatrixSetInfo>& GetMatrixSets() const noexcept;
     std::uint64_t GetSourceId() const noexcept;
     /** @brief 列出能表达此图层、样式、矩阵集、维度和指定操作格式的模板 ID；不取图、不因选了 KVP 隐去 REST 候选。

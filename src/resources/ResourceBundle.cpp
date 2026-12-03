@@ -5,6 +5,7 @@
 
 #include <array>
 #include <fstream>
+#include <locale>
 #include <sstream>
 #include <utility>
 #ifdef _WIN32
@@ -75,6 +76,7 @@ Result<std::shared_ptr<const ResourceBundle>> ResourceBundle::Open(const Resourc
         return Result<std::shared_ptr<const ResourceBundle>>::Failure(ResourceFailure(StatusCode::MissingResource));
     }
     std::ostringstream expected;
+    expected.imbue(std::locale::classic());
     expected << "mapweaver-crs-resources-v1\nPROJ=9.9.0\nSQLITE=3.54.1\nBYTES=" << numExpectedDatabaseBytes << "\nSHA256=" << expectedDatabaseHash << '\n';
     if (std::string(manifestBytes.data(), static_cast<std::size_t>(count)) != expected.str())
     {

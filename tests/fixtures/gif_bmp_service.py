@@ -11,7 +11,7 @@ ROOT = "/gif-bmp-fixture"
 PATH = Path(__file__).with_name("gif_bmp")
 SAMPLES = frozenset(("static87.gif", "animated.gif", "single-loop.gif", "local-only.gif", "late-outside.gif", "no-trailer.gif",
                      "index1.bmp", "index2.bmp", "index4.bmp", "index8.bmp", "core.bmp", "rgb16.bmp", "rgb24.bmp", "top-down.bmp",
-                     "reserved.bmp", "masks16.bmp", "alpha32.bmp", "rle4.bmp", "rle8.bmp", "holes4.bmp", "holes8.bmp", "linked.bmp", "overlap.bmp", "overrun.bmp"))
+                     "reserved.bmp", "masks16.bmp", "alpha32.bmp", "table32.bmp", "rle4.bmp", "rle8.bmp", "holes4.bmp", "holes8.bmp", "linked.bmp", "overlap.bmp", "overrun.bmp"))
 ARC = ROOT + "/arcgis/rest/services/Palettes/"
 MIXED = ROOT + "/arcgis/rest/services/Mixed"
 
@@ -57,7 +57,7 @@ def respond(handler, route, count):
         if query.get("FORMAT") == "image/gif":
             sample("static87.gif" if count == 1 else "animated.gif")
         elif query.get("FORMAT") == "image/bmp":
-            sample("top-down.bmp")
+            sample("table32.bmp")
         else:
             handler.respond(400, b"undeclared WMS format")
         return

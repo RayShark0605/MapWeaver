@@ -1,4 +1,5 @@
 #include "ConnectionDialog.h"
+#include "ConnectionAccessManager.h"
 #include "CrsSelectionDialog.h"
 #include "CustomCrsDialog.h"
 #include "CustomCrsLibrary.h"
@@ -31,6 +32,7 @@
 #include <QJsonObject>
 #include <QJsonDocument>
 #include <QDialogButtonBox>
+#include <QDateTime>
 #include <QPlainTextEdit>
 #include <QScrollArea>
 #include <QLabel>
@@ -81,7 +83,7 @@ class WorkbenchTests final : public QObject
 {
     Q_OBJECT
 private:
-    void CheckArcLoginRenewal(const bool saveAccount)
+    void CheckArcLoginRenewal(const bool saveAccount, const QString& canceledIntent = {})
     {
 #ifndef _WIN32
         QSKIP("This acceptance case exercises the Windows current-user protected store");
@@ -157,6 +159,38 @@ private:
         QVERIFY(!json.contains("short-lived-fixture"));
         QCOMPARE(QDir(filename + QStringLiteral(".credentials")).entryList({QStringLiteral("*.bin")}, QDir::Files).size(), saveAccount ? 2 : 1);
         QTRY_VERIFY_WITH_TIMEOUT(original->IsExpired(), 8000);
+        if (!canceledIntent.isEmpty())
+        {
+            const auto refresh = window.findChild<QAction*>(QStringLiteral("refreshMap"));
+            const auto cancel = window.findChild<QAction*>(QStringLiteral("cancelMap"));
+            const auto discover = window.findChild<QAction*>(QStringLiteral("discoverConnection"));
+            const auto tree = window.findChild<QTreeView*>(QStringLiteral("serviceBrowser"));
+            tree->setCurrentIndex(mapweaver_test::MapIndexToView(*tree, root));
+            const auto catalogReads = fixture.RequestCount(QStringLiteral("/arcgis/rest/services/City/MapServer"));
+            QVERIFY(discover->isEnabled() && refresh->isEnabled());
+            discover->trigger();
+            refresh->trigger();
+            if (canceledIntent == QStringLiteral("map"))
+            {
+                QVERIFY(cancel->isVisible() && cancel->isEnabled());
+                cancel->trigger();
+                QVERIFY(!cancel->isVisible());
+                QTRY_VERIFY_WITH_TIMEOUT(browser->GetArcSource(id, service) && browser->GetArcSource(id, service) != catalog, 8000);
+                QCOMPARE(controller->GetFrame()->GetMetadata().taskId, firstTask);
+                QCOMPARE(fixture.RequestCount(QStringLiteral("/arcgis/rest/services/City/MapServer/export")), 1u);
+            }
+            else
+            {
+                QVERIFY(discover->text().contains(QStringLiteral("停止")));
+                discover->trigger();
+                QVERIFY(!discover->text().contains(QStringLiteral("停止")));
+                QTRY_VERIFY_WITH_TIMEOUT(controller->IsFrameCurrent() && controller->GetFrame()->GetMetadata().taskId != firstTask, 8000);
+                QCOMPARE(browser->GetArcSource(id, service), catalog);
+                QCOMPARE(fixture.RequestCount(QStringLiteral("/arcgis/rest/services/City/MapServer")), catalogReads);
+            }
+            QCOMPARE(fixture.RequestCount(issuerRoute), 2u);
+            return;
+        }
         if (saveAccount)
         {
             QVERIFY(controller->Refresh().IsSuccess());
@@ -416,6 +450,14 @@ private slots:
       QVERIFY(fixture.RequestCount(tilePath) > 0);
       const auto& source = frame->GetMetadata().layers.front().source;
       QCOMPARE(source->GetCrs()->GetDefinition().text, std::string("EPSG:32650"));
+      const auto layerModel = window.findChild<MapLayerModel*>();
+      QVERIFY(layerModel);
+      const auto browserSummary = browser->GetSummary(connection);
+      const auto layerSummary = layerModel->index(0, 0).data(Qt::UserRole).toString();
+      QVERIFY2(browserSummary.contains(QStringLiteral("EPSG:32650")), qPrintable(browserSummary));
+      QVERIFY2(browserSummary.contains(QStringLiteral("逻辑瓦片 256 × 128")), qPrintable(browserSummary));
+      QVERIFY2(browserSummary.contains(QStringLiteral("服务像素比 %1").arg(serviceRatio)), qPrintable(browserSummary));
+      QVERIFY2(layerSummary.contains(QStringLiteral("自动识别")), qPrintable(layerSummary));
       const auto pixels = frame->GetPixels(PixelFormat::Rgba8Srgb);
       QVERIFY(pixels.IsSuccess());
       const auto pixelBytes = QByteArray(static_cast<const char*>(pixels.GetValue()->data), static_cast<qsizetype>(pixels.GetValue()->numBytes));
@@ -444,9 +486,201 @@ private slots:
     {
         CheckArcLoginRenewal(false);
     }
+    void RenewingMapIntentFinishesAtItsOwnBoundary_data()
+    {
+        QTest::addColumn<bool>("firstLayer");
+        QTest::addColumn<QString>("ending");
+        for (const auto firstLayer : {true, false})
+        {
+            for (const auto& ending : {QStringLiteral("cancel"), QStringLiteral("failure"), QStringLiteral("success")})
+            {
+                QTest::newRow(qPrintable((firstLayer ? QStringLiteral("first-xyz-") : QStringLiteral("canvas-crs-")) + ending)) << firstLayer << ending;
+            }
+        }
+    }
+    void RenewingMapIntentFinishesAtItsOwnBoundary()
+    {
+#ifndef _WIN32
+        QSKIP("This fixture exercises the Windows protected issuer account");
+#endif
+        QFETCH(bool, firstLayer);
+        QFETCH(QString, ending);
+        GuiFixture fixture;
+        QTemporaryDir directory;
+        QVERIFY(fixture.session && directory.isValid());
+        ServiceBrowserModel browser;
+        ConnectionAccessManager access(directory.filePath(QStringLiteral("connections.json")), fixture.runtime, fixture.session);
+        MapController controller(fixture.runtime, fixture.session, &browser);
+        const auto cleanup = qScopeGuard([&] { controller.PrepareClose(); fixture.Close(); });
+        controller.SetConnectionAccessManager(&access);
+        QVERIFY(controller.SetViewport(QSize(64, 64), 1.0).IsSuccess());
+        ConnectionRecord record;
+        record.id = QUuid::createUuid();
+        record.protocol = ConnectionProtocol::Xyz;
+        record.name = QStringLiteral("续期瓦片");
+        record.url = fixture.Url(QStringLiteral("/tiles/{z}/{x}/{y}.png"));
+        record.xyzMaxZoom = 0;
+        ConnectionAuthProfile profile;
+        profile.revision = QUuid::createUuid();
+        profile.remembered = true;
+        profile.spec.method = ResourceAuthMethod::ArcGisToken;
+        const auto issuerPath = ending == QStringLiteral("failure") ? QStringLiteral("/token-fixture/unavailable/generateToken") : QStringLiteral("/token-fixture/slow/generateToken");
+        auto& issuer = profile.arcGis;
+        issuer.mode = DesktopArcGisLogin::Server;
+        issuer.issuerUrl = fixture.Url(issuerPath);
+        issuer.resourceRoot = fixture.Url(QStringLiteral("/tiles"));
+        issuer.placement = ArcGisTokenPlacement::EsriAuthorization;
+        issuer.binding = ArcGisClientBinding::Referer;
+        issuer.bindingValue = QStringLiteral("https://app.example.invalid/map");
+        issuer.expirationMinutes = 37;
+        issuer.rememberIssuerPassword = true;
+        profile.spec.scopes.push_back({issuer.resourceRoot.toStdString(), ServiceRequestRole::Tile, true, false});
+        record.authProfile = profile;
+        controller.UpdateConnections({record});
+        ArcGisTokenInfo info;
+        info.issuerUrl = issuer.issuerUrl.toStdString();
+        info.resourceRoot = issuer.resourceRoot.toStdString();
+        info.placement = issuer.placement;
+        info.binding = issuer.binding;
+        info.bindingValue = issuer.bindingValue.toStdString();
+        info.httpsOnly = true;
+        const auto target = fixture.Resolve("EPSG:4326");
+        const auto source = fixture.Resolve("EPSG:3857");
+        QVERIFY(source && target);
+        info.expiresUtcMilliseconds = QDateTime::currentMSecsSinceEpoch() + (firstLayer ? 600 : 3500);
+        const auto identity = fixture.runtime->ImportArcGisToken(info, profile.spec.scopes, "fixture-initial");
+        QVERIFY(identity.IsSuccess());
+        QVERIFY(access.ActivateArcGis(record, *identity.GetValue(), QStringLiteral("测试员").toUtf8() + QByteArray(1, '\0') + QByteArrayLiteral("sample +/&=")).IsSuccess());
+        if (!firstLayer)
+        {
+            const auto view = controller.MakeView(source, {{-1000000, -1000000, 1000000, 1000000}});
+            QVERIFY(view.IsSuccess() && controller.ApplyView(*view.GetValue()).IsSuccess());
+            QVERIFY(controller.AddLayer(record).IsSuccess());
+            QTRY_VERIFY_WITH_TIMEOUT(controller.IsFrameCurrent() && controller.GetFrame()->GetMetadata().completeness == FrameCompleteness::Complete, 10000);
+        }
+        const auto previous = controller.GetFrame();
+        QTRY_VERIFY_WITH_TIMEOUT((*identity.GetValue())->IsExpired(), 8000);
+        const auto tilePath = QStringLiteral("/tiles/0/0/0.png");
+        const auto tilesBefore = fixture.RequestCount(tilePath);
+        bool observedWait = false;
+        int completions = 0;
+        std::uint64_t completedRevision = 0;
+        Status completion = Status::Ok();
+        connect(&controller, &MapController::AccessWaitChanged, this, [&]
+        {
+            observedWait = observedWait || controller.IsMapWaitingForAccess();
+        });
+        connect(&controller, &MapController::CanvasCrsChangeFinished, this, [&](const std::uint64_t revision, const Status& result)
+        {
+            completedRevision = revision;
+            completion = result;
+            completions++;
+            // 以信号发出的这个事件轮次为准，不能用稍后成功建立的新场景补证提前报出的成功。
+            if (result.IsSuccess()) { QVERIFY(controller.GetCanvasCrs() == target && controller.GetScene() && controller.GetScene()->view.crs == target); }
+        });
+        std::uint64_t requestedRevision = 0;
+        if (firstLayer)
+        {
+            QVERIFY(controller.AddLayer(record).IsSuccess());
+        }
+        else
+        {
+            const auto request = controller.RequestCanvasCrs(target);
+            QVERIFY(request.IsSuccess());
+            requestedRevision = *request.GetValue();
+        }
+        QTRY_VERIFY_WITH_TIMEOUT(observedWait, 5000);
+        if (ending == QStringLiteral("cancel"))
+        {
+            QCOMPARE(completions, 0);
+            QVERIFY(controller.IsMapWaitingForAccess());
+            QVERIFY(firstLayer ? controller.Cancel().IsSuccess() : controller.CancelCanvasCrsChange(requestedRevision).IsSuccess());
+        }
+        QTRY_VERIFY_WITH_TIMEOUT(!controller.IsMapWaitingForAccess(), 8000);
+        if (!firstLayer)
+        {
+            QTRY_COMPARE_WITH_TIMEOUT(completions, 1, 4000);
+            QCOMPARE(completedRevision, requestedRevision);
+            QCOMPARE(completion.IsSuccess(), ending == QStringLiteral("success"));
+            if (ending == QStringLiteral("cancel")) { QCOMPARE(completion.GetCode(), StatusCode::Canceled); }
+            QVERIFY(controller.GetCanvasCrs() == (completion.IsSuccess() ? target : source));
+        }
+        if (ending == QStringLiteral("success"))
+        {
+            QTRY_VERIFY_WITH_TIMEOUT(controller.IsFrameCurrent() && controller.GetFrame() != previous && controller.GetFrame()->GetMetadata().completeness == FrameCompleteness::Complete, 10000);
+            QVERIFY(fixture.RequestCount(tilePath) > tilesBefore);
+        }
+        else
+        {
+            QVERIFY(controller.GetFrame() == previous);
+            QCOMPARE(controller.GetWorkState(), !firstLayer ? MapWorkState::Ready : ending == QStringLiteral("cancel") ? MapWorkState::Canceled : MapWorkState::Failed);
+            QCOMPARE(fixture.RequestCount(tilePath), tilesBefore);
+        }
+    }
     void ArcGisDesktopCoalescesExplicitlyRememberedIssuerRenewal()
     {
         CheckArcLoginRenewal(true);
+    }
+    void StartupConfigurationDiagnosticsRemainAvailable_data()
+    {
+        QTest::addColumn<bool>("allBroken");
+        QTest::newRow("custom-crs-only") << false;
+        QTest::newRow("connection-crs-and-proxy") << true;
+    }
+    void StartupConfigurationDiagnosticsRemainAvailable()
+    {
+        QFETCH(bool, allBroken);
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const auto config = directory.filePath(QStringLiteral("connections.json"));
+        QStringList brokenFiles{CustomCrsStore::GetPathForConnectionConfig(config)};
+        if (allBroken) { brokenFiles << config << ProxySettingsStore::GetPathForConnectionConfig(config); }
+        const QByteArray broken("not a settings document");
+        for (const auto& path : brokenFiles)
+        {
+            QFile file(path);
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            QCOMPARE(file.write(broken), broken.size());
+        }
+        for (int pass = 0; pass < 2; pass++)
+        {
+            GuiFixture fixture;
+            QVERIFY(fixture.session);
+            MainWindow window(fixture.runtime, fixture.session, config);
+            const WindowCleanup cleanup(window, fixture);
+            const auto initialStatus = window.findChild<QLabel*>(QStringLiteral("mapStatus"));
+            QVERIFY(initialStatus);
+            QCOMPARE(initialStatus->text().contains(QStringLiteral("坐标系库损坏")), pass == 0);
+            QCOMPARE(initialStatus->text().contains(QStringLiteral("连接目录损坏")), pass == 0 && allBroken);
+            QCOMPARE(initialStatus->text().contains(QStringLiteral("代理设置文件损坏")), pass == 0 && allBroken);
+            window.resize(880, 590);
+            window.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&window));
+            const auto indicator = window.findChild<QLabel*>(QStringLiteral("connectionStoreStatus"));
+            QVERIFY(indicator);
+            QCOMPARE(indicator->isVisible(), pass == 0);
+            if (pass != 0) { QVERIFY(indicator->toolTip().isEmpty()); continue; }
+            const auto diagnostic = indicator->toolTip();
+            QVERIFY(diagnostic.contains(QStringLiteral("坐标系库损坏")));
+            QCOMPARE(diagnostic.contains(QStringLiteral("连接目录损坏")), allBroken);
+            QCOMPARE(diagnostic.contains(QStringLiteral("代理设置文件损坏")), allBroken);
+            if (!allBroken)
+            {
+                window.findChild<QAction*>(QStringLiteral("saveConnections"))->trigger();
+                QVERIFY(indicator->isVisible() && indicator->toolTip().contains(QStringLiteral("坐标系库损坏")));
+            }
+            window.close();
+            QVERIFY(fixture.Close());
+            QTRY_VERIFY(!window.isVisible());
+            for (const auto& path : brokenFiles)
+            {
+                QFile file(path);
+                QVERIFY(file.open(QIODevice::ReadOnly));
+                QCOMPARE(file.readAll(), broken);
+                file.close();
+                QVERIFY(file.remove()); // 仅移除本用例生成的损坏输入，下一次全新窗口不应误报。
+            }
+        }
     }
     void ConnectionIdentityEditorFeedsProtectedWmsAndReopensOnlyWhenRemembered()
     {
@@ -785,6 +1019,120 @@ private slots:
         QCOMPARE(browser->index(0, 0, subfolder).data().toString(), QStringLiteral("Study"));
         QCOMPARE(fixture.RequestCount(QStringLiteral("/arcgis/rest/services/Raster/Study/ImageServer")), 0u);
     }
+    void BrowserRetainsLoadedProtocolPaths_data()
+    {
+        QTest::addColumn<QString>("protocol");
+        QTest::addColumn<bool>("filter");
+        QTest::newRow("mixed-search-wms") << QStringLiteral("WMS") << true;
+        QTest::newRow("mixed-search-wmts-identifier") << QStringLiteral("WMTS") << true;
+        QTest::newRow("arcgis-search-nested-layer") << QStringLiteral("ArcGIS") << true;
+        QTest::newRow("mixed-keep-wmts-after-deletion") << QStringLiteral("WMTS") << false;
+        QTest::newRow("arcgis-keep-layer-after-deletion") << QStringLiteral("ArcGIS") << false;
+    }
+    void StopMapWhileRenewingKeepsCatalog()
+    {
+        CheckArcLoginRenewal(true, QStringLiteral("map"));
+    }
+    void StopCatalogWhileRenewingKeepsMap()
+    {
+        CheckArcLoginRenewal(true, QStringLiteral("catalog"));
+    }
+    void BrowserRetainsLoadedProtocolPaths()
+    {
+        QFETCH(QString, protocol);
+        QFETCH(bool, filter);
+        GuiFixture fixture;
+        QTemporaryDir directory;
+        MainWindow window(fixture.runtime, fixture.session, directory.filePath(QStringLiteral("browser.json")));
+        const WindowCleanup cleanup(window, fixture);
+        window.show();
+        const auto controller = window.findChild<MapController*>();
+        const auto browser = window.findChild<ServiceBrowserModel*>();
+        const auto tree = window.findChild<QTreeView*>(QStringLiteral("serviceBrowser"));
+        const bool arc = protocol == QStringLiteral("ArcGIS");
+        ConnectionRecord record;
+        record.id = QUuid::createUuid();
+        record.name = QStringLiteral("地图来源");
+        record.protocol = arc ? ConnectionProtocol::ArcGisRest : ConnectionProtocol::Wms;
+        record.url = fixture.Url(arc ? QStringLiteral("/arcgis/rest/services") : QStringLiteral("/combined/service"));
+        auto other = record;
+        other.id = QUuid::createUuid();
+        other.name = QStringLiteral("另一个连接");
+        controller->UpdateConnections({other, record});
+        QVERIFY(controller->DiscoverConnection(record.id).IsSuccess());
+        const auto connection = browser->FindLayerIndex(record.id, 0);
+        QModelIndex leaf;
+        QString lookup;
+        if (arc)
+        {
+            QTRY_COMPARE_WITH_TIMEOUT(browser->rowCount(connection), 3, 6000);
+            const auto city = browser->index(1, 0, connection);
+            const auto url = browser->DescribeItem(city).arcUrl;
+            QVERIFY(controller->DiscoverArcResource(record.id, url).IsSuccess());
+            QTRY_VERIFY_WITH_TIMEOUT(browser->GetArcSource(record.id, url), 6000);
+            const auto group = browser->index(1, 0, city);
+            browser->fetchMore(group);
+            leaf = browser->index(0, 0, group);
+            lookup = QStringLiteral("道路");
+            QCOMPARE(leaf.data().toString(), lookup);
+        }
+        else
+        {
+            QTRY_VERIFY_WITH_TIMEOUT(browser->GetSource(record.id) && browser->GetWmtsSource(record.id), 6000);
+            if (protocol == QStringLiteral("WMS"))
+            {
+                leaf = browser->FindLayerIndex(record.id, 2);
+                lookup = leaf.data().toString();
+            }
+            else
+            {
+                const auto group = browser->index(1, 0, connection);
+                browser->fetchMore(group);
+                leaf = browser->index(0, 0, group);
+                lookup = QString::fromStdString(browser->GetWmtsSource(record.id)->GetLayers().front().identifier);
+                QVERIFY(!leaf.data().toString().contains(lookup, Qt::CaseInsensitive));
+            }
+        }
+        QVERIFY(leaf.isValid() && !lookup.isEmpty());
+        const auto label = leaf.data().toString();
+        const auto requests = fixture.Requests().size();
+        if (filter)
+        {
+            window.findChild<QLineEdit*>(QStringLiteral("browserFilter"))->setText(lookup);
+            QVERIFY(mapweaver_test::MapIndexToView(*tree, leaf).isValid());
+            if (!arc)
+            {
+                const auto otherGroup = browser->index(protocol == QStringLiteral("WMS") ? 1 : 0, 0, connection);
+                QVERIFY(!mapweaver_test::MapIndexToView(*tree, otherGroup).isValid());
+            }
+        }
+        else
+        {
+            tree->expandToDepth(0);
+            QVector<QModelIndex> ancestors;
+            for (auto parent = leaf.parent(); parent.isValid(); parent = parent.parent())
+            {
+                ancestors.prepend(parent);
+            }
+            for (const auto& parent : ancestors)
+            {
+                tree->expand(mapweaver_test::MapIndexToView(*tree, parent));
+            }
+            tree->setCurrentIndex(mapweaver_test::MapIndexToView(*tree, leaf));
+            const std::unique_ptr<QMimeData> oldDrag(browser->mimeData({leaf}));
+            controller->UpdateConnections({record});
+            QCOMPARE(tree->currentIndex().data().toString(), label);
+            for (auto parent = tree->currentIndex().parent(); parent.isValid(); parent = parent.parent())
+            {
+                QVERIFY(tree->isExpanded(parent));
+            }
+            QVERIFY(!browser->DecodeLayerInput(oldDrag.get()).IsSuccess());
+            record.url += QStringLiteral("?changed=1");
+            controller->UpdateConnections({record});
+            QVERIFY(!tree->currentIndex().isValid());
+        }
+        QCOMPARE(fixture.Requests().size(), requests);
+    }
     void DualProtocolConnectionKeepsBothCatalogsAndAddsWmts()
     {
         GuiFixture fixture;
@@ -866,6 +1214,8 @@ private slots:
         const auto connection = browser->index(0, 0, browser->index(1, 0));
         QVERIFY(connection.isValid());
         QCOMPARE(connection.data().toString(), QStringLiteral("四片地图"));
+        const auto summary = browser->GetSummary(connection);
+        QVERIFY2(summary.contains(QStringLiteral("EPSG:3857")) && summary.contains(QStringLiteral("逻辑瓦片 256 × 256")) && summary.contains(QStringLiteral("服务像素比 1")), qPrintable(summary));
         QVERIFY(!browser->hasChildren(connection));
         QCOMPARE(layers->rowCount(), 0);
         QCOMPARE(fixture.RequestCount(QStringLiteral("/tiles/1/0/0.png")), 0u);
@@ -1504,7 +1854,20 @@ private slots:
         });
         QVERIFY(!layers->dropMimeData(mime.get(), Qt::CopyAction, 0, 0, {}));
         QVERIFY2(!prompted, "A pending first layer is not a missing user-supplied extent");
+        const auto map = window.findChild<MapWidget*>();
+        QVERIFY(map);
+        const auto originalSize = map->size();
+        window.resize(850, 550);
+        QVERIFY(map->size() != originalSize);
+        QCOMPARE(controller->GetWorkState(), MapWorkState::Loading);
+        QVERIFY(controller->SetViewport(map->size(), 1.5).IsSuccess());
+        QCOMPARE(controller->GetWorkState(), MapWorkState::Loading);
         QTRY_VERIFY_WITH_TIMEOUT(controller->IsFrameCurrent() && controller->GetWorkState() == MapWorkState::Ready, 10000);
+        const auto& view = controller->GetFrame()->GetMetadata().view;
+        QCOMPARE(view.crs, target);
+        QCOMPARE(view.displayPixelRatio, 1.5);
+        QCOMPARE(view.grid.numColumns, static_cast<std::uint32_t>(controller->GetPhysicalSize().width()));
+        QCOMPARE(view.grid.numRows, static_cast<std::uint32_t>(controller->GetPhysicalSize().height()));
         QCOMPARE(layers->rowCount(), 1);
         QCOMPARE(fixture.RequestCount(QStringLiteral("/scene/red/map")), 1u);
     }

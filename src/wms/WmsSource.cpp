@@ -5,6 +5,7 @@
 #include "../crs/CrsResolver.h"
 #include "../http/UrlPolicy.h"
 #include <algorithm>
+#include <iterator>
 #include <map>
 #include <set>
 #include <sstream>
@@ -118,8 +119,8 @@ std::string Encode(const std::string& value, const bool commaList = false)
 }
 bool IsProtocolKey(const std::string& key)
 {
-    const std::set<std::string> keys{"service", "request", "version", "wmtver", "updatesequence", "layers", "styles", "format", "crs", "srs", "bbox", "width", "height", "transparent", "bgcolor", "exceptions", "time", "elevation", "query_layers", "info_format", "feature_count", "i", "j", "x", "y"};
-    return keys.count(key) != 0 || key.compare(0, 4, "dim_") == 0;
+    static constexpr const char* keys[]{"service", "request", "version", "wmtver", "updatesequence", "layers", "styles", "format", "crs", "srs", "bbox", "width", "height", "transparent", "bgcolor", "exceptions", "time", "elevation", "query_layers", "info_format", "feature_count", "i", "j", "x", "y"};
+    return key.compare(0, 4, "dim_") == 0 || std::find(std::begin(keys), std::end(keys), key) != std::end(keys);
 }
 bool IsFatalCrsStatus(const StatusCode code)
 {

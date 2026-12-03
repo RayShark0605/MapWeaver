@@ -7,6 +7,7 @@
 #include <QIODevice>
 #include <QMimeData>
 #include <QHash>
+#include <QSet>
 #include <QPersistentModelIndex>
 #include <algorithm>
 #include <limits>
@@ -73,6 +74,33 @@ QString DescribeDiagnostic(const WmsDiagnostic& diagnostic)
     const QStringList actions{QStringLiteral("保留并警告"), QStringLiteral("只替换显示标签"), QStringLiteral("忽略该字段"), QStringLiteral("使用子层声明"), QStringLiteral("合并等价项"), QStringLiteral("禁用受影响候选")};
     return QStringLiteral("%1 · %2 · %3：%4；%5（%6次）").arg(diagnostic.severity == WmsDiagnosticSeverity::Warning ? QStringLiteral("警告") : QStringLiteral("提示"), diagnostic.layerId ? QStringLiteral("图层 #%1").arg(diagnostic.layerId) : QStringLiteral("服务"), fields.value(static_cast<int>(diagnostic.field)), codes.value(static_cast<int>(diagnostic.code)), actions.value(static_cast<int>(diagnostic.action))).arg(diagnostic.numOccurrences);
 }
+
+// 目录中父层不一定排在子层之前；同一次搜索每条已命中的祖先链只回溯一次。
+template<typename Layer, typename Id, typename Identifiers, typename Matches>
+QSet<Id> MatchingLayerPaths(const std::vector<Layer>& layers, const Id root, const Identifiers& identifiers, const Matches& matches)
+{
+    QHash<Id, Id> parents;
+    QVector<Id> hits;
+    for (const auto& layer : layers)
+    {
+        const auto ids = identifiers(layer);
+        parents.insert(ids.first, ids.second);
+        if (matches(layer))
+        {
+            hits.push_back(ids.first);
+        }
+    }
+    QSet<Id> paths;
+    for (auto id : hits)
+    {
+        while (id != root && !paths.contains(id))
+        {
+            paths.insert(id);
+            id = parents.value(id, root);
+        }
+    }
+    return paths;
+}
 } // namespace
 
 struct ServiceBrowserModel::Private
@@ -103,6 +131,15 @@ struct ServiceBrowserModel::Private
     };
     struct Connection
     {
+        struct Search
+        {
+            QString text;
+            QSet<std::uint64_t> wmsLayers;
+            QSet<std::size_t> wmtsLayers;
+            QSet<QString> arcResources;
+            QHash<QString, QSet<std::int32_t>> arcLayers;
+        };
+        mutable Search search;
         ConnectionRecord record;
         std::shared_ptr<ConnectionAuthentication> identity;
         std::uint64_t revision = 0;
@@ -117,6 +154,73 @@ struct ServiceBrowserModel::Private
         Status status = BrowserError(StatusCode::NotReady, "尚未发现服务能力");
         std::unordered_map<std::uint64_t, std::vector<std::size_t>> childLayers;
         std::unordered_map<std::string, std::size_t> crsCandidates;
+
+        const Search& SearchCatalogs(const QString& text) const
+        {
+            if (search.text == text)
+            {
+                return search;
+            }
+            search = Search{};
+            search.text = text;
+            const auto matches = [&](const std::string& name) { return QString::fromStdString(name).contains(text, Qt::CaseInsensitive); };
+            if (source)
+            {
+                search.wmsLayers = MatchingLayerPaths(source->GetLayers(), std::uint64_t(0), [](const WmsLayerInfo& layer) { return std::make_pair(layer.layerId, layer.parentLayerId); }, [&](const WmsLayerInfo& layer) { return matches(layer.title) || matches(layer.name); });
+            }
+            if (wmts)
+            {
+                const auto& layers = wmts->GetLayers();
+                for (std::size_t index = 0; index < layers.size(); index++)
+                {
+                    if (matches(layers[index].identifier) || matches(layers[index].title))
+                    {
+                        search.wmtsLayers.insert(index);
+                    }
+                }
+            }
+            QMultiHash<QString, QString> parents;
+            for (auto branch = arcBranches.cbegin(); branch != arcBranches.cend(); branch++)
+            {
+                if (!branch->catalog)
+                {
+                    continue;
+                }
+                for (const auto& entry : branch->catalog->GetEntries())
+                {
+                    const auto child = QString::fromStdString(entry.url);
+                    if (arcBranches.contains(child))
+                    {
+                        parents.insert(child, branch.key());
+                    }
+                    if (matches(entry.name))
+                    {
+                        search.arcResources.insert(branch.key());
+                    }
+                }
+                const auto& layers = branch->catalog->GetLayers();
+                auto paths = MatchingLayerPaths(layers, std::int32_t(-1), [](const ArcGisMapLayerInfo& layer) { return std::make_pair(layer.id, layer.parentId); }, [&](const ArcGisMapLayerInfo& layer) { return matches(layer.name); });
+                if (!paths.isEmpty())
+                {
+                    search.arcLayers.insert(branch.key(), std::move(paths));
+                    search.arcResources.insert(branch.key());
+                }
+            }
+            auto pending = search.arcResources.values();
+            while (!pending.isEmpty())
+            {
+                const auto range = parents.equal_range(pending.takeLast());
+                for (auto parent = range.first; parent != range.second; parent++)
+                {
+                    if (!search.arcResources.contains(parent.value()))
+                    {
+                        search.arcResources.insert(parent.value());
+                        pending.push_back(parent.value());
+                    }
+                }
+            }
+            return search;
+        }
     };
     struct Node
     {
@@ -170,6 +274,14 @@ struct ServiceBrowserModel::Private
         nodes.emplace(node->token, result);
         siblings.push_back(std::move(node));
         return result;
+    }
+    void ForgetTokens(const Node& node)
+    {
+        for (const auto& child : node.children)
+        {
+            ForgetTokens(*child);
+        }
+        nodes.erase(node.token);
     }
     const WmsLayerInfo& Layer(const Node& node) const
     {
@@ -475,7 +587,12 @@ struct ServiceBrowserModel::Private
             }
             if (connection.record.protocol == ConnectionProtocol::Xyz)
             {
-                return QStringLiteral("XYZ 瓦片 · EPSG:3857 · 256 × 256 像素\n双击连接或拖入地图添加。仅保存连接不会请求瓦片。");
+                const auto& profile = connection.record.xyzProfile;
+                const XyzGridSpec defaultGrid;
+                const auto& grid = profile ? profile->grid : defaultGrid;
+                const auto crs = connection.record.GetXyzCrsDefinition();
+                const auto crsLabel = crs.dialect == CrsDialect::Authority ? QString::fromStdString(crs.text) : QStringLiteral("自定义坐标系");
+                return QStringLiteral("XYZ 瓦片 · %1 · %2\n逻辑瓦片 %3 × %4，服务像素比 %5\n双击连接或拖入地图添加。仅保存连接不会请求瓦片。").arg(grid.kind == XyzGridKind::Regional ? QStringLiteral("显式区域网格") : QStringLiteral("全球网格"), crsLabel).arg(grid.tileWidth).arg(grid.tileHeight).arg(profile ? profile->servicePixelRatio : 1.0);
             }
             if (connection.record.protocol != ConnectionProtocol::Wms && connection.record.protocol != ConnectionProtocol::Wmts)
             {
@@ -524,9 +641,10 @@ struct ServiceBrowserModel::Private
 ServiceBrowserModel::ServiceBrowserModel(QObject* parent)
     : QAbstractItemModel(parent), state(new Private())
 {
-    beginResetModel();
-    Rebuild();
-    endResetModel();
+    for (const auto& label : {QStringLiteral("WMS/WMTS"), QStringLiteral("XYZ"), QStringLiteral("ArcGIS REST")})
+    {
+        state->MakeNode(state->roots, nullptr, Private::Kind::Root, nullptr, label)->fetched = true;
+    }
 }
 ServiceBrowserModel::~ServiceBrowserModel() = default;
 QModelIndex ServiceBrowserModel::index(const int row, const int column, const QModelIndex& parentIndex) const
@@ -778,38 +896,6 @@ void ServiceBrowserModel::fetchMore(const QModelIndex& parent)
     }
     endInsertRows();
 }
-void ServiceBrowserModel::Rebuild()
-{
-    state->roots.clear();
-    state->nodes.clear();
-    state->modelIdentity = QUuid::createUuid();
-    for (const auto& label : {QStringLiteral("WMS/WMTS"), QStringLiteral("XYZ"), QStringLiteral("ArcGIS REST")})
-    {
-        state->MakeNode(state->roots, nullptr, Private::Kind::Root, nullptr, label)->fetched = true;
-    }
-    for (const auto& connection : state->connections)
-    {
-        const auto rootIndex = GetConnectionRoot(connection->record.protocol);
-        if (rootIndex < 0 || rootIndex > 2)
-        {
-            continue;
-        }
-        const auto root = state->roots[static_cast<std::size_t>(rootIndex)].get();
-        const auto node = state->MakeNode(root->children, root, Private::Kind::Connection, connection.get(), connection->record.name);
-        if (connection->record.protocol == ConnectionProtocol::ArcGisRest)
-        {
-            node->arcUrl = connection->record.url;
-        }
-        if (connection->loading && !connection->source && !connection->wmts)
-        {
-            state->MakeNode(node->children, node, Private::Kind::Loading, connection.get(), QStringLiteral("正在读取服务图层…"))->fetched = true;
-        }
-        if ((connection->record.protocol == ConnectionProtocol::Wms || connection->record.protocol == ConnectionProtocol::Wmts) && !connection->loading && !connection->status.IsSuccess() && connection->status.GetCode() != StatusCode::NotReady)
-        {
-            state->MakeFailureNode(*node);
-        }
-    }
-}
 QModelIndex ServiceBrowserModel::ConnectionIndex(const QUuid& connectionId) const
 {
     for (const auto& root : state->roots)
@@ -864,6 +950,7 @@ Result<std::uint64_t> ServiceBrowserModel::BeginArcDiscovery(const QUuid& id, co
             }
         }
     }
+    node->connection->search = {};
     ClearBranch(index);
     const auto revision = state->nextRevision++;
     auto& branch = branches[url];
@@ -892,6 +979,7 @@ bool ServiceBrowserModel::FinishArcDiscovery(const QUuid& id, const QString& url
         return false;
     }
     found->pending = false;
+    connection->search = {};
     found->status = result.GetStatus();
     if (result.IsSuccess())
     {
@@ -933,17 +1021,9 @@ void ServiceBrowserModel::ClearBranch(const QModelIndex& index)
         return;
     }
     beginRemoveRows(index, 0, static_cast<int>(node->children.size()) - 1);
-    const auto removeTokens = [&](const auto& visit, const Private::Node& removed) -> void
-    {
-        for (const auto& child : removed.children)
-        {
-            visit(visit, *child);
-        }
-        state->nodes.erase(removed.token);
-    };
     for (const auto& child : node->children)
     {
-        removeTokens(removeTokens, *child);
+        state->ForgetTokens(*child);
     }
     node->children.clear();
     endRemoveRows();
@@ -953,19 +1033,57 @@ void ServiceBrowserModel::SetConnections(const QVector<ConnectionRecord>& connec
     std::vector<std::unique_ptr<Private::Connection>> next;
     next.reserve(static_cast<std::size_t>(connections.size()));
     beginResetModel();
+    // Qt 索引、菜单和拖放一律换代。只有同一连接、同一请求的子树保留节点身份，
+    // 供工作台恢复浏览位置；不按名称或旧行号去猜另一服务的同名图层。
+    state->modelIdentity = QUuid::createUuid();
+    QHash<QUuid, std::size_t> previous;
+    for (std::size_t index = 0; index < state->connections.size(); index++)
+    {
+        previous.insert(state->connections[index]->record.id, index);
+    }
+    std::unordered_map<Private::Connection*, std::unique_ptr<Private::Node>> branches;
+    for (const auto& root : state->roots)
+    {
+        for (auto& node : root->children)
+        {
+            branches.emplace(node->connection, std::move(node));
+        }
+        root->children.clear();
+    }
     for (const auto& record : connections)
     {
-        const auto found = std::find_if(state->connections.begin(), state->connections.end(), [&](const auto& item)
-                                        {
-                                            return item && item->record.id == record.id && SameRequest(item->record, record);
-                                        });
-        auto connection = found != state->connections.end() ? std::move(*found) : std::make_unique<Private::Connection>();
+        const auto found = previous.constFind(record.id);
+        auto connection = found != previous.cend() && state->connections[*found] && SameRequest(state->connections[*found]->record, record) ? std::move(state->connections[*found]) : std::make_unique<Private::Connection>();
         connection->record = record;
+        const auto rootIndex = GetConnectionRoot(record.protocol);
+        if (rootIndex >= 0 && rootIndex < static_cast<int>(state->roots.size()))
+        {
+            const auto root = state->roots[static_cast<std::size_t>(rootIndex)].get();
+            const auto kept = branches.find(connection.get());
+            if (kept != branches.end())
+            {
+                auto& node = kept->second;
+                node->row = static_cast<int>(root->children.size());
+                node->label = record.name;
+                root->children.push_back(std::move(node));
+                branches.erase(kept);
+            }
+            else
+            {
+                const auto node = state->MakeNode(root->children, root, Private::Kind::Connection, connection.get(), record.name);
+                if (record.protocol == ConnectionProtocol::ArcGisRest)
+                {
+                    node->arcUrl = record.url;
+                }
+            }
+        }
         next.push_back(std::move(connection));
     }
-    // aboutToBeReset已观察完整旧快照；其后才撤去旧节点及连接拥有者。
+    for (const auto& removed : branches)
+    {
+        state->ForgetTokens(*removed.second);
+    }
     state->connections = std::move(next);
-    Rebuild();
     endResetModel();
 }
 Result<std::uint64_t> ServiceBrowserModel::BeginDiscovery(const QUuid& connectionId, const bool readWms, const bool readWmts, std::shared_ptr<ConnectionAuthentication> identity)
@@ -991,6 +1109,7 @@ Result<std::uint64_t> ServiceBrowserModel::BeginDiscovery(const QUuid& connectio
     connection->status = BrowserError(StatusCode::NotReady, "正在发现服务能力");
     connection->source.reset();
     connection->wmts.reset();
+    connection->search = {};
     connection->childLayers.clear();
     connection->crsCandidates.clear();
     const auto revision = connection->revision;
@@ -1014,6 +1133,7 @@ bool ServiceBrowserModel::SetSource(const QUuid& connectionId, const std::uint64
         ClearBranch(ConnectionIndex(connectionId));
     }
     connection->source = std::move(source);
+    connection->search = {};
     connection->wmsPending = false;
     connection->loading = connection->wmtsPending;
     connection->status = Status::Ok();
@@ -1045,6 +1165,7 @@ bool ServiceBrowserModel::SetWmtsSource(const QUuid& id, const std::uint64_t rev
         ClearBranch(ConnectionIndex(id));
     }
     connection->wmts = std::move(source);
+    connection->search = {};
     connection->wmtsPending = false;
     connection->loading = connection->wmsPending;
     connection->status = Status::Ok();
@@ -1290,6 +1411,16 @@ QModelIndex ServiceBrowserModel::FindIndex(const BrowserItemContext& context) co
     const auto current = DescribeItem(result);
     return current.kind == context.kind && current.connectionId == context.connectionId && current.revision == context.revision && current.layerId == context.layerId ? result : QModelIndex();
 }
+QModelIndex ServiceBrowserModel::RestorePosition(const BrowserItemContext& context) const
+{
+    if (context.kind == BrowserNodeKind::Connection)
+    {
+        return ConnectionIndex(context.connectionId);
+    }
+    auto position = context;
+    position.modelIdentity = state->modelIdentity;
+    return FindIndex(position);
+}
 bool ServiceBrowserModel::MatchesFilter(const QModelIndex& index, const QString& text) const
 {
     if (text.isEmpty())
@@ -1314,89 +1445,42 @@ bool ServiceBrowserModel::MatchesFilter(const QModelIndex& index, const QString&
     }
     const auto matchesConnection = [&](const Private::Connection& connection)
     {
-        for (const auto& branch : connection.arcBranches)
-        {
-            if (!branch.catalog)
-            {
-                continue;
-            }
-            for (const auto& entry : branch.catalog->GetEntries())
-            {
-                if (matches(QString::fromStdString(entry.name)))
-                {
-                    return true;
-                }
-            }
-            for (const auto& layer : branch.catalog->GetLayers())
-            {
-                if (matches(QString::fromStdString(layer.name)))
-                {
-                    return true;
-                }
-            }
-        }
-        if (connection.wmts)
-        {
-            for (const auto& layer : connection.wmts->GetLayers())
-            {
-                if (matches(QString::fromStdString(layer.identifier)) || matches(QString::fromStdString(layer.title)))
-                {
-                    return true;
-                }
-            }
-        }
         if (matches(connection.record.name))
         {
             return true;
         }
-        if (connection.source)
-        {
-            for (const auto& layer : connection.source->GetLayers())
-            {
-                if (matches(QString::fromStdString(layer.title)) || matches(QString::fromStdString(layer.name)))
-                {
-                    return true;
-                }
-            }
-        }
-        return false;
+        const auto& search = connection.SearchCatalogs(text);
+        return !search.wmsLayers.isEmpty() || !search.wmtsLayers.isEmpty() || search.arcResources.contains(connection.record.url);
     };
     if (node->kind == Private::Kind::Root)
     {
-        for (const auto& connection : state->connections)
-        {
-            if (GetConnectionRoot(connection->record.protocol) == node->row && matchesConnection(*connection))
-            {
-                return true;
-            }
-        }
+        return std::any_of(node->children.begin(), node->children.end(), [&](const auto& child) { return matchesConnection(*child->connection); });
     }
-    else if (node->kind == Private::Kind::Connection)
+    if (node->kind == Private::Kind::Connection)
     {
         return matchesConnection(*node->connection);
     }
-    else if (node->kind == Private::Kind::Layer)
+    const auto& search = node->connection->SearchCatalogs(text);
+    switch (node->kind)
     {
-        std::vector<std::uint64_t> pending{state->Layer(*node).layerId};
-        while (!pending.empty())
-        {
-            const auto parentId = pending.back();
-            pending.pop_back();
-            const auto found = node->connection->childLayers.find(parentId);
-            if (found == node->connection->childLayers.end())
-            {
-                continue;
-            }
-            for (const auto layerIndex : found->second)
-            {
-                const auto& layer = node->connection->source->GetLayers()[layerIndex];
-                if (matches(QString::fromStdString(layer.name)) || matches(QString::fromStdString(layer.title)))
-                {
-                    return true;
-                }
-                pending.push_back(layer.layerId);
-            }
-        }
+    case Private::Kind::WmsGroup:
+        return !search.wmsLayers.isEmpty();
+    case Private::Kind::Layer:
+        return search.wmsLayers.contains(state->Layer(*node).layerId);
+    case Private::Kind::WmtsGroup:
+        return !search.wmtsLayers.isEmpty();
+    case Private::Kind::WmtsLayer:
+        return search.wmtsLayers.contains(node->layerIndex);
+    case Private::Kind::ArcResource:
+        return search.arcResources.contains(node->arcUrl);
+    case Private::Kind::ArcLayer:
+    {
+        const auto paths = search.arcLayers.constFind(node->arcUrl);
+        const auto branch = node->connection->arcBranches.constFind(node->arcUrl);
+        return paths != search.arcLayers.cend() && branch != node->connection->arcBranches.cend() && branch->catalog && node->layerIndex < branch->catalog->GetLayers().size() && paths->contains(branch->catalog->GetLayers()[node->layerIndex].id);
+    }
+    default:
+        break;
     }
     return false;
 }

@@ -32,5 +32,7 @@ std::string GetCanonicalHttpOrigin(const ValidatedUrl& url);
 Result<ValidatedUrl> ResolveRedirect(const ValidatedUrl& source, const std::string& location);
 bool IsUriComponentText(const std::string& text) noexcept; ///< 单值 UTF-8，不能含 ASCII 控制字符；不解释百分号。
 void AppendUriComponent(std::string& output, const std::string& value); ///< 保留不需转义的字符，其余按 UTF-8 字节编码一次。
+/** @brief 解码单个已分隔的 URI 组件；仅表单式查询将 + 读为空格。百分号不完整时返回 false，不递归解码。 */
+bool DecodeUriComponent(const std::string& encoded, bool plusAsSpace, std::string& decoded);
 } // namespace detail
 } // namespace mapweaver

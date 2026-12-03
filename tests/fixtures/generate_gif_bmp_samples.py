@@ -138,6 +138,9 @@ def generate():
     result["masks16.bmp"] = bitmap(rows("565", 16), 16, compression=3, masks=(0x001f, 0x07e0, 0xf800))
     result["alpha32.bmp"] = bitmap(rows("alpha", 32, True), 32, top=True, compression=6, dib_size=108,
                                    masks=(0xff, 0xff000000, 0x00ff0000, 0x0000ff00))
+    # 仍是同一 R,X,B,G 的物理字节，但只声明 RGB 三掩码。后接的绿色优化调色项不是 alpha。
+    result["table32.bmp"] = bitmap(rows("alpha", 32, True), 32, top=True, compression=3,
+                                   masks=(0xff, 0xff000000, 0x00ff0000), palette=((0, 255, 0),))
     for depth, mode in ((4, 2), (8, 1)):
         result[f"rle{depth}.bmp"] = bitmap(rle(depth), depth, compression=mode, palette=COLORS)
         # 从底行写两个明确的索引0；跨行 DELTA 后在上一行写双色；再上一行写三个0，提前 EOB。

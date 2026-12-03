@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-if(NOT DEFINED SOURCE_DIR OR NOT DEFINED BUILD_ROOT OR NOT DEFINED OUTPUT_ROOT OR NOT DEFINED CONFIGURATION)
+if(NOT DEFINED SOURCE_DIR OR NOT DEFINED OUTPUT_ROOT OR NOT DEFINED CONFIGURATION)
     message(FATAL_ERROR "Explicit SDK test inputs are required")
 endif()
 string(RANDOM LENGTH 12 ALPHABET 0123456789abcdef suffix)
@@ -22,7 +22,8 @@ foreach(line IN LISTS traceLines)
     endif()
 endforeach()
 execute_process(COMMAND "${CMAKE_COMMAND}" --build "${coreOnlyDirectory}" COMMAND_ERROR_IS_FATAL ANY)
-execute_process(COMMAND "${CMAKE_COMMAND}" --install "${BUILD_ROOT}" --prefix "${installDirectory}" --config "${CONFIGURATION}" --component CoreSdk COMMAND_ERROR_IS_FATAL ANY)
+# 被搬移和消费的必须是刚才关闭 GUI、测试及示例后实际生成的 SDK，而不是外层测试工程的产物。
+execute_process(COMMAND "${CMAKE_COMMAND}" --install "${coreOnlyDirectory}" --prefix "${installDirectory}" --config "${CONFIGURATION}" --component CoreSdk COMMAND_ERROR_IS_FATAL ANY)
 # 移走刚安装的原目录，使消费工程不能靠仍在原位置的库、头或 CMake 包意外通过。
 cmake_path(IS_PREFIX workDirectory "${installDirectory}" NORMALIZE originalInCase)
 cmake_path(IS_PREFIX workDirectory "${relocatedDirectory}" NORMALIZE destinationInCase)

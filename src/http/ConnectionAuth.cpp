@@ -30,12 +30,6 @@ std::string LowerAscii(std::string text)
     }
     return text;
 }
-std::string Origin(const ValidatedUrl& url)
-{
-    const std::string defaultPort = url.isHttps ? ":443" : ":80";
-    const auto& origin = url.origin;
-    return origin.size() > defaultPort.size() && origin.compare(origin.size() - defaultPort.size(), defaultPort.size(), defaultPort) == 0 ? origin.substr(0, origin.size() - defaultPort.size()) : origin;
-}
 int Hex(const char character)
 {
     if (character >= '0' && character <= '9')
@@ -301,7 +295,7 @@ Result<std::shared_ptr<ConnectionAuthentication>> ConnectionAuthAccess::Create(c
                 return invalid();
             }
         }
-        scope.origin = Origin(*url.GetValue());
+        scope.origin = GetCanonicalHttpOrigin(*url.GetValue());
         scope.role = entry.role;
         scope.subtree = entry.includeDescendants;
         if (scope.subtree && scope.path.size() > 1 && scope.path.back() == '/')
@@ -410,7 +404,7 @@ bool ConnectionAuthAccess::HasInlineKey(const std::shared_ptr<ConnectionAuthenti
 bool ConnectionAuthAccess::AudienceContains(const std::string& root, const std::string& address)
 {
     const auto a = ValidateUrl(root, true), b = ValidateUrl(address, true);
-    if (!a.IsSuccess() || !b.IsSuccess() || root.find('?') != std::string::npos || Origin(*a.GetValue()) != Origin(*b.GetValue()))
+    if (!a.IsSuccess() || !b.IsSuccess() || root.find('?') != std::string::npos || GetCanonicalHttpOrigin(*a.GetValue()) != GetCanonicalHttpOrigin(*b.GetValue()))
     {
         return false;
     }
@@ -550,7 +544,7 @@ Status ConnectionAuthAccess::Prepare(const ConnectionAuthentication& auth, const
     {
         return Denied();
     }
-    const auto origin = Origin(target);
+    const auto origin = GetCanonicalHttpOrigin(target);
     const auto accessInfo = std::atomic_load(&record.token);
     if (accessInfo && ((accessInfo->httpsOnly && !target.isHttps) || !AudienceContains(accessInfo->resourceRoot, target.value)))
     {

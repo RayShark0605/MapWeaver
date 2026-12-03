@@ -15,11 +15,11 @@
 
 上述文本随CoreSdk安装到`share/licenses/MapWeaver/third-party/`；固定数据库及资源清单安装到`share/mapweaver/`。资源摘要是内容身份，不是防伪签名。后续完整应用、其他依赖、补充资源及平台分发仍需分别核对，不能把本表当作全部产品许可组合已完成。
 
-## 匿名HTTP/TLS依赖与信任资源
+## HTTP/TLS 依赖与信任资源
 
 | 名称 | 固定来源与配置 | 许可及交付边界 |
 | --- | --- | --- |
-| curl 8.23.0 | [维护者发布](https://github.com/curl/curl/releases/tag/curl-8_23_0)，预期长度/SHA-256见产品锁；静态、HTTP/HTTPS及HTTP/1.1、线程解析、固定OpenSSL，启用HTTP/CONNECT/SOCKS5代理及显式代理认证，源站路径仍匿名；禁Cookie/netrc/DoH和隐式TLS配置 | curl许可，包内完整文本见[curl-COPYING](dependencies/LICENSES/curl-COPYING.txt)。[私有适配](dependencies/network/PatchCurl.cmake)在单独派生树约束线程栈/真实join、逐请求DNS拥有者和环境密钥日志；随后仅改静态对象的私有符号名称，不冒充未修改上游二进制 |
+| curl 8.23.0 | [维护者发布](https://github.com/curl/curl/releases/tag/curl-8_23_0)，预期长度/SHA-256见产品锁；静态、HTTP/HTTPS及HTTP/1.1、线程解析、固定OpenSSL，启用HTTP/CONNECT/SOCKS5代理及显式代理认证；源站缺省匿名，也可按连接和操作单独授权；禁Cookie/netrc/DoH和隐式TLS配置 | curl许可，包内完整文本见[curl-COPYING](dependencies/LICENSES/curl-COPYING.txt)。[私有适配](dependencies/network/PatchCurl.cmake)在单独派生树约束线程栈/真实join、逐请求DNS拥有者和环境密钥日志；随后仅改静态对象的私有符号名称，不冒充未修改上游二进制 |
 | OpenSSL 3.5.9 | [维护者发布](https://github.com/openssl/openssl/releases/tag/openssl-3.5.9)，静态、无DSO/模块/engine/legacy/自动配置，固定构建；库的私有全局初始化和分配状态通过静态符号隔离，不接管宿主未加前缀的OpenSSL | Apache-2.0，实际包内[完整文本](dependencies/LICENSES/OpenSSL-LICENSE.txt)。原始源码不改；[对象名称适配](dependencies/network/NamespaceArchives.pl)及Windows COFF辅助记录保留器随本仓库提供，不引入新DLL。不能据此保证任意宿主版本/工具链均已兼容 |
 | zlib 1.3.2 | [官方源包](https://zlib.net/)，静态，用于私有HTTP流式解码及libpng像素解压，均通过受控分配回调；不启用curl自动正文解压 | zlib许可，实际包内[完整文本](dependencies/LICENSES/zlib-LICENSE.txt)；不修改源包，不安装其测试或命令行工具 |
 | Mozilla CA 2026-10-20 | [固定PEM](https://curl.se/ca/cacert-2026-10-20.pem)，原样随`ca.pem`交付，源包锁固定200116字节及SHA-256；旁置清单是内容完整性检查，不是防伪签名 | [CA来源及许可说明](https://curl.se/docs/caextract.html)、[MPL-2.0完整条款](dependencies/LICENSES/MPL-2.0.txt)。未修改的PEM本身就是随包提供的可读源形式；相同固定文件可从上述来源取得。不得删除其来源说明，也不能把这份CA集合等同于浏览器全部名称约束/撤销策略 |

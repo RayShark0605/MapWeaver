@@ -21,8 +21,8 @@ struct CrsAliasBinding
 };
 
 /**
- * @brief 拥有UTF-8字符串的匿名WMS连接输入；提交时复制，调用期间不得并发修改。
- * @details 仅KVP GET；拒绝userinfo/已知秘密载体，不自动寻找身份或代理。
+ * @brief WMS 连接地址、可选身份及来源设置；提交时复制，调用期间不得并发修改。
+ * @details 采用 KVP GET；地址使用 UTF-8，不内嵌登录信息。身份通过 authentication 传入，代理由 Runtime 独立配置。
  * 单地址/定义最多64KiB，全部输入仍受Runtime元数据预算约束。无能力/图像缓存。
  */
 struct WmsConnectionSpec

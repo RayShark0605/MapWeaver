@@ -14,6 +14,12 @@ namespace servicejson
 using Json = nlohmann::json;
 namespace
 {
+enum class ReadFailure
+{
+    InvalidInput,
+    InputLimit,
+    SharedBudget
+};
 class Reader final : public nlohmann::json_sax<Json>
 {
   public:
@@ -78,14 +84,14 @@ class Reader final : public nlohmann::json_sax<Json>
         return false;
     }
     std::vector<Node>& nodes;
-    bool exhausted = false;
+    ReadFailure failure = ReadFailure::InvalidInput;
 
   private:
     bool Add(Kind kind, std::string value)
     {
         if (nodes.size() >= limits.numTraversalNodes)
         {
-            exhausted = true;
+            failure = ReadFailure::InputLimit;
             return false;
         }
         if (context.IsStopRequested())
@@ -97,7 +103,7 @@ class Reader final : public nlohmann::json_sax<Json>
             const auto lease = ledger->TryReserve(128 * 480);
             if (!lease.IsSuccess())
             {
-                exhausted = true;
+                failure = ReadFailure::SharedBudget;
                 return false;
             }
             leases.push_back(*lease.GetValue());
@@ -122,7 +128,7 @@ class Reader final : public nlohmann::json_sax<Json>
     {
         if (stack.size() >= limits.numTraversalDepth || stack.size() >= 256)
         {
-            exhausted = true;
+            failure = ReadFailure::InputLimit;
             return false;
         }
         if (!Add(kind, {}))
@@ -185,14 +191,22 @@ void Tree::AppendJson(const Node& node, std::string& output) const
     }
 }
 
-Status Tree::Parse(const std::uint8_t* bytes, const std::size_t size, const WorkContext& context, const BudgetLimits& limits, BudgetLedger* ledger)
+Status Tree::Parse(const std::uint8_t* bytes, const std::size_t size, const WorkContext& context, const BudgetLimits& limits, BudgetLedger* ledger, bool* exceededInputLimit)
 {
+    if (exceededInputLimit)
+    {
+        *exceededInputLimit = false;
+    }
     if (!nodes.empty() || !bytes || !size)
     {
         return Status::Error(StatusCode::UnexpectedResponse, OperationStage::Processing, "服务未返回可读取的 JSON 对象");
     }
     if (size > limits.numMetadataBytes)
     {
+        if (exceededInputLimit)
+        {
+            *exceededInputLimit = true;
+        }
         return Status::Error(StatusCode::ResourceExhausted, OperationStage::Processing, "服务 JSON 超过正文预算");
     }
     if (ledger)
@@ -207,7 +221,15 @@ Status Tree::Parse(const std::uint8_t* bytes, const std::size_t size, const Work
     Reader reader(nodes, context, limits, ledger, leases);
     if (!Json::sax_parse(bytes, bytes + size, &reader) || nodes.empty())
     {
-        return context.IsStopRequested() ? context.GetStopStatus() : Status::Error(reader.exhausted ? StatusCode::ResourceExhausted : StatusCode::UnexpectedResponse, OperationStage::Processing, "服务 JSON 无法完整解析、含重复键或超出限额");
+        if (context.IsStopRequested())
+        {
+            return context.GetStopStatus();
+        }
+        if (exceededInputLimit)
+        {
+            *exceededInputLimit = reader.failure == ReadFailure::InputLimit;
+        }
+        return Status::Error(reader.failure == ReadFailure::InvalidInput ? StatusCode::UnexpectedResponse : StatusCode::ResourceExhausted, OperationStage::Processing, "服务 JSON 无法完整解析、含重复键或超出限额");
     }
     return context.IsStopRequested() ? context.GetStopStatus() : Status::Ok();
 }

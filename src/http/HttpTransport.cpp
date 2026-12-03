@@ -117,6 +117,7 @@ struct HttpTransport::Impl
         std::uint64_t numEncodedLimit = 0;
         std::uint64_t numHeaderBytes = 0;
         std::uint64_t numBodyLimit = 0;
+        bool exceededBodyLimit = false;
         std::uint32_t numAttempts = 1;
         std::uint32_t numRedirects = 0;
         long statusCode = 0;
@@ -356,12 +357,13 @@ struct HttpTransport::Impl
             if (numBytes > transfer.numEncodedLimit - transfer.numEncodedBytes)
             {
                 transfer.failure = StatusCode::ResourceExhausted;
+                transfer.exceededBodyLimit = true;
                 return 0;
             }
             transfer.numEncodedBytes += numBytes;
             if (transfer.encoding.empty() || transfer.encoding == "identity")
             {
-                const auto appended = transfer.body->Append(reinterpret_cast<const unsigned char*>(bytes), numBytes, transfer.numBodyLimit);
+                const auto appended = transfer.body->Append(reinterpret_cast<const unsigned char*>(bytes), numBytes, transfer.numBodyLimit, &transfer.exceededBodyLimit);
                 if (!appended.IsSuccess())
                 {
                     transfer.failure = appended.GetCode();
@@ -415,7 +417,7 @@ struct HttpTransport::Impl
                 const auto before = inflater.avail_in;
                 const auto result = inflate(&inflater, Z_NO_FLUSH);
                 const auto produced = output.size() - inflater.avail_out;
-                const auto appended = transfer.body->Append(output.data(), produced, transfer.numBodyLimit);
+                const auto appended = transfer.body->Append(output.data(), produced, transfer.numBodyLimit, &transfer.exceededBodyLimit);
                 if (!appended.IsSuccess())
                 {
                     transfer.failure = appended.GetCode();
@@ -657,6 +659,7 @@ struct HttpTransport::Impl
     {
         transfer.body = std::make_shared<HttpBody>(ledger, transfer.lease, transfer.request.form || transfer.request.sensitiveResponseBody);
         transfer.numEncodedBytes = 0;
+        transfer.exceededBodyLimit = false;
         transfer.numHeaderBytes = 0;
         transfer.statusCode = 0;
         ClearHeaderFields(transfer);
@@ -722,6 +725,7 @@ struct HttpTransport::Impl
         {
             if (code != CURLE_OK)
             {
+                transfer.exceededBodyLimit = code == CURLE_FILESIZE_EXCEEDED;
                 transfer.failure = code == CURLE_OPERATION_TIMEDOUT ? StatusCode::DeadlineExceeded : code == CURLE_OUT_OF_MEMORY || code == CURLE_FILESIZE_EXCEEDED ? StatusCode::ResourceExhausted : code == CURLE_SSL_CONNECT_ERROR || code == CURLE_PEER_FAILED_VERIFICATION || code == CURLE_SSL_CACERT_BADFILE ? StatusCode::TlsValidationFailed : transfer.activeProxy.mode == ProxyMode::Custom ? StatusCode::ProxyConnectionFailed : StatusCode::TransportError;
             }
             else if (transfer.statusCode < 200 || transfer.statusCode >= 300)
@@ -861,7 +865,7 @@ struct HttpTransport::Impl
             const auto completion = std::move(transfer->completion);
             if (transfer->failure != StatusCode::Ok)
             {
-                completion(Result<HttpResponse>::Failure(HttpFailure(transfer->failure, transfer->statusCode)));
+                completion({Result<HttpResponse>::Failure(HttpFailure(transfer->failure, transfer->statusCode)), transfer->failure == StatusCode::ResourceExhausted && transfer->exceededBodyLimit});
             }
             else
             {
@@ -876,7 +880,7 @@ struct HttpTransport::Impl
                 response.noStore = transfer->noStore || transfer->request.sensitiveResponseBody || static_cast<bool>(transfer->request.signedImage);
                 response.numAttempts = transfer->numAttempts;
                 response.numRedirects = transfer->numRedirects;
-                completion(Result<HttpResponse>::Success(std::move(response)));
+                completion({Result<HttpResponse>::Success(std::move(response)), false});
             }
         }
     }

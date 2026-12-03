@@ -5,8 +5,10 @@
 #include "resources/Sha256.h"
 #include "resources/DatabaseVfs.h"
 #include "crs/CrsResolver.h"
+#include "../support/CrsFixture.h"
 #include <cstdlib>
 #include <fstream>
+#include <locale>
 #ifdef _WIN32
 #define NOMINMAX
 #include <windows.h>
@@ -42,6 +44,31 @@ TEST_CASE("MissingResourceDoesNotSearchEnvironment")
     const auto opened = detail::ResourceBundle::Open(ResourceLocations(), ledger);
     CHECK_FALSE(opened.IsSuccess());
     CHECK(ledger.GetUsedBytes() == 0);
+}
+
+TEST_CASE("FixedCrsResourcesIgnoreHostDigitGrouping")
+{
+    struct GroupedDigits final : std::numpunct<char>
+    {
+        std::string do_grouping() const override
+        {
+            return "\3";
+        }
+    };
+    struct LocaleGuard
+    {
+        const std::locale original;
+        ~LocaleGuard()
+        {
+            std::locale::global(original);
+        }
+    };
+    const LocaleGuard guard{std::locale()};
+    std::locale::global(std::locale(guard.original, new GroupedDigits));
+    mapweaver_test::CrsFixture fixture;
+    const auto crs = fixture.Resolve({CrsDialect::Authority, "EPSG:4326"});
+    REQUIRE(crs->GetAxes().size() == 2);
+    CHECK(crs->GetAxes().front().direction == "north");
 }
 
 TEST_CASE("RelativeResourcePathIsNotAnImplicitSearch")
