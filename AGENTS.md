@@ -7,10 +7,10 @@
 按以下顺序阅读并核对实际文件：
 
 1. 本文件。
-2. [项目入口](README.md)。
+2. [项目入口](README.md)：英文首页，说明项目定位、能力矩阵、架构与构建入口；中文入口见 [README.zh-CN.md](README.zh-CN.md)。
 3. [当前状态](docs/STATUS.md)：确认当前阶段、任务、限制和下一步。
-4. 与任务相关的[项目章程](docs/PROJECT_CHARTER.md)、[需求基线](docs/REQUIREMENTS.md)、[开发规范](docs/DEVELOPMENT.md)、[路线图](docs/ROADMAP.md)及[参考研究](docs/RESEARCH.md)。
-5. 已批准的任务设计与执行计划，以及真实 Git、源码和验证结果。
+4. 与任务相关的[使用指南](docs/USER_GUIDE.md)、[项目章程](docs/PROJECT_CHARTER.md)、[需求基线](docs/REQUIREMENTS.md)、[开发规范](docs/DEVELOPMENT.md)、[路线图](docs/ROADMAP.md)及[参考研究](docs/RESEARCH.md)。
+5. 已批准的交接、设计与执行计划，以及真实 Git、源码和验证结果。外部贡献流程见[贡献指南](CONTRIBUTING.md)，安全问题见[安全政策](SECURITY.md)。
 
 不自动读取本文件的工具，应在任务入口显式读取这些文件；不因此创建多份互相独立的规则副本。默认中文沟通，代码标识与技术名保留必要原文。
 
